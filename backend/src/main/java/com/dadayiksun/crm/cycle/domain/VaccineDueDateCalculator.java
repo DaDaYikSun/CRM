@@ -20,6 +20,9 @@ import java.util.Optional;
  *       `interval_days`를 쓴다: 뒤에 아직 채우지 않은 횟수 행이 있으면 그 행(사이의 반복 행은 건너뜀),
  *       없으면 바로 다음 행. `dose_count`가 있는 행을 모두 채웠으면(또는 그런 행이 없으면) 접종 때
  *       아이 나이가 속한 행(`dose_count` 없는 행)의 간격을 쓰고, 어느 행보다 어리면 첫 행으로 본다.</li>
+ *   <li>예외: 지금 채우는 횟수 행에 `complete_from_age_days`가 있고 마지막 접종 때 나이가 그 값 이상이면,
+ *       그 행 횟수를 다 채운 것으로 보고 3번처럼 다음에 쓸 행의 간격을 쓴다. 종합백신은 생후 16주(112일) 이후 기록이
+ *       1건이면 기초 끝 → 다음은 추가접종(매년) (접종 규칙 표 2장 7번, #266). 그 전 기록뿐이면 K24대로 남은 기초를 이어서.</li>
  * </ol>
  */
 public final class VaccineDueDateCalculator {
@@ -60,6 +63,7 @@ public final class VaccineDueDateCalculator {
             throw new IllegalArgumentException("생년월일보다 앞선 접종 기록이 있다");
         }
         LocalDate lastDose = doses.get(doses.size() - 1);
+        long ageAtLastDose = ChronoUnit.DAYS.between(birthDate, lastDose);
 
         // 규칙 2 · 3: 횟수가 정해진 행을 순서대로 채운다 (K24 횟수 우선)
         int remaining = doses.size();
@@ -68,10 +72,12 @@ public final class VaccineDueDateCalculator {
             if (!row.hasDoseCount()) {
                 continue;
             }
-            if (remaining < row.doseCount()) {
+            // 규칙 4: 이 행을 채우는 중 예외 나이 이후 기록이 있으면 다 채운 것으로 본다 (종합백신 16주, #266)
+            boolean filled = remaining == row.doseCount() || (remaining < row.doseCount() && row.completesAt(ageAtLastDose));
+            if (remaining < row.doseCount() && !filled) {
                 return Optional.of(lastDose.plusDays(row.intervalDays()));
             }
-            if (remaining == row.doseCount()) {
+            if (filled) {
                 // 이번 접종으로 이 행을 다 채움: 다음에 쓸 행의 간격.
                 // 뒤에 아직 채우지 않은 횟수 행이 있으면 그 행이 먼저다 (K24 횟수 우선). 반복 행이 사이에 있어도 건너뛴다.
                 for (int j = i + 1; j < sorted.size(); j++) {
@@ -89,7 +95,6 @@ public final class VaccineDueDateCalculator {
         }
 
         // 규칙 3: 횟수 행을 모두 채웠으면 접종 때 나이가 속한 반복 행
-        long ageAtLastDose = ChronoUnit.DAYS.between(birthDate, lastDose);
         return repeatingRuleFor(sorted, ageAtLastDose)
                 .map(row -> lastDose.plusDays(row.intervalDays()));
     }

@@ -1,6 +1,7 @@
 package com.dadayiksun.crm.cycle.repository;
 
 import java.util.List;
+import java.util.Set;
 
 import com.dadayiksun.crm.cycle.domain.RuleSettings.CoatInterval;
 import com.dadayiksun.crm.cycle.domain.RuleSettings.VaccineRuleGroup;
@@ -16,6 +17,9 @@ public interface RuleRepository {
     List<VaccineRuleGroup> vaccineRules();
 
     void updateRule(VaccineRuleRow rule, long staffId);
+
+    /** 기초 끝 나이(complete_from_age_days)가 있는 규칙 행 id. 이 행은 횟수를 비울 수 없다 (V6, #266) */
+    Set<Long> ruleIdsWithCompleteFromAge();
 
     void updateMajor(long vaccineTypeId, boolean isMajor, long staffId);
 
