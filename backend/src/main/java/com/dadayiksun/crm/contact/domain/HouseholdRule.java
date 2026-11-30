@@ -21,7 +21,10 @@ import java.util.Set;
 public final class HouseholdRule {
 
     /** 같은 집 아이의 진행 중 예정 하나. contactHoldUntil은 같은 집 무지개다리로 걸린 연락 보류 마감 (pet, POL-TGT-003), 없으면 null */
-    public record Schedule(long scheduleId, long petId, boolean petActive, LocalDate contactHoldUntil) {
+    public record Schedule(long scheduleId, long petId, boolean petActive, LocalDate contactHoldUntil, int noAnswerCount) {
+        public Schedule(long scheduleId, long petId, boolean petActive, LocalDate contactHoldUntil) {
+            this(scheduleId, petId, petActive, contactHoldUntil, 0);
+        }
     }
 
     private HouseholdRule() {
@@ -36,13 +39,25 @@ public final class HouseholdRule {
         return distinct.size() == 1 ? distinct.stream().findFirst() : Optional.empty();
     }
 
-    /** 같은 결과를 더 남길 다른 아이의 예정. {@code requestedPetIds}는 입력 항목에 있는 아이 */
+    /** 같은 결과를 더 남길 다른 아이의 예정 (결과를 따지지 않음) */
     public static List<Schedule> extraSchedules(List<Schedule> household, Set<Long> requestedPetIds,
                                                 LocalDate today) {
+        return extraSchedules(household, requestedPetIds, today, null);
+    }
+
+    /**
+     * 같은 결과를 더 남길 다른 아이의 예정. {@code requestedPetIds}는 입력 항목에 있는 아이.
+     * 결과가 '전화 안 받음'이면 이번 기록으로 2일차가 되는 주기(이미 한 번 안 받음)는 뺀다. 2일차 마침은 확인 창을 거쳐야 해서
+     * 그 아이는 목록에서 따로 처리한다 (POL-CNT-004 · POL-TGT-006, 정책 담당 결정, PR #310)
+     */
+    public static List<Schedule> extraSchedules(List<Schedule> household, Set<Long> requestedPetIds,
+                                                LocalDate today, ContactResult result) {
         return household.stream()
                 .filter(s -> !requestedPetIds.contains(s.petId()))
                 .filter(s -> s.petActive())
                 .filter(s -> s.contactHoldUntil() == null || s.contactHoldUntil().isBefore(today))
+                .filter(s -> result != ContactResult.NO_ANSWER
+                        || s.noAnswerCount() + 1 < FollowUpRule.NO_ANSWER_MAX_DAYS)
                 .toList();
     }
 }

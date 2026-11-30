@@ -36,4 +36,17 @@ class HouseholdRuleTest {
         assertThat(HouseholdRule.extraSchedules(household, Set.of(12L), TODAY))
                 .extracting(HouseholdRule.Schedule::scheduleId).containsExactly(201L, 204L);
     }
+
+    @Test
+    void 전화_안_받음이면_이번에_2일차가_되는_주기는_빠진다() {
+        List<HouseholdRule.Schedule> household = List.of(
+                new HouseholdRule.Schedule(301, 14, true, null, 0),   // 1일차가 됨 → 남김
+                new HouseholdRule.Schedule(302, 15, true, null, 1));  // 2일차가 됨 → 확인 창이 필요해 뺌
+
+        assertThat(HouseholdRule.extraSchedules(household, Set.of(12L), TODAY, ContactResult.NO_ANSWER))
+                .extracting(HouseholdRule.Schedule::scheduleId).containsExactly(301L);
+        // 전화 안 받음이 아니면 안 받은 횟수와 상관없이 남긴다
+        assertThat(HouseholdRule.extraSchedules(household, Set.of(12L), TODAY, ContactResult.BOOKED))
+                .extracting(HouseholdRule.Schedule::scheduleId).containsExactly(301L, 302L);
+    }
 }

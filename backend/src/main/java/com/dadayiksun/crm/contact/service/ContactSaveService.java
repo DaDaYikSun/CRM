@@ -140,13 +140,13 @@ public class ContactSaveService {
         }
         if (applyToHousehold) {
             // 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 같은 묶음으로 남긴다 (FR-CNT-006, API 설계 3-6).
-            // 무지개다리 · 보류 아이는 빠진다 (HouseholdRule). 후속 처리(C14)도 같은 묶음이라 함께 받는다
+            // 무지개다리 · 보류 아이와, 전화 안 받음이면 이번에 2일차가 되는 주기는 빠진다 (HouseholdRule). 후속 처리(C14)도 같은 묶음이라 함께 받는다
             ContactResult result = shared.orElseThrow();
             Set<Long> requestedPets = open.values().stream().map(ContactQuery.OpenSchedule::petId)
                     .collect(Collectors.toSet());
             LocalDate next = nextContactDate(result, req.nextContactDate(), retryDefault);
             for (HouseholdRule.Schedule s : HouseholdRule.extraSchedules(
-                    query.householdSchedules(req.guardianId()), requestedPets, today)) {
+                    query.householdSchedules(req.guardianId()), requestedPets, today, result)) {
                 logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
                         req.method(), result.name(), req.talkedWith(), memo, next, now, staffId));
             }

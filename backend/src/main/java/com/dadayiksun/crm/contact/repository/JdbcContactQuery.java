@@ -202,13 +202,14 @@ public class JdbcContactQuery implements ContactQuery {
     @Override
     public List<HouseholdRule.Schedule> householdSchedules(long guardianId) {
         return jdbc.query("""
-                SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until
+                SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until, s.no_answer_count
                   FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
                  WHERE p.guardian_id = :id AND s.status = 'OPEN'
                  ORDER BY p.pet_id, s.due_date, s.schedule_id
                 """, Map.of("id", guardianId), (rs, i) -> new HouseholdRule.Schedule(rs.getLong("schedule_id"),
                 rs.getLong("pet_id"), "ACTIVE".equals(rs.getString("pet_status")),
-                rs.getDate("contact_hold_until") == null ? null : rs.getDate("contact_hold_until").toLocalDate()));
+                rs.getDate("contact_hold_until") == null ? null : rs.getDate("contact_hold_until").toLocalDate(),
+                rs.getInt("no_answer_count")));
     }
 
     @Override
