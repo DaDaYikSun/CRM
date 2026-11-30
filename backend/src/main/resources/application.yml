@@ -37,7 +37,7 @@ spring:
     import: optional:file:.env[.properties]
   servlet:
     multipart:
-      # 아이 사진 한 장 (#169). shortcut: 5MB는 정책에 없는 임시값 [?], 정책 담당이 정하면 바꾼다
+      # 아이 사진 한 장, 5MB까지 (POL-REG-007 고정값, 6장 아이 사진, #169)
       max-file-size: 5MB
       max-request-size: 6MB
 

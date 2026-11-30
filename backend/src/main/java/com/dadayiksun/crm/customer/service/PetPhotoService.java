@@ -44,7 +44,7 @@ public class PetPhotoService {
 
     private static final Logger log = LoggerFactory.getLogger(PetPhotoService.class);
 
-    // shortcut: 허용 형식(JPEG · PNG)은 정책에 없어 둔 임시값 [?]. 정책 담당이 정하면 바꾼다
+    // 허용 형식 JPG · PNG만 (POL-REG-007 고정값, 6장 아이 사진. SVG 등 스크립트를 담을 수 있는 형식은 받지 않는다)
     private static final Map<String, String> TYPES = Map.of("jpg", "image/jpeg", "jpeg", "image/jpeg", "png",
             "image/png");
     private static final byte[] JPEG_MAGIC = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
@@ -55,7 +55,7 @@ public class PetPhotoService {
     private final Path dir;
     private final long maxBytes;
 
-    /** 크기 상한은 multipart 설정과 같은 값을 쓴다 (application.yml, 임시값 [?]). */
+    /** 크기 상한은 multipart 설정과 같은 값을 쓴다 (application.yml, POL-REG-007 5MB). */
     public PetPhotoService(PetRepository pets, TransactionTemplate tx, @Value("${crm.photo.dir}") String dir,
             @Value("${spring.servlet.multipart.max-file-size}") DataSize maxSize) {
         this.pets = pets;

@@ -102,7 +102,7 @@ export function formatPhone(digits: string): string {
 /** DB registration_no VARCHAR(20) */
 export const REGISTRATION_NO_MAX = 20;
 
-/** 사진으로 받는 형식. 서버도 확장자 · 형식 · 내용을 본다 (임시값 [?]) */
+/** 사진으로 받는 형식: JPG · PNG (POL-REG-007). 서버도 확장자 · 형식 · 내용을 본다 */
 export const PHOTO_ACCEPT = "image/jpeg,image/png";
 
 /** 펫보험 칸. Select의 빈 값("")이 모름(null, DB 설계 4-3) */
