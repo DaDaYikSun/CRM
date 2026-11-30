@@ -1,0 +1,38 @@
+/* B-05 리포트 양식 (#181): 왼쪽 설정, 오른쪽 A4 미리보기 (화면 설계 SCR-B05-02) */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(20rem, 28rem) 1fr;
+  gap: var(--spacing-24);
+  align-items: start;
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-8);
+}
+
+.titleRow > :first-child {
+  flex: 1;
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A4(210mm) 종이를 줄여 보여 준다. 종이 모양 · 글자는 S-10과 같은 ReportSheet */
+.preview {
+  zoom: 0.6;
+  overflow: auto;
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
