@@ -24,8 +24,8 @@ import jakarta.servlet.http.HttpSession;
 /**
  * 저장 두 번 막기 (팀 결정 K15, POL-ERR-002, API 설계 1-5).
  *
- * <p>화면은 저장 요청(POST · PUT · PATCH)마다 새 키를 만들어 {@value #HEADER} 헤더에 싣는다
- * ({@code frontend/src/lib/api/client.ts}가 한다). 버튼을 두 번 누르거나 응답이 늦어 같은 요청이 다시 오면,
+ * <p>화면은 저장 폼 하나에 키 하나를 만들어 {@value #HEADER} 헤더에 싣고, 저장이 성공할 때까지 같은 키를 쓴다
+ * ({@code frontend/README.md}, {@code newIdempotencyKey()}). 버튼을 두 번 누르거나 응답이 늦어 같은 요청이 다시 오면,
  * 서버는 처음 요청만 처리하고 두 번째 요청에는 처음 응답을 그대로 돌려준다.
  * 처음 요청이 아직 처리 중이면 끝날 때까지 기다렸다가 같은 응답을 준다. 기다려도 끝나지 않으면 저장하지 않고
  * 저장 실패(500 INTERNAL_ERROR, 정책 4-2 문구)로 답한다. 같은 키로 다시 보내면 그때는 처음 응답을 받는다 [제안].
