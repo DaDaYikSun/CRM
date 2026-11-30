@@ -9,6 +9,7 @@ import { getMetrics, type Metrics } from "@/lib/api/dashboard";
 import { loadFailure, type Failure } from "@/lib/api/failure";
 import { todayKst } from "@/lib/utils/date";
 import { METRICS_COPY, hasContacts, methodRows, resultRows, revisitCards, type ConversionRow } from "./metrics";
+import { TrendSection } from "./TrendSection";
 import {
   PERIOD_GUIDE,
   PERIOD_OPTIONS,
@@ -23,7 +24,7 @@ import styles from "./dashboard.module.css";
 
 // S-02 ② 재방문 지표 · ③ 연락 효과 (FR-DASH-002 · 003, 화면 설계 SCR-S02-02 · 03, #157).
 // 기간은 처음 '이번 달'. 이번 달 / 지난 3개월 / 직접 선택으로 바꾸면 페이지 이동 없이 다시 계산한다 (FR-DASH-005, #176).
-const LOADING = "숫자를 불러오는 중입니다."; // 정책 4-2 '숫자 불러오는 중 (S-02)'
+const LOADING = METRICS_COPY.loading;
 
 function ConversionTable({ caption, rows }: { caption: string; rows: ConversionRow[] }) {
   return (
@@ -209,6 +210,8 @@ export function MetricsSection() {
           )}
         </section>
       )}
+
+      <TrendSection period={period} />
     </>
   );
 }
