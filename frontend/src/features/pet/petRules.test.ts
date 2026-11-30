@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PET_COPY, lastPage, recordedTime, scheduleBadge } from "./petRules";
+import { PET_COPY, lastPage, phoneBannerMessage, recordedTime, scheduleBadge } from "./petRules";
 
 describe("scheduleBadge", () => {
   it("저장된 누락이면 날짜와 상관없이 누락", () => {
@@ -30,5 +30,20 @@ describe("표시 규칙", () => {
       "누락",
       "전환",
     ]);
+  });
+});
+
+describe("phoneBannerMessage (번호 확인 배너, #170)", () => {
+  const g = { phoneStatus: "OK" as const, phoneCheckedAt: "2025-10-02", phoneCheckNeeded: false };
+  it("1년이 지났으면 마지막 확인 날짜와 함께 (정책 4-2 '번호 확인')", () => {
+    expect(phoneBannerMessage({ ...g, phoneCheckNeeded: true })).toBe("번호를 확인해 주세요 (마지막 확인: 2025-10-02)");
+  });
+  it("번호 오류면 그 문구가 먼저 (정책 4-2 '번호 오류 보호자 방문')", () => {
+    expect(phoneBannerMessage({ ...g, phoneStatus: "WRONG", phoneCheckNeeded: true })).toBe(
+      "번호 오류로 표시된 보호자입니다. 새 번호를 확인해 주세요.",
+    );
+  });
+  it("확인할 필요가 없으면 배너 없음", () => {
+    expect(phoneBannerMessage(g)).toBeNull();
   });
 });
