@@ -4,7 +4,7 @@ import {
   TEMPLATE_COPY,
   minusMonths,
   periodMonths,
-  periodOptions,
+  PERIOD_OPTIONS,
   periodValue,
   previewReport,
   sectionError,
@@ -32,11 +32,10 @@ describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
     expect(toInput({ ...base, title: " 제목 ", footerNote: "  " })).toMatchObject({ title: "제목", footerNote: null });
   });
 
-  it("지난 이력 기간: 전체는 null, 선택지에 없는 저장값도 보여 준다", () => {
+  it("지난 이력 기간: 최근 1년 · 최근 2년 · 전체 셋만, 전체는 null (POL-RPT-001)", () => {
     expect(periodMonths(periodValue(null))).toBeNull();
     expect(periodMonths(periodValue(24))).toBe(24);
-    expect(periodOptions(12).map((o) => o.label)).toEqual(["최근 1년", "최근 2년", "전체"]);
-    expect(periodOptions(6).at(-1)).toEqual({ value: "6", label: "최근 6개월" });
+    expect(PERIOD_OPTIONS.map((o) => o.label)).toEqual(["최근 1년", "최근 2년", "전체"]);
   });
 
   it("달 빼기는 그달 마지막 날로 맞춘다 (LocalDate.minusMonths와 같게)", () => {

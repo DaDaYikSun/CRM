@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -33,8 +34,8 @@ public class ReportTemplateService {
     /** 컬럼 길이 (DB 4-13 title VARCHAR(50), footer_text VARCHAR(300)) */
     static final int TITLE_MAX = 50;
     static final int FOOTER_MAX = 300;
-    /** history_months SMALLINT 범위. 정책 값이 아니라 컬럼 범위다 */
-    static final int HISTORY_MONTHS_MAX = Short.MAX_VALUE;
+    /** 지난 이력 기간은 최근 1년 · 최근 2년 · 전체(null) 셋만 받는다. 그 밖의 개월 수는 서버도 받지 않는다 (POL-RPT-001, #285) */
+    static final Set<Integer> HISTORY_MONTHS_CHOICES = Set.of(12, 24);
 
     private final ReportTemplateReader reader;
     private final JdbcTemplate jdbc;
@@ -87,7 +88,7 @@ public class ReportTemplateService {
             unknownFields("sections.", s.unknown(), errors);
         }
         Integer months = form.historyMonths();
-        if (months != null && (months <= 0 || months > HISTORY_MONTHS_MAX)) {
+        if (months != null && !HISTORY_MONTHS_CHOICES.contains(months)) {
             errors.add(invalid("historyMonths"));
         }
         String footer = form.footerNote() == null || form.footerNote().isBlank() ? null : form.footerNote().strip();

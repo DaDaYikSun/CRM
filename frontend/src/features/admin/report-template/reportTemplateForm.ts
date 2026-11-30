@@ -28,9 +28,12 @@ export const SECTION_LABELS: { key: keyof ReportSections; label: string }[] = [
 /** 고를 수 없는 항목 (POL-RPT-002, 화면 설계 SCR-B05-02 꺼진 체크) */
 export const LOCKED_SECTION_LABEL = "진료 내용·수의사 상담·홈케어 안내";
 
+/** 정책 4-2 '리포트 양식 저장 (B-05)' (#285) */
+export const TEMPLATE_SAVED_TOAST = "저장했습니다. 다음에 여는 리포트부터 새 양식을 씁니다.";
+
 /**
- * 지난 이력 기간 선택지. [?] 정책에는 기본값(최근 1년)만 있다. 선택지는 화면 설계 SCR-B05-02 '제안'(최근 1년 / 최근 2년 / 전체)을 따랐다.
- * 'ALL' = 전체(historyMonths null, DB 4-13). DB에 다른 값이 있으면 그 값도 선택지에 더해 보여 준다 (periodOptions).
+ * 지난 이력 기간 선택지: 최근 1년 · 최근 2년 · 전체 셋만 (POL-RPT-001, #285). 서버도 그 밖의 값은 받지 않는다.
+ * 'ALL' = 전체(historyMonths null, DB 4-13).
  */
 const PERIODS: { months: number | null; label: string }[] = [
   { months: 12, label: "최근 1년" },
@@ -46,10 +49,7 @@ export function periodMonths(value: string): number | null {
   return value === "ALL" ? null : Number(value);
 }
 
-export function periodOptions(current: number | null): { value: string; label: string }[] {
-  const list = PERIODS.some((p) => p.months === current) ? PERIODS : [...PERIODS, { months: current, label: `최근 ${current}개월` }];
-  return list.map((p) => ({ value: periodValue(p.months), label: p.label }));
-}
+export const PERIOD_OPTIONS = PERIODS.map((p) => ({ value: periodValue(p.months), label: p.label }));
 
 /** 서버에 보낼 모양. 제목 · 아래 안내 앞뒤 공백은 서버도 지운다. 빈 아래 안내는 null */
 export function toInput(form: ReportTemplate): ReportTemplate {

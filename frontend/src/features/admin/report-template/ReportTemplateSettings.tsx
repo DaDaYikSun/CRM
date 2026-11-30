@@ -9,6 +9,7 @@ import { Notice } from "@/components/ui/Notice";
 import { PageGuide } from "@/components/ui/PageGuide";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
+import { Toast } from "@/components/ui/Toast";
 import { ReportSheet } from "@/features/report/ReportSheet";
 import { getReportTemplate, saveReportTemplate, type ReportTemplate } from "@/lib/api/admin";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
@@ -19,9 +20,10 @@ import {
   LOCKED_SECTION_LABEL,
   PET_NAME_PLACEHOLDER,
   SECTION_LABELS,
+  TEMPLATE_SAVED_TOAST,
   TITLE_MAX,
   periodMonths,
-  periodOptions,
+  PERIOD_OPTIONS,
   periodValue,
   previewReport,
   sectionError,
@@ -34,12 +36,13 @@ import styles from "./ReportTemplateSettings.module.css";
 // B-05 리포트 양식 (#181, FR-ADM-009, POL-RPT-001 · 002, 화면 설계 SCR-B05-01 ~ 07). 관리자만 (admin/layout.tsx, 서버도 막는다 NFR-SEC-002).
 // 왼쪽에서 고르고, 오른쪽 A4 미리보기(S-10과 같은 종이)가 고르는 대로 바뀐다. 진료 내용은 꺼진 체크로만 보인다 (POL-RPT-002).
 // 줄 수(지난 접종·미용 12 · 안내 5)는 고정값이라 칸이 없다 (POL-RPT-003, #277). 저장하면 B-06에 이력 (FR-ADM-006).
-// [?] 저장 뒤 토스트 문구가 정책 4-2에 없다 (B-02 ~ B-04만 있음). 문구를 짓지 않고 띄우지 않는다.
+// 저장하면 정책 4-2 '리포트 양식 저장 (B-05)' 토스트 (#285).
 export function ReportTemplateSettings() {
   const { data, failure, loading, retry } = useQueryWithRetry(getReportTemplate, []);
   const [form, setForm] = useState<ReportTemplate | null>(null);
   const [touched, setTouched] = useState(false);
   const { save, saving, failure: saveFailure } = useSave();
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     if (!data) return;
@@ -66,7 +69,10 @@ export function ReportTemplateSettings() {
     if (titleError(form) || sectionError(form)) return;
     const input = toInput(form);
     const result = await save((key) => saveReportTemplate(input, { idempotencyKey: key }), input);
-    if (result) retry();
+    if (result) {
+      setToast(TEMPLATE_SAVED_TOAST);
+      retry();
+    }
   }
 
   return (
@@ -118,7 +124,7 @@ export function ReportTemplateSettings() {
             <Select
               label="지난 이력 기간"
               required
-              options={periodOptions(data?.historyMonths ?? null)}
+              options={PERIOD_OPTIONS}
               value={periodValue(form.historyMonths)}
               onChange={(value) => value !== "" && update({ historyMonths: periodMonths(value) })}
               disabled={saving}
@@ -147,6 +153,7 @@ export function ReportTemplateSettings() {
           <ReportSheet data={previewReport(form)} />
         </div>
       </div>
+      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
     </section>
   );
 }

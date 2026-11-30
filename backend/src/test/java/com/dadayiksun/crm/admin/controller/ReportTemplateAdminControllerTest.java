@@ -166,7 +166,7 @@ class ReportTemplateAdminControllerTest {
     }
 
     @Test
-    void 너무_긴_제목_아래_안내와_0_이하_기간은_400() throws Exception {
+    void 너무_긴_제목_아래_안내와_선택지_밖_기간은_400() throws Exception {
         String title51 = "\"" + "가".repeat(51) + "\"";
         String footer301 = "\"" + "가".repeat(301) + "\"";
         putAs(Role.ADMIN, body(title51, ALL_ON, "0", footer301))
@@ -178,6 +178,12 @@ class ReportTemplateAdminControllerTest {
         // 길이 끝값은 통과 (VARCHAR(50) · VARCHAR(300))
         putAs(Role.ADMIN, body("\"" + "가".repeat(50) + "\"", ALL_ON, "12", "\"" + "가".repeat(300) + "\""))
                 .andExpect(status().isOk());
+        // 지난 이력 기간은 1년 · 2년 · 전체만 (POL-RPT-001, #285): 6 · 36개월은 400
+        for (String months : new String[] {"6", "36"}) {
+            putAs(Role.ADMIN, body("\"제목\"", ALL_ON, months, "null"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.fields[0].field").value("historyMonths"));
+        }
     }
 
     @Test
