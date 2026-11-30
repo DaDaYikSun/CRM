@@ -76,14 +76,16 @@ public class OptionAdminService {
     }
 
     public BreedItem updateBreed(long breedId, BreedInput in) {
+        boolean clearCoat = Boolean.TRUE.equals(in.clearDefaultCoatType());
+        // 털 유형을 품종보다 먼저 잠근다: 털 유형 숨기기(털 유형 → 품종 순서)와 잠금 순서를 맞춰 교착을 피한다
+        Long newCoat = clearCoat || in.defaultCoatTypeId() == null ? null : coatTypeIdOrNull(in.defaultCoatTypeId());
         // FOR UPDATE: 같은 행의 동시 PATCH가 서로의 저장을 덮어쓰지 않게, 읽기 · 이력 · UPDATE를 한 잠금 안에 둔다 (PR #256 리뷰)
         BreedItem before = jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active FROM breed"
                 + " WHERE breed_id = ? FOR UPDATE", (rs, i) -> new BreedItem(rs.getLong("breed_id"), rs.getString("name"),
                 rs.getObject("default_coat_type_id", Long.class), rs.getInt("sort_order"), rs.getBoolean("is_active")), breedId)
                 .stream().findFirst().orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         String name = in.name() == null ? before.name() : name(in.name(), BREED_NAME_MAX);
-        Long coat = Boolean.TRUE.equals(in.clearDefaultCoatType()) ? null
-                : in.defaultCoatTypeId() == null ? before.defaultCoatTypeId() : coatTypeIdOrNull(in.defaultCoatTypeId());
+        Long coat = clearCoat ? null : in.defaultCoatTypeId() == null ? before.defaultCoatTypeId() : newCoat;
         int sort = in.sortOrder() == null ? before.sortOrder() : sortOrder(in.sortOrder());
         boolean active = in.isActive() == null ? before.isActive() : in.isActive();
         if (!name.equals(before.name())) {
@@ -181,7 +183,8 @@ public class OptionAdminService {
             return null;
         }
         // 숨긴 털 유형은 기본값으로 넣지 않는다: 등록 화면 목록에 없어 그 품종을 고르면 저장이 막힌다 (POL-REG-002, PR #256 리뷰)
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM coat_type WHERE coat_type_id = ? AND is_active = 1",
+        // FOR SHARE: 저장이 끝날 때까지 털 유형 숨기기(FOR UPDATE)를 기다리게 해, 검사와 저장 사이에 숨겨지지 않게 한다
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM coat_type WHERE coat_type_id = ? AND is_active = 1 FOR SHARE",
                 Integer.class, id);
         if (n == null || n == 0) {
             throw fieldError("defaultCoatTypeId", ErrorCode.VALIDATION_FALLBACK_MESSAGE);

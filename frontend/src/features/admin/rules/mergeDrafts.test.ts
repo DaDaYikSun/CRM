@@ -37,4 +37,11 @@ describe("목록 다시 불러오기 때 입력 칸 맞추기 (PR #256 리뷰)",
     const merged = mergeDrafts(prev, next, afterSave, idOf, toDraft);
     expect(merged[1]).toEqual(toDraft(next[0])); // 초안 = 서버 값, '바뀜' 상태 없음
   });
+
+  it("저장 뒤 비교 기준을 저장한 값으로 바꾸면, 다시 불러오는 사이 이전 값으로 되돌려 쓴 입력이 남는다", () => {
+    // A → B 저장. 다시 불러오기가 끝나기 전에 직원이 다시 A로 입력
+    const baseAfterSave = [{ id: 1, name: "B" }];
+    const merged = mergeDrafts(baseAfterSave, [{ id: 1, name: "B" }], { 1: { name: "A" } }, idOf, toDraft);
+    expect(merged[1]).toEqual({ name: "A" });
+  });
 });

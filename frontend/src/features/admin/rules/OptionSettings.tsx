@@ -74,22 +74,27 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
   // 다시 불러와도 다른 줄의 저장 안 한 입력은 남긴다 (PR #256 리뷰)
   const prevBreeds = useRef<BreedItem[] | null>(null);
   const prevCoats = useRef<CoatTypeItem[] | null>(null);
+  // 마지막으로 받은 서버 값. 다시 불러오기가 실패해(data = null) 바뀜 여부를 잃지 않게 이것과 비교한다 (PR #256 리뷰)
+  const [breedBase, setBreedBase] = useState<BreedItem[]>([]);
+  const [coatBase, setCoatBase] = useState<CoatTypeItem[]>([]);
   useEffect(() => {
     if (!breeds) return;
     const before = prevBreeds.current;
     setBreedDrafts((drafts) => mergeDrafts(before, breeds, drafts, (b) => b.breedId, breedDraft));
     prevBreeds.current = breeds;
+    setBreedBase(breeds);
   }, [breeds]);
   useEffect(() => {
     if (!coats) return;
     const before = prevCoats.current;
     setCoatDrafts((drafts) => mergeDrafts(before, coats, drafts, (c) => c.coatTypeId, coatDraft));
     prevCoats.current = coats;
+    setCoatBase(coats);
   }, [coats]);
 
   const dirty =
-    (breeds ?? []).some((b) => !same(breedDrafts[b.breedId], breedDraft(b))) ||
-    (coats ?? []).some((c) => !same(coatDrafts[c.coatTypeId], coatDraft(c))) ||
+    breedBase.some((b) => !same(breedDrafts[b.breedId], breedDraft(b))) ||
+    coatBase.some((c) => !same(coatDrafts[c.coatTypeId], coatDraft(c))) ||
     newBreed.name.trim() !== "";
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
@@ -105,6 +110,9 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
     if (saved) {
       // 서버가 다듬은 값(앞뒤 공백 등)으로 줄을 맞춰 바뀜 상태가 남지 않게 (PR #256 리뷰)
       setBreedDrafts((all) => ({ ...all, [b.breedId]: breedDraft(saved) }));
+      // 비교 기준도 저장한 값으로: 다시 불러오는 사이 이전 값으로 되돌려 쓴 입력을 '안 고친 줄'로 덮어쓰지 않게
+      prevBreeds.current = (prevBreeds.current ?? []).map((x) => (x.breedId === saved.breedId ? saved : x));
+      setBreedBase(prevBreeds.current);
       setToast(SAVED);
       breedQuery.retry();
     }
@@ -127,6 +135,15 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
     const saved = await coatSave.save((key) => updateCoatType(c.coatTypeId, patch, { idempotencyKey: key }), patch);
     if (saved) {
       setCoatDrafts((all) => ({ ...all, [c.coatTypeId]: coatDraft(saved) }));
+      prevCoats.current = (prevCoats.current ?? []).map((x) => (x.coatTypeId === saved.coatTypeId ? saved : x));
+      setCoatBase(prevCoats.current);
+      if (!saved.isActive) {
+        // 서버가 이 털 유형을 기본으로 둔 품종의 기본값을 비웠다. 초안의 털 유형 칸만 비우고 고치던 이름 등은 둔다
+        const id = String(saved.coatTypeId);
+        setBreedDrafts((all) =>
+          Object.fromEntries(Object.entries(all).map(([k, d]) => [k, d.coat === id ? { ...d, coat: "" } : d])),
+        );
+      }
       setToast(SAVED);
       coatQuery.retry();
       breedQuery.retry(); // 숨긴 털 유형은 품종 기본값에서 빠진다
