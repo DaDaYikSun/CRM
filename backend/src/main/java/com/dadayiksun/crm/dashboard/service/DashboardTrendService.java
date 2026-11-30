@@ -2,6 +2,7 @@ package com.dadayiksun.crm.dashboard.service;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,6 +12,9 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dadayiksun.crm.common.error.ApiException;
+import com.dadayiksun.crm.common.error.ErrorCode;
+import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.dashboard.domain.MetricsPeriod;
 import com.dadayiksun.crm.dashboard.dto.MetricsResponse.Ratio;
@@ -26,6 +30,12 @@ import com.dadayiksun.crm.dashboard.repository.DashboardTrendQuery;
 @Transactional(readOnly = true)
 public class DashboardTrendService {
 
+    /**
+     * 추이에 그릴 수 있는 주 수 상한 (1년). 아주 먼 과거를 고르면 주가 수만 개라 응답 · 그래프가 너무 커진다 (PR #257 리뷰).
+     * 정책 숫자가 아니라 설계 상한이다 [제안, API 설계 3-8]. 지표(metrics)는 합계 하나라 이 상한이 없다
+     */
+    static final int MAX_WEEKS = 53;
+
     private final DashboardTrendQuery query;
     private final KstClock clock;
 
@@ -36,6 +46,10 @@ public class DashboardTrendService {
 
     public TrendResponse trends(String fromRaw, String toRaw) {
         MetricsPeriod period = MetricsPeriod.parse(fromRaw, toRaw, clock.today());
+        if (ChronoUnit.WEEKS.between(monday(period.from()), monday(period.to())) + 1 > MAX_WEEKS) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FALLBACK_MESSAGE,
+                    List.of(new ErrorResponse.FieldError("from", ErrorCode.VALIDATION_FALLBACK_MESSAGE)));
+        }
         Map<String, DashboardTrendQuery.WeeklyRevisit> byWeek = new HashMap<>();
         for (DashboardTrendQuery.WeeklyRevisit w : query.weeklyRevisit(period.from(), period.to())) {
             byWeek.put(w.weekStart() + "/" + w.serviceType(), w);

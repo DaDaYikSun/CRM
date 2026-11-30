@@ -1,6 +1,7 @@
 package com.dadayiksun.crm.dashboard.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -9,6 +10,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.dadayiksun.crm.common.error.ApiException;
+import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.dashboard.dto.TrendResponse;
 import com.dadayiksun.crm.dashboard.repository.DashboardTrendQuery;
@@ -44,6 +47,16 @@ class DashboardTrendServiceTest {
                 LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 23));
         assertThat(r.weeks().get(0).vaccineRevisit().rate()).isNull();
         assertThat(r.distribution().vaccine()).isEqualTo(TrendResponse.Buckets.EMPTY);
+    }
+
+    @Test
+    void 주는_53주까지이고_넘으면_400() {
+        // 2025-11-24(월) ~ 2026-11-29(일) = 53주, 하루 더(11-30 월)면 54주 (PR #257 리뷰: 먼 과거를 고르면 주가 수만 개)
+        assertThat(service(List.of(), List.of()).trends("2025-11-24", "2026-11-29").weeks()).hasSize(53);
+        assertThatThrownBy(() -> service(List.of(), List.of()).trends("2025-11-24", "2026-11-30"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        assertThatThrownBy(() -> service(List.of(), List.of()).trends("0001-01-01", "2026-11-27"))
+                .isInstanceOf(ApiException.class);
     }
 
     @Test
