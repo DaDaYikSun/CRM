@@ -26,7 +26,7 @@ import com.dadayiksun.crm.customer.service.OptionAdminService;
 
 /**
  * B-03 선택지 관리 · B-06 설정 변경 이력 (FR-ADM-005 · 006, API 설계 3-10, #182). 관리자만 (POL-ACC-002, NFR-SEC-002).
- * 화면용 Controller만 둔다. 선택지 저장 규칙은 customer, 이력 조회는 common의 조회 전용 쿼리 (R4, K17).
+ * 화면용 Controller만 둔다. 선택지 저장 규칙은 customer, 이력 조회는 view 조립 자리의 RuleHistoryReader (API 설계 4-1, R4, K17).
  */
 @RestController
 @AdminOnly

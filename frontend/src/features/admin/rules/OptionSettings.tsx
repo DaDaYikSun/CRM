@@ -30,6 +30,13 @@ import styles from "./AdminForm.module.css";
 
 /** 정책 4-2 '선택지 저장 (B-03)' */
 const SAVED = "선택지를 저장했습니다. 등록 화면에서 바로 고를 수 있습니다.";
+/** 정책 4-2 '선택지 숨김 저장 (B-03)': 저장한 뒤 숨김 상태면 (숨기기, 숨긴 선택지의 이름 바꿈, #271) */
+const HIDDEN_SAVED = "선택지를 숨겼습니다. 이미 고른 아이는 그대로 두고, 등록 화면 목록에서만 뺍니다.";
+
+/** 저장한 뒤 보이는 상태면 '선택지 저장', 숨김 상태면 '선택지 숨김 저장' */
+function savedToast(saved: { isActive: boolean }): string {
+  return saved.isActive ? SAVED : HIDDEN_SAVED;
+}
 
 interface RowDraft {
   name: string;
@@ -74,7 +81,8 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
   // 다시 불러와도 다른 줄의 저장 안 한 입력은 남긴다 (PR #256 리뷰)
   const prevBreeds = useRef<BreedItem[] | null>(null);
   const prevCoats = useRef<CoatTypeItem[] | null>(null);
-  // 마지막으로 받은 서버 값. 다시 불러오기가 실패해(data = null) 바뀜 여부를 잃지 않게 이것과 비교한다 (PR #256 리뷰)
+  // 마지막으로 받은 서버 값(저장 응답 포함). 표 · 바뀜 판단 · 보낼 칸 비교가 모두 이것을 쓴다 (PR #256 리뷰).
+  // 다시 불러오기가 실패해(data = null)도, 다시 불러오기 전에 같은 줄을 또 저장해도 기준이 어긋나지 않는다
   const [breedBase, setBreedBase] = useState<BreedItem[]>([]);
   const [coatBase, setCoatBase] = useState<CoatTypeItem[]>([]);
   useEffect(() => {
@@ -95,7 +103,8 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
   const dirty =
     breedBase.some((b) => !same(breedDrafts[b.breedId], breedDraft(b))) ||
     coatBase.some((c) => !same(coatDrafts[c.coatTypeId], coatDraft(c))) ||
-    newBreed.name.trim() !== "";
+    newBreed.name.trim() !== "" ||
+    newBreed.coat !== ""; // 털 유형만 골라도 저장 안 한 입력
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   async function saveBreed(b: BreedItem) {
@@ -115,7 +124,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
       // 비교 기준도 저장한 값으로: 다시 불러오는 사이 이전 값으로 되돌려 쓴 입력을 '안 고친 줄'로 덮어쓰지 않게
       prevBreeds.current = (prevBreeds.current ?? []).map((x) => (x.breedId === saved.breedId ? saved : x));
       setBreedBase(prevBreeds.current);
-      setToast(SAVED);
+      setToast(savedToast(saved));
       breedQuery.retry();
     }
   }
@@ -124,9 +133,10 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
     event.preventDefault();
     const input: BreedInput = { name: newBreed.name.trim(), ...(newBreed.coat ? { defaultCoatTypeId: Number(newBreed.coat) } : {}) };
     if (!input.name) return;
-    if (await breedSave.save((key) => createBreed(input, { idempotencyKey: key }), input)) {
+    const created = await breedSave.save((key) => createBreed(input, { idempotencyKey: key }), input);
+    if (created) {
       setNewBreed({ name: "", coat: "" });
-      setToast(SAVED);
+      setToast(savedToast(created));
       breedQuery.retry();
     }
   }
@@ -151,8 +161,13 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
           Object.fromEntries(Object.entries(all).map(([k, d]) => [k, d.coat === id ? { ...d, coat: "" } : d])),
         );
         setNewBreed((n) => (n.coat === id ? { ...n, coat: "" } : n)); // 새 품종 칸도 (이름은 둔다)
+        // 비교 기준의 품종 기본값도 서버처럼 비운다: 비운 칸을 '직원이 고친 칸'로 보지 않게 (PR #256 리뷰)
+        prevBreeds.current = (prevBreeds.current ?? []).map((x) =>
+          x.defaultCoatTypeId === saved.coatTypeId ? { ...x, defaultCoatTypeId: null } : x,
+        );
+        setBreedBase(prevBreeds.current);
       }
-      setToast(SAVED);
+      setToast(savedToast(saved));
       coatQuery.retry();
       breedQuery.retry(); // 숨긴 털 유형은 품종 기본값에서 빠진다
     }
@@ -200,7 +215,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
             </tr>
           </thead>
           <tbody>
-            {(breeds ?? []).map((b) => {
+            {breedBase.map((b) => {
               const d = breedDrafts[b.breedId];
               if (!d) return null;
               const changed = !same(d, breedDraft(b));
@@ -214,7 +229,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
                     <select className={styles.text} aria-label={`${b.name} 기본 털 유형`} value={d.coat}
                       disabled={breedSave.saving} onChange={(e) => editRow(setBreedDrafts, b.breedId, { coat: e.target.value })}>
                       <option value="">없음</option>
-                      {(coats ?? []).filter((c) => c.isActive || String(c.coatTypeId) === d.coat).map((c) => (
+                      {coatBase.filter((c) => c.isActive || String(c.coatTypeId) === d.coat).map((c) => (
                         <option key={c.coatTypeId} value={c.coatTypeId}>{c.name}</option>
                       ))}
                     </select>
@@ -243,7 +258,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
         <select className={styles.text} aria-label="새 품종 기본 털 유형" value={newBreed.coat} disabled={breedSave.saving}
           onChange={(e) => setNewBreed((n) => ({ ...n, coat: e.target.value }))}>
           <option value="">기본 털 유형 없음</option>
-          {(coats ?? []).filter((c) => c.isActive).map((c) => (
+          {coatBase.filter((c) => c.isActive).map((c) => (
             <option key={c.coatTypeId} value={c.coatTypeId}>{c.name}</option>
           ))}
         </select>
@@ -266,7 +281,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
             </tr>
           </thead>
           <tbody>
-            {(coats ?? []).map((c) => {
+            {coatBase.map((c) => {
               const d = coatDrafts[c.coatTypeId];
               if (!d) return null;
               const changed = !same(d, coatDraft(c));
