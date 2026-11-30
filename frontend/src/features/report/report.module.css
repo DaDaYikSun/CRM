@@ -1,0 +1,159 @@
+/* S-10 일정 요약 리포트 (#177). 화면에서는 A4 크기 종이처럼 보이고, 인쇄하면 A4 한 장 (FR-RPT-002, POL-RPT-003). */
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-16);
+  padding: var(--spacing-24);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-16);
+  width: 210mm;
+}
+
+.guide {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-14);
+}
+
+.loading {
+  width: 210mm;
+  height: 297mm;
+  margin: var(--spacing-24) auto;
+  background: var(--bg-subtle);
+}
+
+/* 종이 한 장: A4 폭 · 높이, 안쪽 여백 12mm. 줄 수 상한(예정 최대 8 · 이력 12 · 연락 5)을 다 채워도 한 장에 들도록 글자 · 간격을 맞췄다 (PR #275 리뷰, 크롬 PDF로 1장 확인) */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 3.5mm;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 12mm;
+  background: var(--white);
+  color: var(--navy-900);
+  box-shadow: var(--shadow-card);
+  font-size: 9.5pt;
+  line-height: 1.3;
+}
+
+.header {
+  border-bottom: 2px solid var(--navy-900);
+  padding-bottom: 3mm;
+}
+
+.hospital {
+  margin: 0;
+  font-weight: var(--font-semibold);
+}
+
+.title {
+  margin: 1mm 0;
+  font-size: 16pt;
+  font-weight: var(--font-bold);
+}
+
+.meta {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.section {
+  break-inside: avoid;
+}
+
+.sectionTitle {
+  margin: 0 0 1.5mm;
+  font-size: 11pt;
+  font-weight: var(--font-bold);
+}
+
+.info {
+  display: grid;
+  grid-template-columns: 30mm 1fr;
+  gap: 1mm 4mm;
+  margin: 0;
+}
+
+.info dt {
+  color: var(--text-secondary);
+}
+
+.info dd {
+  margin: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.5mm 2mm;
+  border-bottom: 1px solid var(--border-default);
+  text-align: left;
+}
+
+.table th {
+  background: var(--bg-subtle);
+  font-weight: var(--font-semibold);
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* 다음 예정일 표 아래 예약 안내 (정책 4-4 S-10) */
+.note {
+  margin: 1mm 0 0;
+}
+
+.footer {
+  margin-top: auto;
+  padding-top: 3mm;
+  border-top: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.footer p {
+  margin: 0;
+}
+
+.hospitalPhone {
+  font-weight: var(--font-semibold);
+  color: var(--navy-900);
+}
+
+/* 인쇄: 용지 A4 세로, 여백은 .sheet 안쪽 여백(12mm)이 맡는다. 안내 · [출력] 줄은 찍지 않는다 (정책 4-4 '인쇄에는 나오지 않음') */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  .screen {
+    padding: 0;
+    gap: 0;
+  }
+
+  .toolbar {
+    display: none;
+  }
+
+  /* 한 장에 맞추는 것은 서버가 줄 수를 줄여서 한다 (ReportAssembler). 넘쳐도 잘라 숨기지 않고 다음 장으로 넘긴다.
+     min-height를 풀어 반올림 때문에 빈 둘째 장이 생기지 않게 한다 */
+  .sheet {
+    min-height: 0;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
