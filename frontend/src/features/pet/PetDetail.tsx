@@ -64,6 +64,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   const { pet, guardian, siblings, schedules } = detail;
   const rainbow = pet.status === "RAINBOW";
   const today = todayKst();
+  // 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S07-02)
+  const heldUntil = !rainbow && isHeld(pet.contactHoldUntil, today) ? pet.contactHoldUntil : null;
 
   return (
     <div className={styles.page}>
@@ -92,8 +94,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
               <h1 className={styles.title}>{pet.name}</h1>
               <Badge tone={rainbow ? "neutral" : "success"}>{rainbow ? PET_COPY.rainbow : PET_COPY.active}</Badge>
               {pet.birthDateEstimated && <Badge>{PET_COPY.birthEstimated}</Badge>}
-              {isHeld(pet.contactHoldUntil, today) && <Badge tone="warning">연락 보류</Badge>}
-              {isHeld(pet.contactHoldUntil, today) && <span className={styles.meta}>{holdLabel(pet.contactHoldUntil)}</span>}
+              {heldUntil && <Badge tone="warning">연락 보류</Badge>}
+              {heldUntil && <span className={styles.meta}>{holdLabel(heldUntil)}</span>}
               {!groomer && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>수정</Button>}
             </div>
             <p className={styles.meta}>
