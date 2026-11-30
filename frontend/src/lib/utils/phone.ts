@@ -9,3 +9,17 @@ export function normalizePhone(input: string): string {
 export function phoneLast4(input: string): string {
   return normalizePhone(input).slice(-4);
 }
+
+/**
+ * 숫자만 저장한 병원 전화번호를 하이픈 형식으로 (정책 4-3 {병원 전화번호} 형식, #227 · POL-RPT-001).
+ * 02는 02-000-0000 · 02-0000-0000, 그 밖의 지역번호 · 010은 031-000-0000 · 010-0000-0000, 8자리 대표번호는 1588-0000.
+ * 이 규칙에 안 맞는 값은 저장된 그대로 쓴다.
+ */
+export function formatHospitalPhone(stored: string): string {
+  return (
+    stored.match(/^(02)(\d{3,4})(\d{4})$/)?.slice(1).join("-") ??
+    stored.match(/^(0\d{2})(\d{3,4})(\d{4})$/)?.slice(1).join("-") ??
+    stored.match(/^(\d{4})(\d{4})$/)?.slice(1).join("-") ??
+    stored
+  );
+}

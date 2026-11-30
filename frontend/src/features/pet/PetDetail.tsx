@@ -111,17 +111,17 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       </section>
 
       {/* 무지개다리 아이는 기록 버튼이 없다 (SCR-S09-03, POL-END-002). 서버도 409로 막는다. [무지개다리로 표시]는 미용사에게 숨긴다 (POL-ACC-011) */}
-      {/* [일정 요약 리포트]는 S-10 새 탭 (SCR-S07-07, #177). 미용사에게 숨기고 서버도 403 (POL-ACC-011). 무지개다리 아이를 숨기라는 문서는 없다 */}
-      {(!rainbow || !groomer) && (
+      {/* [일정 요약 리포트]는 S-10 새 탭 (SCR-S07-07, #177). 미용사에게 숨기고 서버도 403 (POL-ACC-011). 무지개다리 아이도 숨기고 서버도 409 (POL-END-002, #277) */}
+      {!rainbow && (
         <div className={styles.actions}>
-          {!rainbow && !groomer && <Button variant="secondary" onClick={() => setVisitModal("VACCINE")}>접종 기록</Button>}
-          {!rainbow && <Button variant="secondary" onClick={() => setVisitModal("GROOMING")}>미용 기록</Button>}
+          {!groomer && <Button variant="secondary" onClick={() => setVisitModal("VACCINE")}>접종 기록</Button>}
+          <Button variant="secondary" onClick={() => setVisitModal("GROOMING")}>미용 기록</Button>
           {!groomer && (
             <Button variant="secondary" onClick={() => window.open(`/report/${pet.petId}`, "_blank", "noopener")}>
               일정 요약 리포트
             </Button>
           )}
-          {!rainbow && !groomer && <Button variant="secondary" onClick={() => setRainbowOpen(true)}>무지개다리로 표시</Button>}
+          {!groomer && <Button variant="secondary" onClick={() => setRainbowOpen(true)}>무지개다리로 표시</Button>}
         </div>
       )}
       {visitModal && (

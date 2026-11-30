@@ -6,7 +6,8 @@ import { KIND_LABEL, PET_COPY } from "@/features/pet/petRules";
 import { ageLabel } from "@/features/search/age";
 import { fetchReport } from "@/lib/api/report";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
-import { REPORT_COPY, scheduleItemName, scheduleStatus } from "./reportRules";
+import { formatHospitalPhone } from "@/lib/utils/phone";
+import { REPORT_COPY, isPastDue, pastDueNote, scheduleItemName, scheduleStatus } from "./reportRules";
 import styles from "./report.module.css";
 
 // S-10 아이 일정 요약 리포트 (FR-RPT-001 · 002, POL-RPT-001~003, 화면 설계 SCR-S10-01~07).
@@ -21,6 +22,7 @@ export function ReportView({ petId }: { petId: number }) {
 
   const { petInfo, nextSchedules, history, contactSummary } = data.sections;
   const today = data.issuedOn;
+  const hospitalPhone = formatHospitalPhone(data.hospital.phone);
 
   return (
     <div className={styles.screen}>
@@ -82,6 +84,7 @@ export function ReportView({ petId }: { petId: number }) {
                 </tbody>
               </table>
             )}
+            {nextSchedules.some((s) => isPastDue(s, today)) && <p className={styles.note}>{pastDueNote(hospitalPhone)}</p>}
           </section>
         )}
 
@@ -135,7 +138,7 @@ export function ReportView({ petId }: { petId: number }) {
         <footer className={styles.footer}>
           {data.footerNote && <p>{data.footerNote}</p>}
           <p className={styles.hospitalPhone}>
-            {data.hospital.name} {data.hospital.phone}
+            {data.hospital.name} {hospitalPhone}
           </p>
         </footer>
       </article>

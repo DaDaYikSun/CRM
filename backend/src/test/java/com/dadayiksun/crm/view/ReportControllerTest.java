@@ -195,12 +195,12 @@ class ReportControllerTest {
     }
 
     @Test
-    void 무지개다리_아이도_저장된_기록대로_만든다() throws Exception {
+    void 무지개다리_아이는_리포트를_만들지_않고_409() throws Exception {
         when(customer.read(12L)).thenReturn(pet("RAINBOW"));
 
         mvc.perform(get("/api/reports/12").session(AuthTestSupport.session(Role.DESK)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.title").value("보리의 일정 요약"))
-                .andExpect(jsonPath("$.data.sections.history.length()").value(2));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("PET_RAINBOW_REPORT"));
+        verifyNoInteractions(schedules, visits, contacts);
     }
 }

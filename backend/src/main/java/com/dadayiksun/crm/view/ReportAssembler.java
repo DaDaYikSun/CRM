@@ -7,6 +7,8 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import com.dadayiksun.crm.common.error.ApiException;
+import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.setting.SettingKey;
 import com.dadayiksun.crm.common.setting.SettingService;
 import com.dadayiksun.crm.common.time.KstClock;
@@ -26,8 +28,7 @@ import com.dadayiksun.crm.view.TimelineLine.Kind;
 @Component
 public class ReportAssembler {
 
-    // shortcut: A4 한 장(POL-RPT-003)을 넘지 않게 최근 줄만 남긴다. 문서에 자르는 기준이 없어 정한 임시값이다 (#177 [?]).
-    // 팀이 기준을 정하면 그 값으로 바꾸고, 바꿀 수 있어야 하면 양식(report_template)에 칸을 더한다
+    // A4 한 장을 넘지 않게 최근 줄만 남긴다. 관리자가 바꾸지 않는 고정값이라 양식(report_template)에 두지 않는다 (POL-RPT-003, C1, #277)
     static final int HISTORY_MAX_LINES = 12;
     static final int CONTACT_MAX_LINES = 5;
 
@@ -50,9 +51,12 @@ public class ReportAssembler {
         this.clock = clock;
     }
 
-    /** 없는 아이면 404 NOT_FOUND (customer가 던진다). */
+    /** 없는 아이면 404 NOT_FOUND (customer가 던진다). 무지개다리 아이는 만들지 않는다: 409 PET_RAINBOW_REPORT (POL-END-002, #277) */
     public Response assemble(long petId) {
         PetDetail detail = customer.read(petId);
+        if ("RAINBOW".equals(detail.pet().status())) {
+            throw new ApiException(ErrorCode.PET_RAINBOW_REPORT);
+        }
         ReportTemplate t = templates.read();
         PetDetail.PetBlock pet = detail.pet();
 

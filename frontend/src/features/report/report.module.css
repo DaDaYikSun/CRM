@@ -111,6 +111,11 @@
   color: var(--text-muted);
 }
 
+/* 다음 예정일 표 아래 예약 안내 (정책 4-4 S-10) */
+.note {
+  margin: 1mm 0 0;
+}
+
 .footer {
   margin-top: auto;
   padding-top: 3mm;

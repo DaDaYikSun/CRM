@@ -22,6 +22,8 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾는 정보가 없습니다. 목록에서 다시 찾아 주세요."),
     SMS_NOT_AGREED(HttpStatus.CONFLICT, "안내 문자 수신에 동의하지 않은 보호자입니다. 전화로 연락해 주세요."),
     PET_RAINBOW(HttpStatus.CONFLICT, "무지개다리로 표시된 아이라 기록을 남길 수 없습니다. 기록이 필요하면 관리자에게 표시 되돌리기를 요청해 주세요."),
+    /** 무지개다리 아이는 일정 요약 리포트를 만들지 않는다 (POL-END-002, 정책 4-2, #277). 상태는 PET_RAINBOW와 같은 409 */
+    PET_RAINBOW_REPORT(HttpStatus.CONFLICT, "무지개다리로 표시된 아이라 일정 요약 리포트를 만들지 않습니다. 지난 기록은 아이 상세에서 볼 수 있습니다."),
     LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 쓰는 아이디입니다. 다른 아이디를 입력해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, null);
 
