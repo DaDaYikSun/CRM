@@ -1,21 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
+import fieldStyles from "@/components/ui/Field.module.css";
 import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
 import { saveFailure } from "@/lib/api/failure";
 import {
   fetchBreeds,
   fetchCoatTypes,
   updatePetProfile,
+  uploadPetPhoto,
   type BreedOption,
   type CoatTypeOption,
   type PetProfilePatch,
 } from "@/lib/api/customer";
-import { GUARDIAN_COPY, PET_SAVED_TOAST, parseWeight } from "./guardianRules";
+import {
+  GUARDIAN_COPY,
+  INSURANCE_OPTIONS,
+  INSURANCE_UNKNOWN_LABEL,
+  PET_SAVED_TOAST,
+  PHOTO_ACCEPT,
+  REGISTRATION_NO_MAX,
+  insuranceFromSelect,
+  insuranceToSelect,
+  parseWeight,
+  registrationNoChange,
+} from "./guardianRules";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 
 export interface PetProfileValues {
@@ -25,10 +38,15 @@ export interface PetProfileValues {
   breedId: number;
   coatTypeId: number;
   weightKg: number | null;
+  registrationNo: string | null;
+  hasPetInsurance: boolean | null;
+  photoUrl: string | null;
 }
 
 // S-07 아이 프로필 수정 폼 (#151, FR-CUS-008). #149의 pets/[id] 프로필 카드의 [수정] 버튼이 이 폼을 연다 (붙이는 일은 #149 머지 뒤).
 // 바뀐 칸만 보낸다. 생년월일 · 품종 · 털 유형이 바뀌면 서버가 '프로필 바뀜' 이벤트로 예정일을 다시 계산한다 (POL-REG-009).
+// 선택 항목 등록번호 · 펫보험 · 사진도 여기서 채운다 (#169, FR-CUS-004, 화면 설계 SCR-S07-02). 사진은 프로필 저장 뒤 따로 올린다
+// (POST /api/pets/{id}/photo). 보호자가 사진을 거절하면 고르지 않으면 된다 (POL-REG-007).
 export function PetProfileForm({
   pet,
   onSaved,
@@ -45,13 +63,20 @@ export function PetProfileForm({
   const [breedId, setBreedId] = useState(String(pet.breedId));
   const [coatTypeId, setCoatTypeId] = useState(String(pet.coatTypeId));
   const [weight, setWeight] = useState(pet.weightKg === null ? "" : String(pet.weightKg));
+  const [registrationNo, setRegistrationNo] = useState(pet.registrationNo ?? "");
+  const [insurance, setInsurance] = useState(insuranceToSelect(pet.hasPetInsurance));
+  const [photo, setPhoto] = useState<File | null>(null);
   const [breeds, setBreeds] = useState<BreedOption[]>([]);
   const [coatTypes, setCoatTypes] = useState<CoatTypeOption[]>([]);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const photoId = useId();
   const key = useRef<string | null>(null);
   const keyBody = useRef<string | null>(null);
+  // 프로필은 저장됐는데 사진만 실패했을 때, 다시 저장하면 같은 프로필을 또 보내지 않고 사진만 다시 올린다
+  const savedBody = useRef<string | null>(null);
+  const photoKey = useRef<string | null>(null);
 
   useEffect(() => {
     Promise.all([fetchBreeds(), fetchCoatTypes()])
@@ -78,21 +103,35 @@ export function PetProfileForm({
     if (Number(breedId) !== pet.breedId) patch.breedId = Number(breedId);
     if (Number(coatTypeId) !== pet.coatTypeId) patch.coatTypeId = Number(coatTypeId);
     if (typeof weightValue === "number" && weightValue !== pet.weightKg) patch.weightKg = weightValue;
-    if (Object.keys(patch).length === 0) {
-      onCancel();
+    const reg = registrationNoChange(pet.registrationNo, registrationNo);
+    if (reg !== undefined) patch.registrationNo = reg;
+    const ins = insuranceFromSelect(insurance);
+    if (ins !== pet.hasPetInsurance) patch.hasPetInsurance = ins;
+    const body = JSON.stringify(patch);
+    const sendPatch = Object.keys(patch).length > 0 && savedBody.current !== body;
+    if (!sendPatch && !photo) {
+      if (savedBody.current === null) onCancel();
+      else onSaved(PET_SAVED_TOAST);
       return;
     }
     setSaving(true);
     setError(null);
-    // 응답을 잃은 뒤 내용을 고쳐 다시 보내면 옛 응답이 돌아오지 않게, 본문이 바뀌면 키를 새로 만든다
-    const body = JSON.stringify(patch);
-    if (key.current === null || keyBody.current !== body) {
-      key.current = newIdempotencyKey();
-      keyBody.current = body;
-    }
     try {
-      await updatePetProfile(pet.petId, patch, { idempotencyKey: key.current });
-      key.current = null;
+      if (sendPatch) {
+        // 응답을 잃은 뒤 내용을 고쳐 다시 보내면 옛 응답이 돌아오지 않게, 본문이 바뀌면 키를 새로 만든다
+        if (key.current === null || keyBody.current !== body) {
+          key.current = newIdempotencyKey();
+          keyBody.current = body;
+        }
+        await updatePetProfile(pet.petId, patch, { idempotencyKey: key.current });
+        key.current = null;
+        savedBody.current = body;
+      }
+      if (photo) {
+        photoKey.current ??= newIdempotencyKey();
+        await uploadPetPhoto(pet.petId, photo, { idempotencyKey: photoKey.current });
+        photoKey.current = null;
+      }
       onSaved(PET_SAVED_TOAST);
     } catch (e) {
       setError(saveFailure(e).message);
@@ -110,7 +149,10 @@ export function PetProfileForm({
     (birthTouched && Boolean(birthDate)) ||
     breedId !== String(pet.breedId) ||
     coatTypeId !== String(pet.coatTypeId) ||
-    weight !== (pet.weightKg === null ? "" : String(pet.weightKg));
+    weight !== (pet.weightKg === null ? "" : String(pet.weightKg)) ||
+    registrationNo !== (pet.registrationNo ?? "") ||
+    insurance !== insuranceToSelect(pet.hasPetInsurance) ||
+    photo !== null;
   const { leaveDialog, confirmLeave } = useLeaveConfirm(dirty);
 
   return (
@@ -126,6 +168,19 @@ export function PetProfileForm({
         options={coatTypes.map((c) => ({ value: String(c.coatTypeId), label: c.name }))} />
       <TextField label="체중(kg)" value={weight} onChange={setWeight}
         error={showErrors ? errors.weight : undefined} />
+      <TextField label="등록번호" value={registrationNo} maxLength={REGISTRATION_NO_MAX} onChange={setRegistrationNo} />
+      <Select label="펫보험" value={insurance} onChange={setInsurance} placeholder={INSURANCE_UNKNOWN_LABEL}
+        options={INSURANCE_OPTIONS} />
+      <div className={fieldStyles.field}>
+        <label htmlFor={photoId} className={fieldStyles.label}>사진</label>
+        {pet.photoUrl && (
+          // 로그인 쿠키가 있어야 받는 주소라 next/image 최적화를 거치지 않는다
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={pet.photoUrl} alt={`${pet.name} 사진`} width={120} />
+        )}
+        <input id={photoId} type="file" accept={PHOTO_ACCEPT}
+          onChange={(event) => { setPhoto(event.target.files?.[0] ?? null); photoKey.current = null; }} />
+      </div>
       {error && <Notice tone="danger">{error}</Notice>}
       <Button variant="ghost" onClick={() => confirmLeave(onCancel)} disabled={saving}>취소</Button>
       <Button type="submit" loading={saving}>저장</Button>

@@ -96,3 +96,37 @@ export function formatPhone(digits: string): string {
   if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   return digits;
 }
+
+// ---- 아이 선택 항목: 등록번호 · 펫보험 · 사진 (#169, FR-CUS-004) ----
+
+/** DB registration_no VARCHAR(20) */
+export const REGISTRATION_NO_MAX = 20;
+
+/** 사진으로 받는 형식. 서버도 확장자 · 형식 · 내용을 본다 (임시값 [?]) */
+export const PHOTO_ACCEPT = "image/jpeg,image/png";
+
+/** 펫보험 칸. Select의 빈 값("")이 모름(null, DB 설계 4-3) */
+export const INSURANCE_UNKNOWN_LABEL = "모름";
+export const INSURANCE_OPTIONS = [
+  { value: "true", label: "가입" },
+  { value: "false", label: "미가입" },
+];
+
+export function insuranceLabel(value: boolean | null): string {
+  if (value === null) return INSURANCE_UNKNOWN_LABEL;
+  return value ? "가입" : "미가입";
+}
+
+export function insuranceToSelect(value: boolean | null): string {
+  return value === null ? "" : String(value);
+}
+
+export function insuranceFromSelect(value: string): boolean | null {
+  return value === "" ? null : value === "true";
+}
+
+/** 등록번호 칸 → 보낼 값. 앞뒤 공백을 떼고 비면 null(비움). 저장된 값과 같으면 undefined(보내지 않음) */
+export function registrationNoChange(saved: string | null, input: string): string | null | undefined {
+  const next = input.trim() || null;
+  return next === saved ? undefined : next;
+}

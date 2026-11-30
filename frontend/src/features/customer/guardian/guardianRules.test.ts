@@ -4,7 +4,11 @@ import {
   formatPhone,
   guardianFormErrors,
   holdLabel,
+  insuranceFromSelect,
+  insuranceLabel,
+  insuranceToSelect,
   parseWeight,
+  registrationNoChange,
   revertConfirmMessage,
   toggleTag,
   type GuardianFormState,
@@ -66,5 +70,21 @@ describe("문구 · 체중", () => {
 
   it("전체 번호 표시", () => {
     expect(formatPhone("01000000000")).toBe("010-0000-0000");
+  });
+});
+
+describe("S-07 아이 선택 항목 (#169)", () => {
+  it("펫보험은 빈 값이 모름(null)이고 오가며 같은 값이 된다", () => {
+    for (const v of [true, false, null]) expect(insuranceFromSelect(insuranceToSelect(v))).toBe(v);
+    expect(insuranceLabel(null)).toBe("모름");
+    expect(insuranceLabel(true)).toBe("가입");
+    expect(insuranceLabel(false)).toBe("미가입");
+  });
+
+  it("등록번호는 바뀐 때만 보내고 공백을 떼며 비우면 null", () => {
+    expect(registrationNoChange("D-1", " D-1 ")).toBeUndefined();
+    expect(registrationNoChange(null, "  ")).toBeUndefined();
+    expect(registrationNoChange("D-1", " D-2 ")).toBe("D-2");
+    expect(registrationNoChange("D-1", "   ")).toBeNull();
   });
 });

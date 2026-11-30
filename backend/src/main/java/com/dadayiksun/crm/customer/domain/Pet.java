@@ -19,8 +19,8 @@ import jakarta.persistence.Table;
  * 반려동물 (DB 설계 4-3). 묶음 대표 (DB 설계 머리말 애그리거트, K16 ④). 보호자와는 ID로만 잇는다.
  *
  * <p>#145는 등록에 쓰는 칸만 옮겼다. {@code species}는 DB 기본값 'DOG'(ENUM에 'DOG'만 있음)로 들어간다
- * (POL-REG-003, NFR-EXT-002). #151이 체중 · 상태 · 연락 보류 칸을 더했다. 선택 항목 · 미용 주기 칸은
- * 그 이슈(초안 19 · #144)가 더한다. 무지개다리로 바꾸기(초안 21)는 아직 없다.
+ * (POL-REG-003, NFR-EXT-002). #151이 체중 · 상태 · 연락 보류 칸을, #169가 선택 항목(등록번호 · 사진 · 펫보험,
+ * FR-CUS-004) 칸을 더했다. 미용 주기 칸은 #144가 JDBC로 다룬다.
  */
 @Entity
 @Table(name = "pet")
@@ -53,6 +53,17 @@ public class Pet extends AuditEntity {
     /** true면 화면에 '추정' 표시 (POL-REG-004). */
     @Column(name = "birth_date_estimated", nullable = false)
     private boolean birthDateEstimated;
+
+    @Column(name = "registration_no", length = 20)
+    private String registrationNo;
+
+    /** 사진 저장 폴더 안의 파일 이름만 둔다. 파일은 볼륨에 있다 (K11). 보호자가 거절하면 올리지 않아 NULL (POL-REG-007). */
+    @Column(name = "photo_url", length = 255)
+    private String photoUrl;
+
+    /** NULL = 모름 (DB 설계 4-3). */
+    @Column(name = "has_pet_insurance")
+    private Boolean hasPetInsurance;
 
     @Column(name = "weight_kg", precision = 4, scale = 1)
     private BigDecimal weightKg;
@@ -108,6 +119,30 @@ public class Pet extends AuditEntity {
 
     public void changeWeight(BigDecimal weightKg) {
         this.weightKg = weightKg;
+    }
+
+    public void changeRegistrationNo(String registrationNo) {
+        this.registrationNo = registrationNo;
+    }
+
+    public void changePetInsurance(Boolean hasPetInsurance) {
+        this.hasPetInsurance = hasPetInsurance;
+    }
+
+    public void changePhoto(String photoUrl) {
+        this.photoUrl = photoUrl;
+    }
+
+    public String getRegistrationNo() {
+        return registrationNo;
+    }
+
+    public String getPhotoUrl() {
+        return photoUrl;
+    }
+
+    public Boolean getHasPetInsurance() {
+        return hasPetInsurance;
     }
 
     public boolean isRainbow() {

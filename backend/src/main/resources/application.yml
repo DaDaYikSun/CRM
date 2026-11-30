@@ -35,6 +35,11 @@ spring:
       add-mappings: false
   config:
     import: optional:file:.env[.properties]
+  servlet:
+    multipart:
+      # 아이 사진 한 장 (#169). shortcut: 5MB는 정책에 없는 임시값 [?], 정책 담당이 정하면 바꾼다
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   servlet:
@@ -47,6 +52,9 @@ server:
         secure: ${COOKIE_SECURE:false}
 
 crm:
+  photo:
+    # 아이 사진 저장 폴더 (#169, K11). 배포는 Railway 볼륨 경로를 PHOTO_DIR로 준다. 로컬 기본값은 .gitignore된 backend/data/photos
+    dir: ${PHOTO_DIR:./data/photos}
   seed:
     admin-password: ${SEED_ADMIN_PASSWORD:}
     desk-password: ${SEED_DESK_PASSWORD:}

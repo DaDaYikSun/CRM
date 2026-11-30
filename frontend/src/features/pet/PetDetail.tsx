@@ -11,7 +11,7 @@ import { ApiError, LOAD_FAILED_MESSAGE } from "@/lib/api/client";
 import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
 import { todayKst } from "@/lib/utils/date";
 import { PetProfileForm } from "@/features/customer/guardian/PetProfileForm";
-import { TAG_LABELS, holdLabel } from "@/features/customer/guardian/guardianRules";
+import { TAG_LABELS, holdLabel, insuranceLabel } from "@/features/customer/guardian/guardianRules";
 import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
@@ -82,7 +82,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
         {editing ? (
           <PetProfileForm
             pet={{ petId: pet.petId, name: pet.name, birthDate: pet.birthDate, breedId: pet.breed.id,
-              coatTypeId: pet.coatType.id, weightKg: pet.weightKg }}
+              coatTypeId: pet.coatType.id, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
+              hasPetInsurance: pet.hasPetInsurance, photoUrl: pet.photoUrl }}
             onSaved={(message) => { setEditing(false); setToast(message); load(); }}
             onCancel={() => setEditing(false)}
           />
@@ -98,6 +99,11 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
             </div>
             <p className={styles.meta}>
               {pet.birthDate} ({ageLabel(pet.birthDate)}) · {pet.breed.name} · {pet.coatType.name}
+            </p>
+            {/* 선택 항목 (FR-CUS-004, SCR-S07-02 프로필 카드: 체중 · 등록번호 · 펫보험). 빈 칸은 '-' */}
+            <p className={styles.meta}>
+              체중 {pet.weightKg === null ? "-" : `${pet.weightKg}kg`} · 등록번호 {pet.registrationNo ?? "-"} · 펫보험{" "}
+              {insuranceLabel(pet.hasPetInsurance)}
             </p>
             <div className={styles.row}>
               {groomer ? guardian.name : <Link href={`/guardians/${guardian.guardianId}`}>{guardian.name}</Link>}
