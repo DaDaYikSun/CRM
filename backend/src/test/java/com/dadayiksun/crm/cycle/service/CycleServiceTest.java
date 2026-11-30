@@ -301,6 +301,25 @@ class CycleServiceTest {
         }
 
         @Test
+        void 완료를_옮긴_뒤_그_사이_방문은_다음_주기를_바꾸지_않는다() {
+            // PR #287 리뷰: A(11-01 예정)를 11-20 방문 10이 완료하고 다음 주기 B를 엶 → B는 방문 12가 완료
+            openWith(LocalDate.of(2026, 11, 1), null);
+            visit(10, LocalDate.of(2026, 11, 20));
+            long b = open(1, ServiceType.VACCINE, RABIES).scheduleId();
+            LocalDate bDue = schedules.findById(b).orElseThrow().dueDate();
+            visit(12, bDue);
+            // 11-05 방문으로 A의 완료가 옮겨진 뒤, 11-12 방문(A의 옛 완료일과 B를 연 방문 사이)이 늦게 들어옴
+            visit(11, LocalDate.of(2026, 11, 5));
+            CycleService.VisitOutcome between = visit(13, LocalDate.of(2026, 11, 12));
+
+            Schedule bDone = schedules.findById(b).orElseThrow();
+            assertThat(bDone.doneVisitId()).isEqualTo(12L);
+            assertThat(bDone.doneDate()).isEqualTo(bDue);
+            assertThat(schedules.findById(1).orElseThrow().doneVisitId()).isEqualTo(11L);
+            assertThat(between.completedScheduleId()).isNull();
+        }
+
+        @Test
         void 옮긴_뒤_같은_방문을_다시_들어도_그대로다() {
             openWith(LocalDate.of(2026, 11, 1), null);
             visit(10, LocalDate.of(2026, 11, 20));

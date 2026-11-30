@@ -86,7 +86,11 @@ public class CycleService {
         if (belongsTo.isPresent()) {
             Schedule s = belongsTo.get();
             Long moved = null;
-            if (visit.visitDate().isBefore(s.doneDate())
+            // 그 주기를 연 방문보다 뒤인 방문만 옮긴다. 앞 주기의 완료를 앞으로 옮긴 뒤 들어온 그 사이 방문이
+            // 다음 주기를 연 방문보다 이르게 그 주기를 완료하지 않게 (PR #287 리뷰). 그런 방문은 앞 주기의 늦은 중복 입력이다
+            boolean afterOpener = s.openedByVisitId() == null || source.visit(s.openedByVisitId())
+                    .map(opener -> visit.visitDate().isAfter(opener.visitDate())).orElse(true);
+            if (afterOpener && visit.visitDate().isBefore(s.doneDate())
                     && MissJudgement.isWithinThreshold(visit.visitDate(), s.dueDate(), s.missThresholdDays())) {
                 schedules.moveDoneTo(s.scheduleId(), visitId, visit.visitDate(),
                         MissJudgement.gapDays(s.dueDate(), visit.visitDate()));
