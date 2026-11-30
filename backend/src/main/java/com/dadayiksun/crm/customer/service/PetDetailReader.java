@@ -58,7 +58,9 @@ public class PetDetailReader {
         String phone = g.getPhone();
         var pet = new PetDetail.PetBlock(p.getPetId(), p.getName(), "DOG", p.getStatus().name(),
                 new PetDetail.Named(p.getBreedId(), breed), new PetDetail.Named(p.getCoatTypeId(), coat),
-                p.getBirthDate(), p.isBirthDateEstimated(), p.getWeightKg(), p.getContactHoldUntil(), interval);
+                p.getBirthDate(), p.isBirthDateEstimated(), p.getRegistrationNo(),
+                PetPhotoService.urlOf(p.getPetId(), p.getPhotoUrl()), p.getHasPetInsurance(), p.getWeightKg(),
+                p.getContactHoldUntil(), interval);
         var guardian = new PetDetail.GuardianBlock(g.getGuardianId(), g.getName(),
                 phone.substring(Math.max(0, phone.length() - 4)), g.tags().stream().map(Enum::name).toList(),
                 g.getPhoneStatus(), g.getPhoneCheckedAt(), g.phoneCheckNeeded(clock.today()));

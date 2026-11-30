@@ -38,6 +38,10 @@ import com.dadayiksun.crm.customer.domain.PetProfileChangedEvent;
 import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.customer.dto.PetProfilePatch;
 import com.dadayiksun.crm.customer.repository.PetRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.BooleanNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.NullNode;
 
 /** 아이 프로필 수정과 무지개다리 되돌리기 (FR-CUS-008, POL-REG-004 · 009, POL-END-004). 오늘은 2026-11-26. */
 class PetProfileAndRevertTest {
@@ -90,7 +94,7 @@ class PetProfileAndRevertTest {
     void 추정_생년월일을_실제_날짜로_고치면_추정이_떨어지고_이벤트가_난다() {
         Pet p = pet(1, false, null, null);
 
-        profile.update(1L, new PetProfilePatch(null, LocalDate.of(2023, 6, 1), null, null, null));
+        profile.update(1L, new PetProfilePatch(null, LocalDate.of(2023, 6, 1), null, null, null, null, null));
 
         assertThat(p.isBirthDateEstimated()).isFalse();
         assertThat(events).containsExactly(new PetProfileChangedEvent(1L));
@@ -100,11 +104,11 @@ class PetProfileAndRevertTest {
     void 미래_생년월일은_400이고_오늘은_받는다() {
         Pet p = pet(1, false, null, null);
 
-        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, TODAY.plusDays(1), null, null, null)))
+        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, TODAY.plusDays(1), null, null, null, null, null)))
                 .isInstanceOf(ApiException.class);
         assertThat(p.getBirthDate()).isEqualTo(LocalDate.of(2023, 5, 2));
 
-        profile.update(1L, new PetProfilePatch(null, TODAY, null, null, null));
+        profile.update(1L, new PetProfilePatch(null, TODAY, null, null, null, null, null));
         assertThat(p.getBirthDate()).isEqualTo(TODAY);
     }
 
@@ -112,11 +116,11 @@ class PetProfileAndRevertTest {
     void 털_유형을_바꾸면_이벤트가_나고_이름과_체중만_바꾸면_이벤트가_없다() {
         Pet p = pet(1, false, null, null);
 
-        profile.update(1L, new PetProfilePatch("보리", null, null, null, new BigDecimal("3.4")));
+        profile.update(1L, new PetProfilePatch("보리", null, null, null, new BigDecimal("3.4"), null, null));
         assertThat(events).isEmpty();
         assertThat(p.getWeightKg()).isEqualByComparingTo("3.4");
 
-        profile.update(1L, new PetProfilePatch(null, null, null, 4L, null));
+        profile.update(1L, new PetProfilePatch(null, null, null, 4L, null, null, null));
         assertThat(p.getCoatTypeId()).isEqualTo(4L);
         assertThat(events).hasSize(1);
     }
@@ -129,12 +133,12 @@ class PetProfileAndRevertTest {
         PetProfileService service = new PetProfileService(repo, options, mock(JdbcTemplate.class),
                 new KstClock(Clock.fixed(Instant.parse("2026-11-26T01:00:00Z"), ZoneOffset.UTC)), publisher);
 
-        service.update(1L, new PetProfilePatch("보리", null, null, null, new BigDecimal("3.4")));
+        service.update(1L, new PetProfilePatch("보리", null, null, null, new BigDecimal("3.4"), null, null));
         verify(repo, never()).flush();
         verify(publisher, never()).publishEvent(any(Object.class));
 
-        service.update(1L, new PetProfilePatch(null, LocalDate.of(2023, 6, 1), null, null, null));
-        service.update(1L, new PetProfilePatch(null, null, null, 4L, null));
+        service.update(1L, new PetProfilePatch(null, LocalDate.of(2023, 6, 1), null, null, null, null, null));
+        service.update(1L, new PetProfilePatch(null, null, null, 4L, null, null, null));
         InOrder order = inOrder(repo, publisher);
         order.verify(repo).flush();
         order.verify(publisher).publishEvent(new PetProfileChangedEvent(1L));
@@ -147,13 +151,13 @@ class PetProfileAndRevertTest {
         Pet p = pet(1, false, null, null);
         when(options.isSelectableCoatType(9L)).thenReturn(false);
 
-        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(" ", null, null, null, null)))
+        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(" ", null, null, null, null, null, null)))
                 .hasMessage("아이 이름을(를) 입력해 주세요.");
-        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, null, null, null, new BigDecimal("0"))))
+        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, null, null, null, new BigDecimal("0"), null, null)))
                 .isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, null, null, null, new BigDecimal("3.45"))))
+        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, null, null, null, new BigDecimal("3.45"), null, null)))
                 .isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, null, null, 9L, null)))
+        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch(null, null, null, 9L, null, null, null)))
                 .isInstanceOf(ApiException.class);
         assertThat(p.getCoatTypeId()).isEqualTo(3L);
         assertThat(events).isEmpty();
@@ -161,8 +165,102 @@ class PetProfileAndRevertTest {
 
     @Test
     void 없는_아이는_404() {
-        assertThatThrownBy(() -> profile.update(99L, new PetProfilePatch(null, null, null, null, null)))
+        assertThatThrownBy(() -> profile.update(99L, new PetProfilePatch(null, null, null, null, null, null, null)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+
+    // ---- 선택 항목: 등록번호 · 펫보험 (#169, FR-CUS-004) ----
+
+    private static PetProfilePatch optional(JsonNode registrationNo, JsonNode hasPetInsurance) {
+        return new PetProfilePatch(null, null, null, null, null, registrationNo, hasPetInsurance);
+    }
+
+    private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
+
+    @Test
+    void 등록번호는_앞뒤_공백을_떼고_저장하고_null이나_빈_값이면_비운다() {
+        Pet p = pet(1, false, null, null);
+
+        var res = profile.update(1L, optional(JSON.textNode("  D-0001  "), null));
+        assertThat(p.getRegistrationNo()).isEqualTo("D-0001");
+        assertThat(res.pet().registrationNo()).isEqualTo("D-0001");
+
+        profile.update(1L, optional(null, null));
+        assertThat(p.getRegistrationNo()).isEqualTo("D-0001");
+
+        profile.update(1L, optional(JSON.textNode("   "), null));
+        assertThat(p.getRegistrationNo()).isNull();
+
+        profile.update(1L, optional(JSON.textNode("D-0002"), null));
+        profile.update(1L, optional(NullNode.getInstance(), null));
+        assertThat(p.getRegistrationNo()).isNull();
+    }
+
+    @Test
+    void 등록번호는_20자까지_넘거나_글자가_아니면_400이고_바뀌지_않는다() {
+        Pet p = pet(1, false, null, null);
+
+        profile.update(1L, optional(JSON.textNode("A".repeat(20)), null));
+        assertThat(p.getRegistrationNo()).hasSize(20);
+
+        assertThatThrownBy(() -> profile.update(1L, optional(JSON.textNode("B".repeat(21)), null)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                    assertThat(e.fields()).extracting("field").containsExactly("registrationNo");
+                });
+        assertThatThrownBy(() -> profile.update(1L, optional(JSON.numberNode(123), null)))
+                .isInstanceOf(ApiException.class);
+        assertThat(p.getRegistrationNo()).isEqualTo("A".repeat(20));
+    }
+
+    @Test
+    void 펫보험은_true_false로_바꾸고_null이면_모름으로_칸이_없으면_그대로() {
+        Pet p = pet(1, false, null, null);
+        assertThat(p.getHasPetInsurance()).isNull();
+
+        profile.update(1L, optional(null, BooleanNode.TRUE));
+        assertThat(p.getHasPetInsurance()).isTrue();
+        profile.update(1L, optional(null, null));
+        assertThat(p.getHasPetInsurance()).isTrue();
+        var res = profile.update(1L, optional(null, BooleanNode.FALSE));
+        assertThat(p.getHasPetInsurance()).isFalse();
+        assertThat(res.pet().hasPetInsurance()).isFalse();
+        profile.update(1L, optional(null, NullNode.getInstance()));
+        assertThat(p.getHasPetInsurance()).isNull();
+    }
+
+    @Test
+    void 펫보험에_참거짓이_아닌_값은_400() {
+        Pet p = pet(1, false, null, null);
+
+        assertThatThrownBy(() -> profile.update(1L, optional(null, JSON.textNode("true"))))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.fields()).extracting("field").containsExactly("hasPetInsurance"));
+        assertThatThrownBy(() -> profile.update(1L, optional(null, JSON.numberNode(1))))
+                .isInstanceOf(ApiException.class);
+        assertThat(p.getHasPetInsurance()).isNull();
+    }
+
+    @Test
+    void 등록번호와_펫보험만_바꾸면_flush도_이벤트도_없다() {
+        pet(1, false, null, null);
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        PetProfileService service = new PetProfileService(repo, options, mock(JdbcTemplate.class),
+                new KstClock(Clock.fixed(Instant.parse("2026-11-26T01:00:00Z"), ZoneOffset.UTC)), publisher);
+
+        service.update(1L, optional(JSON.textNode("D-1"), BooleanNode.TRUE));
+
+        verify(repo, never()).flush();
+        verify(publisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void 응답의_사진_주소는_저장된_파일_이름으로_만든다() {
+        Pet p = pet(1, false, null, null);
+        assertThat(profile.update(1L, optional(null, null)).pet().photoUrl()).isNull();
+
+        p.changePhoto("1-abc.png");
+        assertThat(profile.update(1L, optional(null, null)).pet().photoUrl()).isEqualTo("/api/pets/1/photo?v=1-abc.png");
     }
 
     // ---- 되돌리기 ----

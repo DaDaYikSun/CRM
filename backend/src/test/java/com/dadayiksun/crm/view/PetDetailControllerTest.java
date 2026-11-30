@@ -73,7 +73,8 @@ class PetDetailControllerTest {
     @Test
     void 아이_상세는_모든_역할이_읽고_전체_번호가_없다() throws Exception {
         var pet = new PetDetail.PetBlock(12L, "보리", "DOG", "ACTIVE", new PetDetail.Named(1L, "말티즈"),
-                new PetDetail.Named(3L, "장모"), LocalDate.of(2023, 5, 2), true, null, null,
+                new PetDetail.Named(3L, "장모"), LocalDate.of(2023, 5, 2), true, "D000012",
+                "/api/pets/12/photo?v=12-a.jpg", false, null, null,
                 new PetDetail.GroomInterval(34, "MEDIAN"));
         var guardian = new PetDetail.GuardianBlock(7L, "김보호", "0000", List.of("SENSITIVE"), "WRONG",
                 LocalDate.of(2025, 10, 2), true);

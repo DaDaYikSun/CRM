@@ -9,8 +9,10 @@ import com.dadayiksun.crm.common.response.ApiResponse;
 import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.web.PageQuery;
 import com.dadayiksun.crm.dashboard.dto.MetricsResponse;
+import com.dadayiksun.crm.dashboard.dto.TrendResponse;
 import com.dadayiksun.crm.dashboard.repository.WrongNumberQuery;
 import com.dadayiksun.crm.dashboard.service.DashboardMetricsService;
+import com.dadayiksun.crm.dashboard.service.DashboardTrendService;
 import com.dadayiksun.crm.dashboard.service.WrongNumberService;
 
 /**
@@ -22,10 +24,13 @@ import com.dadayiksun.crm.dashboard.service.WrongNumberService;
 public class DashboardController {
 
     private final DashboardMetricsService metrics;
+    private final DashboardTrendService trends;
     private final WrongNumberService wrongNumbers;
 
-    public DashboardController(DashboardMetricsService metrics, WrongNumberService wrongNumbers) {
+    public DashboardController(DashboardMetricsService metrics, DashboardTrendService trends,
+                               WrongNumberService wrongNumbers) {
         this.metrics = metrics;
+        this.trends = trends;
         this.wrongNumbers = wrongNumbers;
     }
 
@@ -33,6 +38,13 @@ public class DashboardController {
     public ApiResponse<MetricsResponse> metrics(@RequestParam(required = false) String from,
                                                 @RequestParam(required = false) String to) {
         return ApiResponse.of(metrics.metrics(from, to));
+    }
+
+    /** 재방문율 추이 · 예정일 대비 실제 방문 분포 (FR-DASH-007 · 008, #185). 기간 규칙은 metrics와 같다 */
+    @GetMapping("/trends")
+    public ApiResponse<TrendResponse> trends(@RequestParam(required = false) String from,
+                                             @RequestParam(required = false) String to) {
+        return ApiResponse.of(trends.trends(from, to));
     }
 
     /** ④ 번호 오류 보호자 모음 (FR-DASH-004, C22, #170) */

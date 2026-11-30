@@ -13,6 +13,12 @@ export interface PetDetailResponse {
     coatType: { id: number; name: string };
     birthDate: string;
     birthDateEstimated: boolean;
+    /** 선택 항목 (#169, FR-CUS-004) */
+    registrationNo: string | null;
+    /** 사진 받는 주소 (GET /api/pets/{id}/photo?v=…, 관리자 · 데스크만). 사진이 없으면 null */
+    photoUrl: string | null;
+    /** null = 모름 */
+    hasPetInsurance: boolean | null;
     weightKg: number | null;
     contactHoldUntil: string | null;
     groomInterval: { days: number; basis: "DEFAULT" | "MEDIAN" } | null;

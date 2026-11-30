@@ -47,6 +47,17 @@ describe("client", () => {
     expect(saveCalls[0][1].headers["Idempotency-Key"]).toBe("key-1");
   });
 
+  it("FormData는 JSON으로 바꾸지 않고 Content-Type을 브라우저에 맡긴다 (#169 사진)", async () => {
+    const fetcher = vi.fn().mockResolvedValue(json(200, { data: { photoUrl: "/api/pets/3/photo?v=a" } }));
+    const form = new FormData();
+    form.append("file", new Blob(["x"], { type: "image/png" }), "a.png");
+    await createClient(fetcher).post("/api/pets/3/photo", form, { idempotencyKey: "k" });
+    const [, init] = fetcher.mock.calls.find(([path]) => path === "/api/pets/3/photo")!;
+    expect(init.body).toBe(form);
+    expect(init.headers["Content-Type"]).toBeUndefined();
+    expect(init.headers["Idempotency-Key"]).toBe("k");
+  });
+
   it("조회 중 네트워크 오류도 자동으로 한 번 다시 부른다", async () => {
     const fetcher = vi
       .fn()

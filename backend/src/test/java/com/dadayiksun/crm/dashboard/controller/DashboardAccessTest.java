@@ -27,6 +27,7 @@ import com.dadayiksun.crm.dashboard.dto.MetricsResponse;
 import com.dadayiksun.crm.dashboard.repository.DashboardMetricsQuery;
 import com.dadayiksun.crm.dashboard.repository.WrongNumberQuery;
 import com.dadayiksun.crm.dashboard.service.DashboardMetricsService;
+import com.dadayiksun.crm.dashboard.service.DashboardTrendService;
 import com.dadayiksun.crm.dashboard.service.WrongNumberService;
 
 /**
@@ -34,7 +35,7 @@ import com.dadayiksun.crm.dashboard.service.WrongNumberService;
  */
 @WebMvcTest(controllers = DashboardController.class)
 @Import({SecurityConfig.class, JsonSecurityHandlers.class, GlobalExceptionHandler.class, RoleAccessFilter.class,
-        AuthWebConfig.class, DashboardMetricsService.class, WrongNumberService.class})
+        AuthWebConfig.class, DashboardMetricsService.class, DashboardTrendService.class, WrongNumberService.class})
 class DashboardAccessTest {
 
     private static final String FORBIDDEN_MESSAGE = "이 작업을 할 권한이 없습니다. 필요하면 관리자에게 문의해 주세요.";
@@ -44,6 +45,9 @@ class DashboardAccessTest {
 
     @MockitoBean
     private DashboardMetricsQuery query;
+
+    @MockitoBean
+    private com.dadayiksun.crm.dashboard.repository.DashboardTrendQuery trendQuery;
 
     @MockitoBean
     private com.dadayiksun.crm.common.time.KstClock clock;
@@ -117,5 +121,17 @@ class DashboardAccessTest {
     @Test
     void 로그인하지_않으면_401() throws Exception {
         mvc.perform(get("/api/dashboard/metrics")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 추이도_미용사는_403_데스크는_빈_주가_rate_null() throws Exception {
+        when(clock.today()).thenReturn(LocalDate.of(2026, 11, 27));
+        mvc.perform(get("/api/dashboard/trends").session(AuthTestSupport.session(Role.GROOMER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/dashboard/trends").session(AuthTestSupport.session(Role.DESK)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.weeks[0].weekStart").value("2026-10-26"))
+                .andExpect(jsonPath("$.data.weeks[0].vaccineRevisit.rate").doesNotExist())
+                .andExpect(jsonPath("$.data.distribution.grooming.missed").value(0));
     }
 }

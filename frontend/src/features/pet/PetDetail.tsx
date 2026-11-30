@@ -13,7 +13,7 @@ import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
 import { useSave } from "@/lib/hooks/useSave";
 import { todayKst } from "@/lib/utils/date";
 import { PetProfileForm } from "@/features/customer/guardian/PetProfileForm";
-import { TAG_LABELS, holdLabel } from "@/features/customer/guardian/guardianRules";
+import { TAG_LABELS, holdLabel, insuranceLabel } from "@/features/customer/guardian/guardianRules";
 import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
@@ -89,7 +89,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
         {editing ? (
           <PetProfileForm
             pet={{ petId: pet.petId, name: pet.name, birthDate: pet.birthDate, breedId: pet.breed.id,
-              coatTypeId: pet.coatType.id, weightKg: pet.weightKg }}
+              coatTypeId: pet.coatType.id, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
+              hasPetInsurance: pet.hasPetInsurance, photoUrl: pet.photoUrl }}
             onSaved={(message) => { setEditing(false); setToast(message); load(); }}
             onCancel={() => setEditing(false)}
           />
@@ -106,6 +107,11 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
             <p className={styles.meta}>
               {pet.birthDate} ({ageLabel(pet.birthDate)}) · {pet.breed.name} · {pet.coatType.name}
             </p>
+            {/* 선택 항목 (FR-CUS-004, SCR-S07-02 프로필 카드: 체중 · 등록번호 · 펫보험). 빈 칸은 '-' */}
+            <p className={styles.meta}>
+              체중 {pet.weightKg === null ? "-" : `${pet.weightKg}kg`} · 등록번호 {pet.registrationNo ?? "-"} · 펫보험{" "}
+              {insuranceLabel(pet.hasPetInsurance)}
+            </p>
             <div className={styles.row}>
               {groomer ? guardian.name : <Link href={`/guardians/${guardian.guardianId}`}>{guardian.name}</Link>}
               <span className={styles.meta}>번호 뒤 4자리 {guardian.phoneLast4}</span>
@@ -118,10 +124,16 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       </section>
 
       {/* 무지개다리 아이는 기록 버튼이 없다 (SCR-S09-03, POL-END-002). 서버도 409로 막는다. [무지개다리로 표시]는 미용사에게 숨긴다 (POL-ACC-011) */}
+      {/* [일정 요약 리포트]는 S-10 새 탭 (SCR-S07-07, #177). 미용사에게 숨기고 서버도 403 (POL-ACC-011). 무지개다리 아이도 숨기고 서버도 409 (POL-END-002, #277) */}
       {!rainbow && (
         <div className={styles.actions}>
           {!groomer && <Button variant="secondary" onClick={() => setVisitModal("VACCINE")}>접종 기록</Button>}
           <Button variant="secondary" onClick={() => setVisitModal("GROOMING")}>미용 기록</Button>
+          {!groomer && (
+            <Button variant="secondary" onClick={() => window.open(`/report/${pet.petId}`, "_blank", "noopener")}>
+              일정 요약 리포트
+            </Button>
+          )}
           {!groomer && <Button variant="secondary" onClick={() => setRainbowOpen(true)}>무지개다리로 표시</Button>}
         </div>
       )}

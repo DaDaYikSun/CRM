@@ -142,13 +142,15 @@ export interface GuardianPatch {
   contactTimeNote?: string | null;
 }
 
-/** 바꿀 칸만 보낸다 (체중은 지울 수 없다) */
+/** 바꿀 칸만 보낸다 (체중은 지울 수 없다). 등록번호 · 펫보험은 null이면 비운다 (펫보험 null = 모름, #169) */
 export interface PetProfilePatch {
   name?: string;
   birthDate?: string;
   breedId?: number;
   coatTypeId?: number;
   weightKg?: number;
+  registrationNo?: string | null;
+  hasPetInsurance?: boolean | null;
 }
 
 export function fetchGuardianDetail(guardianId: number): Promise<GuardianDetail> {
@@ -165,6 +167,13 @@ export function updateGuardian(
 
 export function updatePetProfile(petId: number, patch: PetProfilePatch, options: SaveOptions): Promise<unknown> {
   return api.patch(`/api/pets/${petId}`, patch, options);
+}
+
+/** 아이 사진 올리기 (#169, API 설계 3-3). multipart `file` 한 개. 관리자 · 데스크만 (서버가 막는다, POL-ACC-011) */
+export function uploadPetPhoto(petId: number, file: File, options: SaveOptions): Promise<{ photoUrl: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  return api.post(`/api/pets/${petId}/photo`, form, options);
 }
 
 /** 관리자만 (서버가 막는다, POL-END-004) */
