@@ -14,6 +14,8 @@ import { PetProfileForm } from "@/features/customer/guardian/PetProfileForm";
 import { TAG_LABELS, holdLabel, insuranceLabel } from "@/features/customer/guardian/guardianRules";
 import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
+import { PhoneCheckBanner } from "@/features/customer/phone-check/PhoneCheckBanner";
+import { phoneBannerMessage } from "@/features/customer/phone-check/phoneCheckRules";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
 import { PET_COPY, SEVERE_TAG, scheduleBadge } from "./petRules";
@@ -66,6 +68,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   const today = todayKst();
   // 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S07-02)
   const heldUntil = !rainbow && isHeld(pet.contactHoldUntil, today) ? pet.contactHoldUntil : null;
+  const bannerMessage = phoneBannerMessage(guardian, role);
 
   return (
     <div className={styles.page}>
@@ -78,6 +81,11 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
             </Link>
           ))}
         </nav>
+      )}
+
+      {/* 번호 확인 배너는 같은 집 아이 탭 아래 (SCR-S07-02). 미용사에게는 없다 (SCR-S07-05) */}
+      {bannerMessage && (
+        <PhoneCheckBanner guardianId={guardian.guardianId} message={bannerMessage} onConfirmed={load} />
       )}
 
       <section className={`${styles.card} ${rainbow ? styles.rainbow : ""}`} aria-label="프로필">

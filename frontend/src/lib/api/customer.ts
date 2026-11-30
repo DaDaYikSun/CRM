@@ -193,6 +193,13 @@ export function markRainbow(petId: number, options: SaveOptions): Promise<{ hold
   return api.post(`/api/pets/${petId}/rainbow`, undefined, options);
 }
 
+// ---- #170 번호 확인함 (C22, API 설계 3-3) ----
+
+/** S-07 번호 확인 배너의 [확인함]: 확인 날짜 오늘(한국 날짜), 상태 OK. 관리자 · 데스크만 (서버가 막는다, POL-ACC-011) */
+export function confirmPhone(guardianId: number, options: SaveOptions): Promise<{ phoneCheckedAt: string }> {
+  return api.post(`/api/guardians/${guardianId}/phone-confirm`, undefined, options);
+}
+
 /** GET /api/options/settings: 화면이 쓰는 기준값 (모든 역할, API 설계 3-2) */
 export function fetchSettings(): Promise<{ missThresholdDays: number; rainbowHoldDays: number }> {
   return api.get("/api/options/settings");

@@ -7,9 +7,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.dadayiksun.crm.common.response.ApiResponse;
 import com.dadayiksun.crm.dashboard.dto.MetricsResponse;
+import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.dashboard.dto.TrendResponse;
+import com.dadayiksun.crm.dashboard.dto.WrongNumberItem;
 import com.dadayiksun.crm.dashboard.service.DashboardMetricsService;
 import com.dadayiksun.crm.dashboard.service.DashboardTrendService;
+import com.dadayiksun.crm.dashboard.service.WrongNumberService;
 
 /**
  * 대시보드 지표 (S-02, C15, API 설계 3-8). 관리자 · 데스크만: 역할 검사(#143)의 기본 규칙이 미용사를 403으로 막는다
@@ -21,10 +24,19 @@ public class DashboardController {
 
     private final DashboardMetricsService metrics;
     private final DashboardTrendService trends;
+    private final WrongNumberService wrongNumbers;
 
-    public DashboardController(DashboardMetricsService metrics, DashboardTrendService trends) {
+    public DashboardController(DashboardMetricsService metrics, DashboardTrendService trends,
+                               WrongNumberService wrongNumbers) {
         this.metrics = metrics;
         this.trends = trends;
+        this.wrongNumbers = wrongNumbers;
+    }
+
+    /** 번호 오류 보호자 모음 (FR-DASH-004, C22, #170). page는 String으로 받아 PageQuery 규칙으로 막는다 */
+    @GetMapping("/wrong-numbers")
+    public ApiResponse<PageResponse<WrongNumberItem>> wrongNumbers(@RequestParam(required = false) String page) {
+        return ApiResponse.of(wrongNumbers.list(page));
     }
 
     @GetMapping("/metrics")

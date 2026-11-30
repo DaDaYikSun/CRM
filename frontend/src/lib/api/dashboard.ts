@@ -1,5 +1,6 @@
 // 대시보드 지표 API (C15, API 설계 3-8). 공통 호출 함수만 쓴다.
 import type { ContactResult } from "./contact";
+import type { PageData } from "@/types/common";
 import { api } from "./client";
 
 /** 비율 · 분자 · 분모. 분모가 0이면 rate = null (POL-ERR-008) */
@@ -67,4 +68,18 @@ export function getTrends(from?: string, to?: string): Promise<Trends> {
   if (to) q.set("to", to);
   const query = q.toString();
   return api.get<Trends>(`/api/dashboard/trends${query ? `?${query}` : ""}`);
+}
+
+/** 번호 오류 보호자 한 줄 (FR-DASH-004, C22, API 설계 3-8). 번호는 뒤 4자리만 (NFR-SEC-003) */
+export interface WrongNumberItem {
+  guardianId: number;
+  name: string;
+  phoneLast4: string;
+  /** 번호 마지막 확인일 YYYY-MM-DD */
+  phoneCheckedAt: string;
+}
+
+/** 번호 오류 보호자 모음, 20개씩 (#170). 관리자 · 데스크만 (서버가 막는다) */
+export function getWrongNumbers(page: number): Promise<PageData<WrongNumberItem>> {
+  return api.get<PageData<WrongNumberItem>>(`/api/dashboard/wrong-numbers?page=${page}`);
 }

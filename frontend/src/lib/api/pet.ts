@@ -23,8 +23,20 @@ export interface PetDetailResponse {
     contactHoldUntil: string | null;
     groomInterval: { days: number; basis: "DEFAULT" | "MEDIAN" } | null;
   };
-  /** 전체 번호는 오지 않는다 (NFR-SEC-003) */
-  guardian: { guardianId: number; name: string; phoneLast4: string; tags: GuardianTagCode[] };
+  /**
+   * 전체 번호는 오지 않는다 (NFR-SEC-003).
+   * phoneCheckNeeded: '번호 오류'이거나 마지막 확인 후 1년이 지났으면 true. 번호 확인 배너는 이 값으로 띄운다 (FR-CUS-006, POL-REG-008, #170)
+   */
+  guardian: {
+    guardianId: number;
+    name: string;
+    phoneLast4: string;
+    tags: GuardianTagCode[];
+    phoneStatus: "OK" | "WRONG";
+    /** 번호 마지막 확인일 YYYY-MM-DD */
+    phoneCheckedAt: string;
+    phoneCheckNeeded: boolean;
+  };
   siblings: { petId: number; name: string; status: "ACTIVE" | "RAINBOW" }[];
   /** 진행 중(OPEN) 주기만. missed는 저장된 판정 (T13) */
   schedules: {

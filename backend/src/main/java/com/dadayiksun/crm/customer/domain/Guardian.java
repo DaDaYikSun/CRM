@@ -24,6 +24,9 @@ import jakarta.persistence.Table;
 @Table(name = "guardian")
 public class Guardian extends AuditEntity {
 
+    /** 번호 확인 '오래됨' 기준: 마지막 확인 후 1년 (POL-REG-008 고정값, 정책 6장). */
+    public static final int PHONE_CHECK_YEARS = 1;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "guardian_id")
@@ -117,6 +120,21 @@ public class Guardian extends AuditEntity {
     /** 연락 결과 '번호 오류' (FR-CNT-003). 번호를 고치면 changePhone이 OK로 되돌린다 */
     public void markPhoneWrong() {
         this.phoneStatus = "WRONG";
+    }
+
+    /** 번호 확인 배너의 [확인함] (FR-CUS-006, POL-REG-008, API 설계 3-3): 확인 날짜는 오늘, 상태는 OK. 번호는 그대로 */
+    public void confirmPhone(LocalDate today) {
+        this.phoneCheckedAt = today;
+        this.phoneStatus = "OK";
+    }
+
+    /**
+     * 번호 확인 배너를 띄울지 (API 설계 3-3 {@code phoneCheckNeeded}, FR-CUS-006, POL-REG-008).
+     * '번호 오류'이거나 마지막 확인 후 1년이 지났으면 true. 1년은 정책 고정값이라 설정 테이블에 없다 (POL-REG-008 '고정값 (1년)').
+     * 경계: 마지막 확인일 + 1년 당일은 아직 아니고, 그다음 날부터 배너 (#170 정책 담당 결정).
+     */
+    public boolean phoneCheckNeeded(LocalDate today) {
+        return "WRONG".equals(phoneStatus) || today.isAfter(phoneCheckedAt.plusYears(PHONE_CHECK_YEARS));
     }
 
     public void changeSubPhone(String subPhone) {
