@@ -111,33 +111,11 @@ public class OptionAdminService {
                 rs.getBoolean("is_active")));
     }
 
-    /** 코드는 서버가 만든다 (COAT_번호). 직원이 코드를 정할 일이 없게 (요구사항 근거 없음, 설계 결정, #182) */
-    public CoatTypeItem createCoatType(CoatTypeInput in) {
-        String name = name(in.name(), COAT_NAME_MAX);
-        Integer weeks = in.defaultGroomWeeks();
-        if (weeks == null || weeks <= 0 || weeks > MAX_WEEKS) {
-            throw new ApiException(ErrorCode.RULE_VALUE_INVALID); // POL-ERR-006
-        }
-        requireUniqueCoatName(name, null);
-        int sort = in.sortOrder() != null ? sortOrder(in.sortOrder())
-                : jdbc.queryForObject("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM coat_type", Integer.class);
-        boolean active = in.isActive() == null || in.isActive();
-        long next = jdbc.queryForObject("SELECT COALESCE(MAX(coat_type_id), 0) + 1 FROM coat_type", Long.class);
-        String code = "COAT_" + next;
-        long staffId = changeLog.currentStaffId();
-        try {
-            jdbc.update("INSERT INTO coat_type (code, name, default_groom_weeks, sort_order, is_active, created_by, updated_by)"
-                    + " VALUES (?, ?, ?, ?, ?, ?, ?)", code, name, weeks, sort, active, staffId, staffId);
-        } catch (DuplicateKeyException e) {
-            throw new ApiException(ErrorCode.OPTION_DUPLICATE); // 동시에 추가해 코드가 겹친 경우 (uk_coat_type_code). 다시 누르면 된다
-        }
-        long id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-        CoatTypeItem created = new CoatTypeItem(id, code, name, weeks, sort, active);
-        changeLog.log("COAT_TYPE", String.valueOf(id), values((CoatTypeItem) null), values(created));
-        return created;
-    }
-
-    /** 이름 · 순서 · 숨기기만. 간격은 B-02에서 (예정일 다시 계산, #175) */
+    /**
+     * 이름 · 순서 · 숨기기만. 간격은 B-02에서 (예정일 다시 계산, #175). 털 유형은 4가지 고정이라 추가는 없다
+     * (POL-REG-002 · T1, PR #256 정책 담당 결정). 숨기면 그 털 유형을 기본값으로 쓰던 품종의 기본값을 비운다:
+     * 숨긴 id가 등록 화면 기본값으로 남으면 그 품종으로 아이를 등록할 수 없어서다 (POL-REG-002, PR #256 리뷰)
+     */
     public CoatTypeItem updateCoatType(long coatTypeId, CoatTypeInput in) {
         // FOR UPDATE: 같은 행의 동시 PATCH가 서로의 저장을 덮어쓰지 않게 (PR #256 리뷰).
         // 이름 검사(requireUniqueCoatName)가 표 전체를 잠그므로, 교착을 피하려고 처음부터 표 전체를 같은 순서로 잠근다
@@ -158,13 +136,30 @@ public class OptionAdminService {
             jdbc.update("UPDATE coat_type SET name = ?, sort_order = ?, is_active = ?, updated_by = ? WHERE coat_type_id = ?",
                     name, sort, active, changeLog.currentStaffId(), coatTypeId);
         }
+        if (before.isActive() && !active) {
+            clearDefaultCoatType(coatTypeId);
+        }
         return after;
+    }
+
+    /** 숨긴 털 유형을 기본값으로 쓰던 품종의 기본값을 비운다. 품종마다 이력을 남긴다 (FR-ADM-006) */
+    private void clearDefaultCoatType(long coatTypeId) {
+        List<BreedItem> using = jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active FROM breed"
+                + " WHERE default_coat_type_id = ? ORDER BY breed_id FOR UPDATE", (rs, i) -> new BreedItem(rs.getLong("breed_id"),
+                rs.getString("name"), rs.getObject("default_coat_type_id", Long.class), rs.getInt("sort_order"),
+                rs.getBoolean("is_active")), coatTypeId);
+        for (BreedItem b : using) {
+            changeLog.log("BREED", String.valueOf(b.breedId()), values(b),
+                    values(new BreedItem(b.breedId(), b.name(), null, b.sortOrder(), b.isActive())));
+            jdbc.update("UPDATE breed SET default_coat_type_id = NULL, updated_by = ? WHERE breed_id = ?",
+                    changeLog.currentStaffId(), b.breedId());
+        }
     }
 
     // ---- 검사
 
     private static String name(String raw, int max) {
-        String name = raw == null ? "" : raw.trim();
+        String name = raw == null ? "" : raw.strip(); // strip: 전각 공백(U+3000)도 지운다 (PR #256 리뷰)
         if (name.isEmpty()) {
             throw fieldError("name", ErrorCode.required("이름"));
         }
@@ -185,7 +180,9 @@ public class OptionAdminService {
         if (id == null) {
             return null;
         }
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM coat_type WHERE coat_type_id = ?", Integer.class, id);
+        // 숨긴 털 유형은 기본값으로 넣지 않는다: 등록 화면 목록에 없어 그 품종을 고르면 저장이 막힌다 (POL-REG-002, PR #256 리뷰)
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM coat_type WHERE coat_type_id = ? AND is_active = 1",
+                Integer.class, id);
         if (n == null || n == 0) {
             throw fieldError("defaultCoatTypeId", ErrorCode.VALIDATION_FALLBACK_MESSAGE);
         }

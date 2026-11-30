@@ -22,9 +22,9 @@ public final class OptionAdminDtos {
     }
 
     /**
-     * POST · PATCH 입력. 미용 기본 간격은 추가할 때만 받는다: 이미 쓰는 털 유형의 간격을 바꾸면 예정일을 다시 계산해야 해서
-     * B-02 주기 규칙({@code PUT /api/admin/coat-types/intervals}, #175)에서만 바꾼다.
+     * PATCH 입력 (보낸 칸만). 털 유형은 4가지 고정이라 추가는 없다 (POL-REG-002 · T1, PR #256). 미용 기본 간격은 예정일을
+     * 다시 계산해야 해서 B-02 주기 규칙({@code PUT /api/admin/coat-types/intervals}, #175)에서만 바꾼다.
      */
-    public record CoatTypeInput(String name, Integer defaultGroomWeeks, Integer sortOrder, Boolean isActive) {
+    public record CoatTypeInput(String name, Integer sortOrder, Boolean isActive) {
     }
 }

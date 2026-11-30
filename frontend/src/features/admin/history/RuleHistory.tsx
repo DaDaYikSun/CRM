@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageGuide } from "@/components/ui/PageGuide";
-import { getRuleHistory } from "@/lib/api/admin";
+import { getRuleHistory, listCoatTypes } from "@/lib/api/admin";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { HISTORY_COPY, historyChanges, historyTarget, historyTime } from "./historyFormat";
 import styles from "../rules/AdminForm.module.css";
@@ -16,6 +16,9 @@ export function RuleHistory() {
   const { data, failure, loading, retry } = useQueryWithRetry(() => getRuleHistory(page), [page]);
   // 다음 쪽을 부르는 동안에는 이전 쪽이 그대로 보이므로 쪽 번호도 지금 보이는 응답의 것을 쓴다
   const shown = data?.page ?? page;
+  // 품종의 기본 털 유형을 이름으로 보이려고. 못 불러와도 이력은 숫자로 보인다
+  const coats = useQueryWithRetry(listCoatTypes, []).data;
+  const coatNames = new Map((coats ?? []).map((c) => [c.coatTypeId, c.name]));
   const last = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
 
   return (
@@ -47,7 +50,7 @@ export function RuleHistory() {
                   <td>{item.staffName}</td>
                   <td>{historyTarget(item)}</td>
                   <td className={styles.wrap}>
-                    {historyChanges(item).map((line) => (
+                    {historyChanges(item, coatNames).map((line) => (
                       <div key={line}>{line}</div>
                     ))}
                   </td>

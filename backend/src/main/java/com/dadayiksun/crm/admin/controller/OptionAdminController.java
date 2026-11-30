@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.dadayiksun.crm.auth.access.AdminOnly;
-import com.dadayiksun.crm.common.audit.RuleHistoryQuery;
+import com.dadayiksun.crm.view.RuleHistoryReader;
 import com.dadayiksun.crm.common.response.ApiResponse;
 import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.web.PageQuery;
@@ -34,9 +34,9 @@ import com.dadayiksun.crm.customer.service.OptionAdminService;
 public class OptionAdminController {
 
     private final OptionAdminService options;
-    private final RuleHistoryQuery history;
+    private final RuleHistoryReader history;
 
-    public OptionAdminController(OptionAdminService options, RuleHistoryQuery history) {
+    public OptionAdminController(OptionAdminService options, RuleHistoryReader history) {
         this.options = options;
         this.history = history;
     }
@@ -62,19 +62,13 @@ public class OptionAdminController {
         return ApiResponse.of(options.coatTypes());
     }
 
-    @PostMapping("/coat-types")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<CoatTypeItem> createCoatType(@RequestBody CoatTypeInput body) {
-        return ApiResponse.of(options.createCoatType(body));
-    }
-
     @PatchMapping("/coat-types/{coatTypeId}")
     public ApiResponse<CoatTypeItem> updateCoatType(@PathVariable long coatTypeId, @RequestBody CoatTypeInput body) {
         return ApiResponse.of(options.updateCoatType(coatTypeId, body));
     }
 
     @GetMapping("/rule-history")
-    public ApiResponse<PageResponse<RuleHistoryQuery.Item>> ruleHistory(@RequestParam(required = false) String page) {
+    public ApiResponse<PageResponse<RuleHistoryReader.Item>> ruleHistory(@RequestParam(required = false) String page) {
         return ApiResponse.of(history.page(PageQuery.parse(page)));
     }
 }

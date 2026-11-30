@@ -8,7 +8,6 @@ import { Notice } from "@/components/ui/Notice";
 import { Toast } from "@/components/ui/Toast";
 import {
   createBreed,
-  createCoatType,
   listBreeds,
   listCoatTypes,
   updateBreed,
@@ -18,16 +17,16 @@ import {
   type CoatTypeInput,
   type CoatTypeItem,
 } from "@/lib/api/admin";
-import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
 import { mergeDrafts } from "./mergeDrafts";
-import { isInvalid, toInt } from "./ruleForm";
+import { toInt } from "./ruleForm";
 import styles from "./AdminForm.module.css";
 
 // B-03 기준값 · 선택지 중 선택지 부분 (#182, FR-ADM-005, POL-REG-002). 등록 화면에서 고르는 품종 · 털 유형.
 // 지우지 않고 '사용'을 끄면 숨긴다. 이미 그 값을 쓰는 아이는 그대로다 (DB 설계 7장).
-// 털 유형의 미용 기본 간격은 추가할 때만 정한다. 바꾸는 것은 B-02 주기 규칙(예정일 다시 계산, #175).
+// 털 유형은 네 가지로 고정이라 추가하지 않는다 (POL-REG-002 · T1). 미용 기본 간격은 B-02 주기 규칙에서 바꾼다 (#175).
+// 털 유형을 숨기면 그것을 기본으로 둔 품종의 기본 털 유형이 비워진다 (서버, PR #256 리뷰).
 
 /** 정책 4-2 '선택지 저장 (B-03)' */
 const SAVED = "선택지를 저장했습니다. 등록 화면에서 바로 고를 수 있습니다.";
@@ -58,7 +57,8 @@ function rowInvalid(d: RowDraft): boolean {
   return d.name.trim() === "" || sort === null || Number.isNaN(sort) || sort < 0;
 }
 
-export function OptionSettings() {
+/** 저장 안 한 입력이 있는지 화면(B-03)에 알린다. 나가기 확인 창은 화면이 하나만 띄운다 (PR #256 리뷰) */
+export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const breedQuery = useQueryWithRetry(listBreeds, []);
   const coatQuery = useQueryWithRetry(listCoatTypes, []);
   const breeds = breedQuery.data;
@@ -67,7 +67,6 @@ export function OptionSettings() {
   const [breedDrafts, setBreedDrafts] = useState<Record<number, RowDraft>>({});
   const [coatDrafts, setCoatDrafts] = useState<Record<number, RowDraft>>({});
   const [newBreed, setNewBreed] = useState({ name: "", coat: "" });
-  const [newCoat, setNewCoat] = useState({ name: "", weeks: "" });
   const [toast, setToast] = useState<string | null>(null);
   const breedSave = useSave();
   const coatSave = useSave();
@@ -91,10 +90,8 @@ export function OptionSettings() {
   const dirty =
     (breeds ?? []).some((b) => !same(breedDrafts[b.breedId], breedDraft(b))) ||
     (coats ?? []).some((c) => !same(coatDrafts[c.coatTypeId], coatDraft(c))) ||
-    newBreed.name.trim() !== "" ||
-    newCoat.name.trim() !== "" ||
-    newCoat.weeks.trim() !== "";
-  const { leaveDialog } = useLeaveConfirm(dirty);
+    newBreed.name.trim() !== "";
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   async function saveBreed(b: BreedItem) {
     const d = breedDrafts[b.breedId];
@@ -104,7 +101,10 @@ export function OptionSettings() {
       isActive: d.isActive,
       ...(d.coat ? { defaultCoatTypeId: Number(d.coat) } : { clearDefaultCoatType: true }),
     };
-    if (await breedSave.save((key) => updateBreed(b.breedId, patch, { idempotencyKey: key }), patch)) {
+    const saved = await breedSave.save((key) => updateBreed(b.breedId, patch, { idempotencyKey: key }), patch);
+    if (saved) {
+      // 서버가 다듬은 값(앞뒤 공백 등)으로 줄을 맞춰 바뀜 상태가 남지 않게 (PR #256 리뷰)
+      setBreedDrafts((all) => ({ ...all, [b.breedId]: breedDraft(saved) }));
       setToast(SAVED);
       breedQuery.retry();
     }
@@ -124,30 +124,19 @@ export function OptionSettings() {
   async function saveCoat(c: CoatTypeItem) {
     const d = coatDrafts[c.coatTypeId];
     const patch: CoatTypeInput = { name: d.name.trim(), sortOrder: toInt(d.sortOrder) as number, isActive: d.isActive };
-    if (await coatSave.save((key) => updateCoatType(c.coatTypeId, patch, { idempotencyKey: key }), patch)) {
+    const saved = await coatSave.save((key) => updateCoatType(c.coatTypeId, patch, { idempotencyKey: key }), patch);
+    if (saved) {
+      setCoatDrafts((all) => ({ ...all, [c.coatTypeId]: coatDraft(saved) }));
       setToast(SAVED);
       coatQuery.retry();
-    }
-  }
-
-  async function addCoat(event: FormEvent) {
-    event.preventDefault();
-    const input: CoatTypeInput = { name: newCoat.name.trim(), defaultGroomWeeks: toInt(newCoat.weeks) as number };
-    if (!input.name || isInvalid(newCoat.weeks)) return;
-    if (await coatSave.save((key) => createCoatType(input, { idempotencyKey: key }), input)) {
-      setNewCoat({ name: "", weeks: "" });
-      setToast(SAVED);
-      coatQuery.retry();
-      breedQuery.retry(); // 품종의 기본 털 유형 선택지에도 보이게
+      breedQuery.retry(); // 숨긴 털 유형은 품종 기본값에서 빠진다
     }
   }
 
   const loadFailure = (!breeds && breedQuery.failure) || (!coats && coatQuery.failure);
   if (loadFailure) {
     return (
-      <>
-        {leaveDialog}
-        <ErrorState
+      <ErrorState
           message={loadFailure.message}
           onRetry={
             loadFailure.retry
@@ -159,7 +148,6 @@ export function OptionSettings() {
           }
           retrying={breedQuery.loading || coatQuery.loading}
         />
-      </>
     );
   }
 
@@ -168,7 +156,6 @@ export function OptionSettings() {
 
   return (
     <div className={styles.section}>
-      {leaveDialog}
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
       <h2 className={styles.sectionTitle}>선택지</h2>
 
@@ -283,15 +270,6 @@ export function OptionSettings() {
           </tbody>
         </table>
       </div>
-      <form className={styles.addRow} onSubmit={(e) => void addCoat(e)}>
-        <input className={styles.text} aria-label="새 털 유형 이름" placeholder="새 털 유형 이름" maxLength={20} value={newCoat.name}
-          disabled={coatSave.saving} onChange={(e) => setNewCoat((n) => ({ ...n, name: e.target.value }))} />
-        <input className={styles.number} type="number" min={1} aria-label="새 털 유형 미용 기본 간격(주)" placeholder="간격(주)"
-          value={newCoat.weeks} disabled={coatSave.saving} onChange={(e) => setNewCoat((n) => ({ ...n, weeks: e.target.value }))} />
-        <Button type="submit" size="sm" disabled={!newCoat.name.trim() || isInvalid(newCoat.weeks)} loading={coatSave.saving}>
-          털 유형 추가
-        </Button>
-      </form>
     </div>
   );
 }

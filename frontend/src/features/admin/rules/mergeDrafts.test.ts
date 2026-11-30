@@ -28,4 +28,13 @@ describe("목록 다시 불러오기 때 입력 칸 맞추기 (PR #256 리뷰)",
     const prev = [{ id: 1, name: "말티즈" }];
     expect(mergeDrafts(prev, [{ id: 1, name: "말티" }], { 1: { name: "말티" } }, idOf, toDraft)).toEqual({ 1: { name: "말티" } });
   });
+
+  it("저장 응답으로 맞춘 줄은 서버가 다듬은 값이 그대로 남는다 (앞뒤 공백)", () => {
+    // 직원 입력 " 말티 "를 서버가 "말티"로 저장 → 화면은 응답으로 초안을 바꾼 뒤 다시 불러온다
+    const prev = [{ id: 1, name: "말티즈" }];
+    const afterSave = { 1: toDraft({ id: 1, name: "말티" }) };
+    const next = [{ id: 1, name: "말티" }];
+    const merged = mergeDrafts(prev, next, afterSave, idOf, toDraft);
+    expect(merged[1]).toEqual(toDraft(next[0])); // 초안 = 서버 값, '바뀜' 상태 없음
+  });
 });

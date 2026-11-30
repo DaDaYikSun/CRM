@@ -56,10 +56,15 @@ export function historyTarget(item: RuleHistoryItem): string {
   return item.targetName ? `${kind} · ${item.targetName}` : `${kind} · ${item.targetId}`;
 }
 
-/** '어떻게' 칸: 칸마다 "이름: 전 → 후" */
-export function historyChanges(item: RuleHistoryItem): string[] {
+/**
+ * '어떻게' 칸: 칸마다 "이름: 전 → 후". 기본 털 유형은 id 대신 털 유형 이름으로 (PR #256 리뷰).
+ * 이름을 모르는 id(목록을 못 불러옴)는 숫자 그대로 보인다.
+ */
+export function historyChanges(item: RuleHistoryItem, coatNames?: ReadonlyMap<number, string>): string[] {
+  const value = (field: string, v: unknown) =>
+    field === "defaultCoatTypeId" && typeof v === "number" ? (coatNames?.get(v) ?? show(v)) : show(v);
   return Object.keys(item.after).map(
-    (field) => `${FIELD_LABEL[field] ?? field}: ${show(item.before?.[field])} → ${show(item.after[field])}`,
+    (field) => `${FIELD_LABEL[field] ?? field}: ${value(field, item.before?.[field])} → ${value(field, item.after[field])}`,
   );
 }
 

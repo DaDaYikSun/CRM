@@ -32,6 +32,14 @@ describe("B-06 변경 이력 표시 (FR-ADM-006, #182)", () => {
     expect(historyChanges({ ...base, before: null, after: { unknownField: 3 } })).toEqual(["unknownField: 없음 → 3"]);
   });
 
+  it("기본 털 유형은 이름으로, 모르는 id는 숫자 그대로 (PR #256 리뷰)", () => {
+    const item = { ...base, targetType: "BREED", before: { defaultCoatTypeId: 1 }, after: { defaultCoatTypeId: 9 } };
+    expect(historyChanges(item, new Map([[1, "단모"]]))).toEqual(["기본 털 유형: 단모 → 9"]);
+    expect(historyChanges({ ...item, after: { defaultCoatTypeId: null } }, new Map([[1, "단모"]]))).toEqual([
+      "기본 털 유형: 단모 → 없음",
+    ]);
+  });
+
   it("시간은 분까지", () => {
     expect(historyTime(base.changedAt)).toBe("2026-11-27 15:04");
   });

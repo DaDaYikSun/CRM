@@ -1,10 +1,12 @@
 package com.dadayiksun.crm.admin.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -26,7 +28,7 @@ import com.dadayiksun.crm.auth.access.AuthTestSupport;
 import com.dadayiksun.crm.auth.access.AuthWebConfig;
 import com.dadayiksun.crm.auth.access.RoleAccessFilter;
 import com.dadayiksun.crm.auth.domain.Role;
-import com.dadayiksun.crm.common.audit.RuleHistoryQuery;
+import com.dadayiksun.crm.view.RuleHistoryReader;
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.error.GlobalExceptionHandler;
@@ -54,7 +56,7 @@ class OptionAdminControllerTest {
     private OptionAdminService options;
 
     @MockitoBean
-    private RuleHistoryQuery history;
+    private RuleHistoryReader history;
 
     private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request) throws Exception {
         Cookie token = mvc.perform(get("/api/csrf")).andReturn().getResponse().getCookie("XSRF-TOKEN");
@@ -84,7 +86,7 @@ class OptionAdminControllerTest {
     @Test
     void 변경_이력은_페이지로_시간은_09_00() throws Exception {
         ObjectMapper json = new ObjectMapper();
-        RuleHistoryQuery.Item item = new RuleHistoryQuery.Item(77L, "SETTING", "MISS_THRESHOLD_DAYS", null,
+        RuleHistoryReader.Item item = new RuleHistoryReader.Item(77L, "SETTING", "MISS_THRESHOLD_DAYS", null,
                 json.readTree("{\"value\":14}"), json.readTree("{\"value\":21}"), "관리자",
                 OffsetDateTime.of(2026, 11, 27, 15, 0, 0, 0, ZoneOffset.ofHours(9)));
         when(history.page(any())).thenReturn(PageResponse.of(List.of(item), new PageQuery(1), 1));
@@ -100,10 +102,10 @@ class OptionAdminControllerTest {
         for (Role role : new Role[] {Role.DESK, Role.GROOMER}) {
             mvc.perform(get("/api/admin/rule-history").session(AuthTestSupport.session(role)))
                     .andExpect(status().isForbidden());
-            mvc.perform(withCsrf(post("/api/admin/coat-types")).session(AuthTestSupport.session(role))
-                            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\",\"defaultGroomWeeks\":8}"))
+            mvc.perform(withCsrf(patch("/api/admin/coat-types/1")).session(AuthTestSupport.session(role))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\"}"))
                     .andExpect(status().isForbidden());
         }
-        verify(options, never()).createCoatType(any());
+        verify(options, never()).updateCoatType(anyLong(), any());
     }
 }

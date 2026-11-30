@@ -144,10 +144,9 @@ export interface CoatTypeItem {
   isActive: boolean;
 }
 
-/** 미용 기본 간격은 추가할 때만. 바꾸는 것은 B-02 주기 규칙(예정일 다시 계산) */
+/** 털 유형은 네 가지로 고정이라 PATCH만 있다 (POL-REG-002 · T1). 미용 기본 간격은 B-02 주기 규칙에서 바꾼다 (#175) */
 export interface CoatTypeInput {
   name?: string;
-  defaultGroomWeeks?: number;
   sortOrder?: number;
   isActive?: boolean;
 }
@@ -178,10 +177,6 @@ export function updateBreed(breedId: number, patch: BreedInput, options?: SaveOp
 
 export function listCoatTypes(): Promise<CoatTypeItem[]> {
   return api.get<CoatTypeItem[]>("/api/admin/coat-types");
-}
-
-export function createCoatType(input: CoatTypeInput, options?: SaveOptions): Promise<CoatTypeItem> {
-  return api.post<CoatTypeItem>("/api/admin/coat-types", input, options);
 }
 
 export function updateCoatType(coatTypeId: number, patch: CoatTypeInput, options?: SaveOptions): Promise<CoatTypeItem> {

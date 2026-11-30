@@ -1,4 +1,4 @@
-package com.dadayiksun.crm.common.audit;
+package com.dadayiksun.crm.view;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -16,16 +16,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * B-06 설정 변경 이력 조회 (FR-ADM-006, API 설계 3-10 {@code GET /api/admin/rule-history}, #182).
- * {@link RuleChangeLogWriter}가 남긴 {@code change_log}의 RULE_CHANGE 행을 최근 순으로 읽기만 한다 (조회 전용, K17).
- * 대상 이름(품종 · 털 유형 · 접종 종류)은 화면이 읽기 쉽게 붙인다. 지운 대상은 없으므로(숨김만) 이름이 늘 있다.
+ * {@link com.dadayiksun.crm.common.audit.RuleChangeLogWriter}가 남긴 {@code change_log}의 RULE_CHANGE 행을 최근 순으로 읽기만 한다 (조회 전용, K17).
+ * 대상 이름(품종 · 털 유형 · 접종 종류)은 화면이 읽기 쉽게 붙인다. 여러 도메인 테이블(customer · cycle · auth)을 읽어 합치므로
+ * common이 아니라 조립 자리 view에 둔다 (API 설계 4-1, K16 ③ · K17 ③, PR #256 리뷰). 읽기만 한다. 지운 대상은 없으므로(숨김만) 이름이 늘 있다.
  */
 @Component
-public class RuleHistoryQuery {
+public class RuleHistoryReader {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
-    public RuleHistoryQuery(JdbcTemplate jdbc, ObjectMapper json) {
+    public RuleHistoryReader(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
     }

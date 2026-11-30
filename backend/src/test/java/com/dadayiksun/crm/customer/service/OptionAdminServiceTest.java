@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -12,12 +13,17 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import java.util.List;
+
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 
 import com.dadayiksun.crm.common.audit.RuleChangeLogWriter;
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.customer.dto.OptionAdminDtos.BreedInput;
+import com.dadayiksun.crm.customer.dto.OptionAdminDtos.BreedItem;
+import com.dadayiksun.crm.customer.dto.OptionAdminDtos.CoatTypeItem;
 import com.dadayiksun.crm.customer.dto.OptionAdminDtos.CoatTypeInput;
 
 /** B-03 선택지 검사 (FR-ADM-005, 정책 4-2 '같은 선택지', POL-ERR-006, #182). DB 쓰기 전에 막히는 경우만 본다. */
@@ -50,8 +56,18 @@ class OptionAdminServiceTest {
 
     @Test
     void 이름이_너무_길면_VALIDATION_FAILED() {
-        assertThatThrownBy(() -> service.createCoatType(new CoatTypeInput("가".repeat(21), 8, null, null)))
+        assertThatThrownBy(() -> service.createBreed(new BreedInput("가".repeat(51), null, null, null, null)))
                 .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.VALIDATION_FAILED));
+    }
+
+    @Test
+    void 이름_앞뒤_공백은_전각_공백까지_지우고_저장한다() {
+        when(jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class)).thenReturn(5L);
+
+        BreedItem created = service.createBreed(new BreedInput("　 비숑 　", null, null, 3, null));
+
+        assertThat(created.name()).isEqualTo("비숑");
+        verify(jdbc).update(contains("INSERT INTO breed"), eq("비숑"), any(), eq(3), eq(true), any(), any());
     }
 
     @Test
@@ -65,12 +81,59 @@ class OptionAdminServiceTest {
     }
 
     @Test
-    void 털_유형_추가는_미용_간격이_비었거나_0이면_RULE_VALUE_INVALID() {
-        for (Integer bad : new Integer[] {null, 0, 128}) {
-            assertThatThrownBy(() -> service.createCoatType(new CoatTypeInput("새 털", bad, null, null)))
-                    .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.RULE_VALUE_INVALID));
-        }
+    void 숨긴_털_유형은_품종_기본값으로_넣지_못한다() {
+        // 숨긴 털 유형은 is_active = 1 조건에 걸리지 않아 0건 (PR #256 리뷰)
+        when(jdbc.queryForObject(contains("is_active = 1"), eq(Integer.class), eq(9L))).thenReturn(0);
+
+        assertThatThrownBy(() -> service.createBreed(new BreedInput("비숑", 9L, null, null, null)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                    assertThat(e.fields()).extracting("field").containsExactly("defaultCoatTypeId");
+                });
         verify(jdbc, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 품종_PATCH는_보낸_칸만_바꾸고_이력을_남긴다() {
+        BreedItem before = new BreedItem(1L, "말티즈", 3L, 7, true);
+        when(jdbc.query(contains("FROM breed WHERE breed_id = ? FOR UPDATE"), any(RowMapper.class), eq(1L)))
+                .thenReturn(List.of(before));
+        when(changeLog.log(any(), any(), any(), any())).thenReturn(true);
+        when(changeLog.currentStaffId()).thenReturn(42L);
+
+        BreedItem after = service.updateBreed(1L, new BreedInput("몰티즈", null, null, null, null));
+
+        assertThat(after).isEqualTo(new BreedItem(1L, "몰티즈", 3L, 7, true));
+        verify(changeLog).log(eq("BREED"), eq("1"), any(), any());
+        verify(jdbc).update(contains("UPDATE breed SET name"), eq("몰티즈"), eq(3L), eq(7), eq(true), eq(42L), eq(1L));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 품종_기본_털_유형은_clearDefaultCoatType으로_비운다() {
+        when(jdbc.query(contains("FROM breed WHERE breed_id = ? FOR UPDATE"), any(RowMapper.class), eq(1L)))
+                .thenReturn(List.of(new BreedItem(1L, "말티즈", 3L, 7, true)));
+        when(changeLog.log(any(), any(), any(), any())).thenReturn(true);
+
+        assertThat(service.updateBreed(1L, new BreedInput(null, null, true, null, null)).defaultCoatTypeId()).isNull();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 털_유형을_숨기면_그_털_유형을_기본값으로_쓰던_품종의_기본값을_비운다() {
+        when(jdbc.query(contains("FROM coat_type WHERE coat_type_id = ? FOR UPDATE"), any(RowMapper.class), eq(4L)))
+                .thenReturn(List.of(new CoatTypeItem(4L, "CURLY", "곱슬", 5, 4, true)));
+        when(jdbc.query(contains("WHERE default_coat_type_id = ?"), any(RowMapper.class), eq(4L)))
+                .thenReturn(List.of(new BreedItem(2L, "푸들", 4L, 2, true)));
+        when(changeLog.log(any(), any(), any(), any())).thenReturn(true);
+        when(changeLog.currentStaffId()).thenReturn(42L);
+
+        service.updateCoatType(4L, new CoatTypeInput(null, null, false));
+
+        verify(changeLog).log(eq("COAT_TYPE"), eq("4"), any(), any());
+        verify(changeLog).log(eq("BREED"), eq("2"), any(), any());
+        verify(jdbc).update(contains("SET default_coat_type_id = NULL"), eq(42L), eq(2L));
     }
 
     @Test

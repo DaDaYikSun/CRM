@@ -7,7 +7,6 @@ import { Notice } from "@/components/ui/Notice";
 import { TextField } from "@/components/ui/TextField";
 import { Toast } from "@/components/ui/Toast";
 import { getThresholdSettings, saveThresholdSettings } from "@/lib/api/admin";
-import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
 import { isInvalid, RULE_COPY, toInt, toText } from "./ruleForm";
@@ -15,7 +14,8 @@ import styles from "./AdminForm.module.css";
 
 // B-03 기준값 · 선택지 중 기준값 부분 (#175, FR-ADM-004). 선택지 부분은 #182가 이 화면에 더한다.
 // 비었거나 0 이하면 저장을 막고 입력할 값을 안내한다 (POL-ERR-006). 이미 열린 주기 · 걸린 보류는 그대로 (POL-MISS-001, POL-END-003).
-export function ThresholdSettings() {
+/** 저장 안 한 입력이 있는지 화면(B-03)에 알린다. 나가기 확인 창은 화면이 하나만 띄운다 (PR #256 리뷰) */
+export function ThresholdSettings({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { data, failure, loading, retry } = useQueryWithRetry(getThresholdSettings, []);
   const [miss, setMiss] = useState("");
   const [hold, setHold] = useState("");
@@ -32,7 +32,7 @@ export function ThresholdSettings() {
   }, [data]);
 
   const dirty = data !== null && (miss !== toText(data.missThresholdDays) || hold !== toText(data.rainbowHoldDays));
-  const { leaveDialog } = useLeaveConfirm(dirty);
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const missError = touched && isInvalid(miss) ? RULE_COPY.invalid : undefined;
   const holdError = touched && isInvalid(hold) ? RULE_COPY.invalid : undefined;
 
@@ -54,7 +54,6 @@ export function ThresholdSettings() {
 
   return (
     <section className={styles.page}>
-      {leaveDialog}
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
       <h1 className={styles.title}>기준값 · 선택지</h1>
 
