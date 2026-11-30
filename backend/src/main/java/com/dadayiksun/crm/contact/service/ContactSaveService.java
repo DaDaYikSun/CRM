@@ -21,6 +21,7 @@ import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.domain.ContactResult;
 import com.dadayiksun.crm.contact.domain.FollowUpRule;
+import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
@@ -34,6 +35,8 @@ import com.dadayiksun.crm.contact.repository.ContactQuery;
  *   <li>다음 연락 예정일은 '전화 안 받음' 행에만 남기고, 비었으면 내일(한국 시간)로 채운다 (POL-TGT-006). 오늘보다 앞이면 400</li>
  *   <li>같은 트랜잭션에서 C14 후속 처리를 부른다. schedule · guardian은 쓰지 않는다 (K17 ①)</li>
  *   <li>같은 요청 두 번은 {@code IdempotencyFilter}(K15)가 막는다. 응답 값은 트랜잭션 안에서 다 정한다 (#193)</li>
+ *   <li>같은 집 일괄 적용({@code applyToHousehold}, FR-CNT-006): 켜면 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 같은 묶음으로 남긴다.
+ *       기본 꺼짐 (POL-CNT-004). 무지개다리 · 보류 아이는 빠지고, 항목 결과가 섞여 있으면 400 ({@link HouseholdRule})</li>
  * </ul>
  */
 @Service
@@ -102,6 +105,12 @@ public class ContactSaveService {
         if (req.nextContactDate() != null && req.nextContactDate().isBefore(today)) {
             errors.add(invalid("nextContactDate"));
         }
+        // 같은 집 일괄 적용은 기본 꺼짐 (POL-CNT-004). 켰으면 항목 결과가 모두 같아야 다른 아이에게 남길 결과가 정해진다
+        boolean applyToHousehold = Boolean.TRUE.equals(req.applyToHousehold());
+        Optional<ContactResult> shared = HouseholdRule.sharedResult(results);
+        if (applyToHousehold && !results.isEmpty() && !results.contains(null) && shared.isEmpty()) {
+            errors.add(invalid("applyToHousehold"));
+        }
         throwIfAny(errors);
 
         Map<Long, ContactQuery.OpenSchedule> open = query.openSchedules(seen).stream()
@@ -125,13 +134,29 @@ public class ContactSaveService {
         for (int i = 0; i < items.size(); i++) {
             ContactQuery.OpenSchedule s = open.get(items.get(i).scheduleId());
             ContactResult result = results.get(i);
-            // 다음 연락 예정일은 '전화 안 받음' 행에만 남긴다. 예약함 · 거절 행에 남으면 #154가 그 항목을 목록에서 미룬다
-            LocalDate next = result != ContactResult.NO_ANSWER ? null
-                    : req.nextContactDate() != null ? req.nextContactDate() : retryDefault;
+            LocalDate next = nextContactDate(result, req.nextContactDate(), retryDefault);
             logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
                     req.method(), result.name(), req.talkedWith(), memo, next, now, staffId));
         }
+        if (applyToHousehold) {
+            // 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 같은 묶음으로 남긴다 (FR-CNT-006, API 설계 3-6).
+            // 무지개다리 · 보류 아이는 빠진다 (HouseholdRule). 후속 처리(C14)도 같은 묶음이라 함께 받는다
+            ContactResult result = shared.orElseThrow();
+            Set<Long> requestedPets = open.values().stream().map(ContactQuery.OpenSchedule::petId)
+                    .collect(Collectors.toSet());
+            LocalDate next = nextContactDate(result, req.nextContactDate(), retryDefault);
+            for (HouseholdRule.Schedule s : HouseholdRule.extraSchedules(
+                    query.householdSchedules(req.guardianId()), requestedPets, today)) {
+                logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
+                        req.method(), result.name(), req.talkedWith(), memo, next, now, staffId));
+            }
+        }
         return new Saved(groupId, followUp.apply(groupId));
+    }
+
+    /** 다음 연락 예정일은 '전화 안 받음' 행에만 남긴다. 예약함 · 거절 행에 남으면 #154가 그 항목을 목록에서 미룬다 */
+    private static LocalDate nextContactDate(ContactResult result, LocalDate requested, LocalDate retryDefault) {
+        return result != ContactResult.NO_ANSWER ? null : requested != null ? requested : retryDefault;
     }
 
     private static ErrorResponse.FieldError required(String field, String label) {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Notice } from "@/components/ui/Notice";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TextField } from "@/components/ui/TextField";
@@ -26,6 +27,7 @@ import {
   COPY,
   defaultNextContactDate,
   formatPhone,
+  householdResult,
   isContactDirty,
   isNightKst,
   isSecondDayNoAnswer,
@@ -39,7 +41,7 @@ import {
 import { ResultButtons } from "./ResultButtons";
 import styles from "./contact.module.css";
 
-// CMP ContactPanel (S-04, FR-CNT-001 · 002, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
+// CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
 // 입력 칸은 결과와 상관없이 늘 보인다 (#153 결정). 후속 처리 결과 안내는 #154, [문자 보내기]는 #174, 같은 집 일괄 적용은 #179.
 const TAG_LABEL: Record<string, string> = {
   NO_CONTACT: "연락 원치 않음",
@@ -79,6 +81,8 @@ export function ContactPanel({
   const [nextDate, setNextDate] = useState("");
   const [nextDateTouched, setNextDateTouched] = useState(false);
   const [memo, setMemo] = useState("");
+  // 같은 집 일괄 적용은 기본 꺼 둔다 (POL-CNT-004)
+  const [applyToHousehold, setApplyToHousehold] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -138,6 +142,8 @@ export function ContactPanel({
   function choose(next: Results) {
     setResults(next);
     if (!nextDateTouched) setNextDate(defaultNextContactDate(next, today));
+    // 결과가 섞이면 다른 아이에게 남길 '같은 결과'가 없어 일괄 적용을 끈다 (#179)
+    if (householdResult(items, next) === null) setApplyToHousehold(false);
   }
 
   function chooseAll(result: ContactResult) {
@@ -203,13 +209,14 @@ export function ContactPanel({
           memo: memo.trim() || null,
           nextContactDate: nextDate || null,
           items: items.map((i) => ({ scheduleId: i.scheduleId, result: results[i.scheduleId] as ContactResult })),
-          applyToHousehold: false,
+          applyToHousehold,
         },
         idempotencyKey,
       );
       setToast(savedToast(saved.followUp));
       setIdempotencyKey(newIdempotencyKey());
       setResults({});
+      setApplyToHousehold(false);
       setNextDate("");
       setNextDateTouched(false);
       setMemo("");
@@ -336,6 +343,18 @@ export function ContactPanel({
                 <textarea value={memo} maxLength={MEMO_MAX} rows={3} onChange={(e) => setMemo(e.target.value)} />
                 <span className={styles.hint}>{COPY.memoGuide}</span>
               </label>
+
+              {/* 같은 집 일괄 적용 (FR-CNT-006, POL-CNT-004 기본 꺼짐). 이름은 화면 설계 SCR-S04-02 (정책 4장에는 문구 없음).
+                  모든 항목이 같은 결과일 때만 켤 수 있다. 내용이 바뀌므로 켜고 끌 때 새 키 (K15) */}
+              <Checkbox
+                label="같은 집 다른 아이에게도 같은 결과 적용"
+                checked={applyToHousehold}
+                disabled={householdResult(items, results) === null}
+                onChange={(checked) => {
+                  setApplyToHousehold(checked);
+                  setIdempotencyKey(newIdempotencyKey());
+                }}
+              />
 
               {saveError && <Notice tone="danger">{saveError}</Notice>}
               {/* 결과 저장과 문자 보내기는 한쪽이 진행 중이면 다른 쪽을 끈다 (PR #245 리뷰) */}

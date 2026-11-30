@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.dadayiksun.crm.contact.domain.ConversionRule;
+import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 
 /**
@@ -78,6 +79,12 @@ public interface ContactQuery {
 
     record OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive) {
     }
+
+    /**
+     * 같은 집 일괄 적용(FR-CNT-006, #179)에 쓸 이 보호자 아이들의 진행 중(OPEN) 예정. 아이 상태와 저장된 보류 마감을 함께 준다.
+     * 무지개다리 · 보류 아이를 빼는 판단은 {@code HouseholdRule}이 한다
+     */
+    List<HouseholdRule.Schedule> householdSchedules(long guardianId);
 
     /** 진행 중(OPEN)인 예정만 문자 문구 값과 함께 돌려준다 ([문자 보내기], #174). 없거나 끝난 예정은 빠진다 */
     List<SmsTarget> smsTargets(Collection<Long> scheduleIds);
