@@ -10,6 +10,8 @@ ALTER TABLE vaccine_rule
   ADD CONSTRAINT ck_vaccine_rule_complete_from CHECK (complete_from_age_days IS NULL OR (dose_count IS NOT NULL AND complete_from_age_days >= 0));
 
 UPDATE vaccine_rule r JOIN vaccine_type t ON t.vaccine_type_id = r.vaccine_type_id
-   SET r.complete_from_age_days = 112
+   SET r.complete_from_age_days = 112,
+       -- 관리자 화면(#175)은 이 칸을 보이지 않고 근거 메모만 보여 준다. 메모에 예외를 적어 '5회'만 보고 헷갈리지 않게 (PR #284 리뷰)
+       r.note = '생후 6주부터 2주(14일) 간격 5회. 생후 16주(112일) 이후 1회 맞았으면 기초 끝 → 매년 (접종 규칙 표 1-1 · 2장 4 · 7번)'
  WHERE t.code = 'DHPPL' AND r.phase = 'PRIMARY'
    AND r.dose_count IS NOT NULL; -- CHECK에 걸려 V6이 반만 적용되지 않게 (ALTER는 되돌릴 수 없다, PR #284 리뷰)
