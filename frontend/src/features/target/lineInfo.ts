@@ -1,0 +1,21 @@
+// S-03 연락 대상 줄에 보일 정보 (FR-TGT-004, POL-TGT-010, 화면 설계 SCR-S03-02, #173). 화면 그리기와 떼어 테스트한다.
+// 글자는 이미 화면에 쓰는 이름을 그대로 쓴다: 주의 태그(guardianRules TAG_LABELS), 결과 유형(contactRules RESULT_LABEL),
+// 연락 방법(연락 패널과 같은 '전화' · '문자').
+import type { TargetLine } from "@/lib/api/target";
+import { TAG_LABELS } from "@/features/customer/guardian/guardianRules";
+import type { GuardianTagCode } from "@/lib/api/customer";
+import { RESULT_LABEL } from "@/features/contact/contactRules";
+
+export const METHOD_LABEL = { PHONE: "전화", SMS: "문자" } as const;
+
+/** 주의 태그 한 개의 글자. '연락 선호 시간'은 메모를 붙인다 (연락 패널과 같음) */
+export function tagText(tag: string, contactTimeNote: string | null): string {
+  const label = TAG_LABELS[tag as GuardianTagCode] ?? tag;
+  return tag === "CONTACT_TIME" && contactTimeNote ? `${label}: ${contactTimeNote}` : label;
+}
+
+/** '처리됨' 줄 뒤에 붙일 '결과 · 직원 시간' (SCR-S03-02 '처리됨 · 결과 · 직원'). 없는 값은 뺀다 */
+export function processedDetail(p: NonNullable<TargetLine["processedToday"]>): string {
+  const who = [p.staffName, p.time].filter(Boolean).join(" ");
+  return [p.result ? RESULT_LABEL[p.result] : null, who || null].filter(Boolean).join(" · ");
+}

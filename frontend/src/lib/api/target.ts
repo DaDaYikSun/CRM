@@ -1,6 +1,7 @@
 // 연락 대상 API (C11, API 설계 3-6). 공통 호출 함수만 쓴다.
 import type { PageData } from "@/types/common";
 import { api } from "./client";
+import type { ContactResult } from "./contact";
 
 export type TargetTab = "today" | "week" | "missed";
 
@@ -19,16 +20,17 @@ export interface TargetPet {
   moreItems: TargetItem[]; // 펼치면 보일 나머지 접종
 }
 
-/** 한 줄 = 보호자 한 명. preferredContact · tags · contactTimeNote · nextContactDate · processedToday는 FR-TGT-004(#173)가 채운다 */
+/** 한 줄 = 보호자 한 명. 선호 연락 방법 · 주의 태그 · 다음 연락 예정일 · 처리됨 (FR-TGT-004, #173) */
 export interface TargetLine {
   guardianId: number;
   guardianName: string;
   phoneLast4: string;
   preferredContact: "PHONE" | "SMS" | null;
-  tags: string[] | null;
+  tags: string[]; // NO_CONTACT · SMS_ONLY · SENSITIVE · CONTACT_TIME
   contactTimeNote: string | null;
   nextContactDate: string | null;
-  processedToday: { staffName: string; time: string } | null;
+  // 줄의 모든 항목에 오늘 결과를 남겼으면 가장 늦은 기록 (POL-TGT-010). result는 문자 모의 발송만 했으면 null
+  processedToday: { staffName: string | null; time: string | null; result: ContactResult | null } | null;
   pets: TargetPet[];
 }
 

@@ -78,7 +78,7 @@ export function minusMonths(date: string, months: number): string {
 /**
  * 미리보기용 예시 아이 (FR-ADM-009 '오른쪽 A4 미리보기'). 이름 · 품종 · 생년월일 · 예정일 · 미용 1줄 · 병원은 API 설계 3-9 응답 예시 값이다.
  * 보호자 이름, 털 유형, 지난 이력 기간 차이를 보이려고 더한 지난 접종 2줄, 연락 줄 내용은 가짜 예시 값이다 (실제 개인정보 아님).
- * 병원 이름 · 전화번호는 '문자 문구' 탭 값을 읽을 API(#180)가 아직 없어 예시 값이다.
+ * 병원 이름 · 전화번호는 '문자 문구' 탭 값(GET /api/admin/hospital, #180)을 쓰고, 불러오지 못하면 이 예시 값을 쓴다.
  */
 export const PREVIEW_SAMPLE = {
   petName: "보리",
@@ -109,13 +109,16 @@ export const PREVIEW_SAMPLE = {
 };
 
 /** 고른 양식대로 예시 리포트를 만든다. 서버(ReportAssembler)처럼 끈 항목은 null, 지난 이력은 기간 안만 */
-export function previewReport(form: ReportTemplate): ReportResponse {
+export function previewReport(
+  form: ReportTemplate,
+  hospital: ReportResponse["hospital"] = PREVIEW_SAMPLE.hospital,
+): ReportResponse {
   const s = PREVIEW_SAMPLE;
   const from = form.historyMonths === null ? null : minusMonths(s.issuedOn, form.historyMonths);
   const footer = form.footerNote?.trim() ?? "";
   return {
     title: form.title.split(PET_NAME_PLACEHOLDER).join(s.petName),
-    hospital: s.hospital,
+    hospital,
     guardianName: s.guardianName,
     issuedOn: s.issuedOn,
     sections: {

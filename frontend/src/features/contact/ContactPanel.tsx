@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Notice } from "@/components/ui/Notice";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TextField } from "@/components/ui/TextField";
@@ -26,6 +27,7 @@ import {
   COPY,
   defaultNextContactDate,
   formatPhone,
+  householdResult,
   isContactDirty,
   isNightKst,
   isSecondDayNoAnswer,
@@ -37,9 +39,10 @@ import {
   type Results,
 } from "./contactRules";
 import { ResultButtons } from "./ResultButtons";
+import { SmsPreviewDialog } from "./SmsPreviewDialog";
 import styles from "./contact.module.css";
 
-// CMP ContactPanel (S-04, FR-CNT-001 · 002, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
+// CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
 // 입력 칸은 결과와 상관없이 늘 보인다 (#153 결정). 후속 처리 결과 안내는 #154, [문자 보내기]는 #174, 같은 집 일괄 적용은 #179.
 const TAG_LABEL: Record<string, string> = {
   NO_CONTACT: "연락 원치 않음",
@@ -79,6 +82,8 @@ export function ContactPanel({
   const [nextDate, setNextDate] = useState("");
   const [nextDateTouched, setNextDateTouched] = useState(false);
   const [memo, setMemo] = useState("");
+  // 같은 집 일괄 적용은 기본 꺼 둔다 (POL-CNT-004)
+  const [applyToHousehold, setApplyToHousehold] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -89,6 +94,7 @@ export function ContactPanel({
   const [smsSending, setSmsSending] = useState(false);
   const [smsError, setSmsError] = useState<string | null>(null);
   const nightDialog = useRef<HTMLDialogElement>(null);
+  const [smsPreviewOpen, setSmsPreviewOpen] = useState(false);
 
   // 보호자가 바뀌면 부르는 쪽이 key={guardianId}로 새로 만든다 (targets/page.tsx). 그래서 입력을 따로 비우지 않는다.
   useEffect(() => {
@@ -138,6 +144,8 @@ export function ContactPanel({
   function choose(next: Results) {
     setResults(next);
     if (!nextDateTouched) setNextDate(defaultNextContactDate(next, today));
+    // 결과가 섞이면 다른 아이에게 남길 '같은 결과'가 없어 일괄 적용을 끈다 (#179)
+    if (householdResult(items, next) === null) setApplyToHousehold(false);
   }
 
   function chooseAll(result: ContactResult) {
@@ -164,15 +172,16 @@ export function ContactPanel({
     void save();
   }
 
-  // 밤 9시~아침 8시면 경고 창을 먼저 띄우고, 보낼 수는 있다 (POL-CNT-007). 누른 순간의 한국 시간으로 판단한다
+  // 밤 9시~아침 8시면 경고 창을 먼저 띄우고, 보낼 수는 있다 (POL-CNT-007). 누른 순간의 한국 시간으로 판단한다.
+  // 그다음 문구 미리보기 → [모의 발송으로 기록] (FR-CNT-007, SCR-S04-07, #180)
   function requestSms() {
     if (isNightKst()) nightDialog.current?.showModal();
-    else void sendSms();
+    else setSmsPreviewOpen(true);
   }
 
   // 패널의 예정 항목 전부로 문자 한 통. 문구 종류는 서버가 정한다 (#174 결정)
   async function sendSms() {
-    nightDialog.current?.close();
+    setSmsPreviewOpen(false);
     setSmsSending(true);
     setSmsError(null);
     try {
@@ -203,13 +212,14 @@ export function ContactPanel({
           memo: memo.trim() || null,
           nextContactDate: nextDate || null,
           items: items.map((i) => ({ scheduleId: i.scheduleId, result: results[i.scheduleId] as ContactResult })),
-          applyToHousehold: false,
+          applyToHousehold,
         },
         idempotencyKey,
       );
       setToast(savedToast(saved.followUp));
       setIdempotencyKey(newIdempotencyKey());
       setResults({});
+      setApplyToHousehold(false);
       setNextDate("");
       setNextDateTouched(false);
       setMemo("");
@@ -281,7 +291,7 @@ export function ContactPanel({
                 void requestSave();
               }}
             >
-              <ResultButtons label="모든 항목에 같은 결과" value={undefined} onChange={chooseAll} />
+              <ResultButtons label="모든 항목에 같은 결과" value={undefined} onChange={chooseAll} disabled={saving} />
               <ul className={styles.items}>
                 {panel.pets.map((pet) =>
                   pet.items.map((i) => (
@@ -294,6 +304,7 @@ export function ContactPanel({
                         label={`${pet.name} ${itemLabel(i.serviceType, i.vaccineTypeName)} 결과`}
                         value={results[i.scheduleId]}
                         onChange={(r) => choose({ ...results, [i.scheduleId]: r })}
+                        disabled={saving}
                       />
                     </li>
                   )),
@@ -337,6 +348,18 @@ export function ContactPanel({
                 <span className={styles.hint}>{COPY.memoGuide}</span>
               </label>
 
+              {/* 같은 집 일괄 적용 (FR-CNT-006, POL-CNT-004 기본 꺼짐). 이름은 화면 설계 SCR-S04-02 (정책 4장에는 문구 없음).
+                  모든 항목이 같은 결과일 때만 켤 수 있다. 내용이 바뀌므로 켜고 끌 때 새 키 (K15) */}
+              <Checkbox
+                label="같은 집 다른 아이에게도 같은 결과 적용"
+                checked={applyToHousehold}
+                disabled={saving || householdResult(items, results) === null} // 저장 중에는 고정 (PR #310 리뷰)
+                onChange={(checked) => {
+                  setApplyToHousehold(checked);
+                  setIdempotencyKey(newIdempotencyKey());
+                }}
+              />
+
               {saveError && <Notice tone="danger">{saveError}</Notice>}
               {/* 결과 저장과 문자 보내기는 한쪽이 진행 중이면 다른 쪽을 끈다 (PR #245 리뷰) */}
               <Button type="submit" loading={saving} disabled={smsSending || !canSave(items, results, memo)}>
@@ -358,9 +381,24 @@ export function ContactPanel({
               <Button variant="secondary" onClick={() => nightDialog.current?.close()}>
                 취소
               </Button>
-              <Button onClick={() => void sendSms()}>문자 보내기</Button>
+              <Button
+                onClick={() => {
+                  nightDialog.current?.close();
+                  setSmsPreviewOpen(true);
+                }}
+              >
+                문자 보내기
+              </Button>
             </div>
           </dialog>
+
+          <SmsPreviewDialog
+            open={smsPreviewOpen}
+            guardianId={guardianId}
+            scheduleIds={items.map((i) => i.scheduleId)}
+            onCancel={() => setSmsPreviewOpen(false)}
+            onConfirm={() => void sendSms()}
+          />
 
           <dialog ref={dialog} className={styles.dialog} aria-labelledby="second-day-title">
             {secondDay && (

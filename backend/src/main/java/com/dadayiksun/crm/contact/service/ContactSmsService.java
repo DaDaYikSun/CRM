@@ -14,6 +14,7 @@ import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.dto.SendSmsRequest;
+import com.dadayiksun.crm.contact.dto.SmsPreviewResponse;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
 
 /**
@@ -45,6 +46,22 @@ public class ContactSmsService {
 
     @Transactional
     public Recorded record(SendSmsRequest req, long staffId) {
+        List<ContactQuery.SmsTarget> targets = validTargets(req);
+        String groupId = UUID.randomUUID().toString();
+        return new Recorded(groupId, writer.write(groupId, targets, clock.now(), staffId));
+    }
+
+    /**
+     * [문자 보내기] 미리보기 (FR-CNT-007, API 설계 3-6 {@code POST /api/contacts/sms/preview}, #180). 기록하지 않는다.
+     * 발송과 같은 검사 · 같은 고르기 규칙이라, 직원이 본 문구와 기록되는 sms_body가 같다.
+     */
+    @Transactional(readOnly = true)
+    public SmsPreviewResponse preview(SendSmsRequest req) {
+        MockSmsWriter.PendingSms sms = writer.preview(validTargets(req));
+        return new SmsPreviewResponse(sms.body(), sms.template());
+    }
+
+    private List<ContactQuery.SmsTarget> validTargets(SendSmsRequest req) {
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         if (req.guardianId() == null) {
             errors.add(new ErrorResponse.FieldError("guardianId", ErrorCode.required("보호자")));
@@ -72,8 +89,7 @@ public class ContactSmsService {
         if (!targets.get(0).smsAgreed()) {
             throw new ApiException(ErrorCode.SMS_NOT_AGREED);
         }
-        String groupId = UUID.randomUUID().toString();
-        return new Recorded(groupId, writer.write(groupId, targets, clock.now(), staffId));
+        return targets;
     }
 
     private static ErrorResponse.FieldError invalid(String field) {

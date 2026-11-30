@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.dadayiksun.crm.contact.domain.ConversionRule;
+import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 
 /**
@@ -70,14 +71,33 @@ public interface ContactQuery {
     record PanelItem(long petId, String petName, ContactPanelResponse.Item item) {
     }
 
-    /** @param itemName 그 연락을 남긴 예정 항목: 접종이면 접종 종류 이름, 미용이면 '미용' */
+    /**
+     * @param itemName        그 연락을 남긴 예정 항목: 접종이면 접종 종류 이름, 미용이면 '미용'
+     * @param nextContactDate 그 행에 남긴 다음 연락 예정일 ('전화 안 받음' 행만). 기록 수정 창이 처음 값으로 쓴다 (#178)
+     */
     record HistoryRow(long id, LocalDateTime contactedAt, String method, String result, String talkedWith, String memo,
                       String staffName, long createdBy, boolean edited, boolean converted, boolean mockSms,
-                      String petName, String itemName) {
+                      String petName, String itemName, LocalDate nextContactDate) {
+
+        /** 다음 연락 예정일 없이 (#178 전 모양) */
+        public HistoryRow(long id, LocalDateTime contactedAt, String method, String result, String talkedWith,
+                          String memo, String staffName, long createdBy, boolean edited, boolean converted,
+                          boolean mockSms, String petName, String itemName) {
+            this(id, contactedAt, method, result, talkedWith, memo, staffName, createdBy, edited, converted, mockSms,
+                    petName, itemName, null);
+        }
     }
 
     record OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive) {
     }
+
+    /**
+     * 같은 집 일괄 적용(FR-CNT-006, #179)에 쓸 이 보호자 아이들의 진행 중(OPEN) 예정. 아이 상태와 저장된 보류 마감을 함께 준다.
+     * 범위는 예정일이 이번 주 일요일({@code weekEnd})까지이거나 누락 판정된 주기만이다 (정책 담당 결정, API 설계 3-6 · 7장 19번, PR #312).
+     * 다른 저장과 겹쳐도 안 받은 횟수를 최신 값으로 보도록 행을 잠근다 (PR #310 리뷰).
+     * 무지개다리 · 보류 아이를 빼는 판단은 {@code HouseholdRule}이 한다
+     */
+    List<HouseholdRule.Schedule> householdSchedules(long guardianId, LocalDate weekEnd);
 
     /** 진행 중(OPEN)인 예정만 문자 문구 값과 함께 돌려준다 ([문자 보내기], #174). 없거나 끝난 예정은 빠진다 */
     List<SmsTarget> smsTargets(Collection<Long> scheduleIds);

@@ -60,7 +60,8 @@ export interface SaveContactInput {
   memo: string | null;
   nextContactDate: string | null;
   items: { scheduleId: number; result: ContactResult }[];
-  applyToHousehold: false; // 같은 집 일괄 적용은 초안 29
+  /** 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 남긴다 (FR-CNT-006, #179). 기본 false (POL-CNT-004) */
+  applyToHousehold: boolean;
 }
 
 /** 결과별 후속 처리 (C14, #154). mockSms는 2일차로 끝낸 항목이 없거나 수신 동의가 없으면 null */
@@ -101,4 +102,14 @@ export function sendMockSms(
   idempotencyKey: string,
 ): Promise<SendSmsResult> {
   return api.post<SendSmsResult>("/api/contacts/sms", input, { idempotencyKey });
+}
+
+/** [문자 보내기] 미리보기 (FR-CNT-007, API 설계 3-6, #180). 서버가 기록할 문구와 같은 문구를 채워 준다. 기록하지 않는다 */
+export interface SmsPreview {
+  body: string;
+  template: "VACCINE" | "GROOMING";
+}
+
+export function previewSms(input: { guardianId: number; items: { scheduleId: number }[] }): Promise<SmsPreview> {
+  return api.post<SmsPreview>("/api/contacts/sms/preview", input);
 }

@@ -19,6 +19,7 @@ import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.dto.SaveContactResponse;
 import com.dadayiksun.crm.contact.dto.SendSmsRequest;
 import com.dadayiksun.crm.contact.dto.SendSmsResponse;
+import com.dadayiksun.crm.contact.dto.SmsPreviewResponse;
 import com.dadayiksun.crm.contact.service.ContactPanelService;
 import com.dadayiksun.crm.contact.service.ContactSaveService;
 import com.dadayiksun.crm.contact.service.ContactSmsDispatcher;
@@ -68,5 +69,11 @@ public class ContactController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<SendSmsResponse> sendSms(@RequestBody SendSmsRequest body, CurrentStaff staff) {
         return ApiResponse.of(smsDispatcher.sendAfterCommit(smsService.record(body, staff.staffId())));
+    }
+
+    /** [문자 보내기] 문구 미리보기 (FR-CNT-007, #180). 기록하지 않는다. 미용사 403은 위와 같이 기본 규칙이 막는다 */
+    @PostMapping("/api/contacts/sms/preview")
+    public ApiResponse<SmsPreviewResponse> previewSms(@RequestBody SendSmsRequest body) {
+        return ApiResponse.of(smsService.preview(body));
     }
 }

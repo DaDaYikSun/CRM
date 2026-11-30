@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.dadayiksun.crm.contact.domain.ConversionRule;
+import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 
 /** {@link ContactQuery}의 MySQL 조회. 날짜는 백엔드가 한국 시간으로 정해 넘기고 {@code CURDATE()}는 쓰지 않는다 (DB 설계 1장). */
@@ -100,7 +101,8 @@ public class JdbcContactQuery implements ContactQuery {
     private static final String HISTORY_SELECT = """
             SELECT c.contact_log_id, c.contacted_at, c.method, c.result, c.talked_with, c.memo, st.name AS staff_name,
                    c.created_by, c.is_edited, c.is_converted, c.is_mock_sms, p.name AS pet_name,
-                   CASE WHEN s.service_type = 'GROOMING' THEN '미용' ELSE vt.name END AS item_name
+                   CASE WHEN s.service_type = 'GROOMING' THEN '미용' ELSE vt.name END AS item_name,
+                   c.next_contact_date
               FROM contact_log c
               JOIN staff st ON st.staff_id = c.created_by
               JOIN pet p ON p.pet_id = c.pet_id
@@ -132,7 +134,8 @@ public class JdbcContactQuery implements ContactQuery {
                 rs.getString("result"), rs.getString("talked_with"), rs.getString("memo"),
                 rs.getString("staff_name"), rs.getLong("created_by"), rs.getBoolean("is_edited"),
                 rs.getBoolean("is_converted"), rs.getBoolean("is_mock_sms"), rs.getString("pet_name"),
-                rs.getString("item_name"));
+                rs.getString("item_name"),
+                rs.getDate("next_contact_date") == null ? null : rs.getDate("next_contact_date").toLocalDate());
     }
 
     @Override
@@ -196,6 +199,21 @@ public class JdbcContactQuery implements ContactQuery {
                  WHERE s.schedule_id IN (:ids) AND s.status = 'OPEN'
                 """, Map.of("ids", scheduleIds), (rs, i) -> new OpenSchedule(rs.getLong("schedule_id"),
                 rs.getLong("pet_id"), rs.getLong("guardian_id"), "ACTIVE".equals(rs.getString("pet_status"))));
+    }
+
+    @Override
+    public List<HouseholdRule.Schedule> householdSchedules(long guardianId, LocalDate weekEnd) {
+        return jdbc.query("""
+                SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until, s.no_answer_count
+                  FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
+                 WHERE p.guardian_id = :id AND s.status = 'OPEN'
+                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
+                 ORDER BY p.pet_id, s.due_date, s.schedule_id
+                   FOR UPDATE OF s
+                """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), (rs, i) -> new HouseholdRule.Schedule(rs.getLong("schedule_id"),
+                rs.getLong("pet_id"), "ACTIVE".equals(rs.getString("pet_status")),
+                rs.getDate("contact_hold_until") == null ? null : rs.getDate("contact_hold_until").toLocalDate(),
+                rs.getInt("no_answer_count")));
     }
 
     @Override

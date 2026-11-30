@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
@@ -103,6 +104,14 @@ public final class ContactFakes {
         @Override
         public List<SmsTarget> smsTargets(Collection<Long> scheduleIds) {
             return smsTargets.stream().filter(s -> scheduleIds.contains(s.scheduleId())).toList();
+        }
+
+        /** 같은 집 아이들의 진행 중 예정 (같은 집 일괄 적용, #179) */
+        public final List<HouseholdRule.Schedule> household = new ArrayList<>();
+
+        @Override
+        public List<HouseholdRule.Schedule> householdSchedules(long guardianId, java.time.LocalDate weekEnd) {
+            return household;
         }
     }
 

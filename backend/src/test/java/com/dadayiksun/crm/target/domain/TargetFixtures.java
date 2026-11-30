@@ -1,9 +1,13 @@
 package com.dadayiksun.crm.target.domain;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 
 import com.dadayiksun.crm.target.domain.TargetCandidate.ContactState;
+import com.dadayiksun.crm.target.domain.TargetCandidate.GuardianDisplay;
 import com.dadayiksun.crm.target.domain.TargetCandidate.ServiceType;
+import com.dadayiksun.crm.target.domain.TargetCandidate.TodayContact;
 
 /** 테스트용 후보 행. 기본은 연락 대상이 되는 평범한 접종 예정 하나. */
 public final class TargetFixtures {
@@ -35,7 +39,8 @@ public final class TargetFixtures {
         private boolean active = true;
         private LocalDate holdUntil;
         private boolean noContact;
-        private boolean processed;
+        private TodayContact today;
+        private GuardianDisplay guardianDisplay = GuardianDisplay.EMPTY;
 
         private Builder(long scheduleId) {
             this.scheduleId = scheduleId;
@@ -52,11 +57,17 @@ public final class TargetFixtures {
         public Builder rainbow() { this.active = false; return this; }
         public Builder holdUntil(LocalDate d) { this.holdUntil = d; return this; }
         public Builder noContact() { this.noContact = true; return this; }
-        public Builder processedToday() { this.processed = true; return this; }
+        public Builder processedToday() { return processedToday("데스크", TODAY.atTime(10, 12), "NO_ANSWER"); }
+        public Builder processedToday(String staff, LocalDateTime at, String result) {
+            this.today = new TodayContact(staff, at, result == null ? "SMS" : "PHONE", result); return this;
+        }
+        public Builder display(String preferred, List<String> tags, String timeNote) {
+            this.guardianDisplay = new GuardianDisplay(preferred, tags, timeNote); return this;
+        }
 
         public TargetCandidate build() {
             return new TargetCandidate(scheduleId, petId, petName, guardianId, guardianName, "0000", service,
-                    vaccineName, vaccineSort, due, missedAt, state, nextContact, active, holdUntil, noContact, processed);
+                    vaccineName, vaccineSort, due, missedAt, state, nextContact, active, holdUntil, noContact, guardianDisplay, today);
         }
     }
 }

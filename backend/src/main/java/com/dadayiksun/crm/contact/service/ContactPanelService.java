@@ -16,6 +16,7 @@ import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.common.web.PageQuery;
+import com.dadayiksun.crm.contact.domain.ContactEditRule;
 import com.dadayiksun.crm.contact.domain.ContactResult;
 import com.dadayiksun.crm.contact.dto.ContactHistoryItem;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
@@ -64,24 +65,30 @@ public class ContactPanelService {
     }
 
     private static ContactHistoryItem toItem(ContactQuery.HistoryRow r, long staffId, LocalDate today) {
-        LocalDate date = r.contactedAt().toLocalDate();
-        return toItem(r, summary(r), r.createdBy() == staffId && date.equals(today));
+        return toItem(r, summary(r), ContactEditRule.ownSameDay(r.createdBy(), r.contactedAt(), staffId, today));
     }
 
     private static ContactHistoryItem toItem(ContactQuery.HistoryRow r, String summary, boolean editable) {
         return new ContactHistoryItem("CONTACT", r.id(), r.contactedAt().toLocalDate(), summary, r.memo(),
                 r.staffName(), r.contactedAt().atZone(KstClock.ZONE).toOffsetDateTime(), r.edited(), editable,
-                r.converted(), r.mockSms(), r.petName(), r.method(), r.talkedWith(), r.result(), r.itemName());
+                r.converted(), r.mockSms(), r.petName(), r.method(), r.talkedWith(), r.result(), r.itemName(),
+                r.nextContactDate());
     }
 
     /**
      * 한 아이의 연락 줄 (아이 상세 통합 타임라인, FR-VIS-003). 한 번 연락에 같은 아이의 접종 · 미용을 같이 남기면 줄이 둘이라
-     * 요약 앞에 항목 이름을 붙인다: "종합백신 · 전화 · 본인 · 예약함".
-     * shortcut: editable은 늘 false (타임라인 계약에 직원이 없음). 기록 수정(#178)을 붙일 때 계약에 직원을 넘겨 채운다
+     * 요약 앞에 항목 이름을 붙인다: "종합백신 · 전화 · 본인 · 예약함". 보는 직원이 없으면 editable은 늘 false (리포트 등)
      */
     public List<ContactHistoryItem> petHistory(long petId) {
+        return petHistory(petId, null);
+    }
+
+    /** 보는 직원 기준으로 editable을 채운다: 본인이 오늘 남긴 줄 (POL-DATA-006, #178). 연락 기록은 관리자 · 데스크만 본다 (T3) */
+    public List<ContactHistoryItem> petHistory(long petId, Long staffId) {
+        LocalDate today = clock.today();
         return query.petHistory(petId).stream()
-                .map(r -> toItem(r, r.itemName() == null ? summary(r) : r.itemName() + " · " + summary(r), false))
+                .map(r -> toItem(r, r.itemName() == null ? summary(r) : r.itemName() + " · " + summary(r),
+                        staffId != null && ContactEditRule.ownSameDay(r.createdBy(), r.contactedAt(), staffId, today)))
                 .toList();
     }
 

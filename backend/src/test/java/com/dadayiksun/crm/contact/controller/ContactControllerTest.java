@@ -2,6 +2,7 @@ package com.dadayiksun.crm.contact.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -111,6 +112,28 @@ class ContactControllerTest {
     }
 
     @Test
+    void 같은_집_일괄_적용을_켠_저장도_두_번_보내면_한_번만_저장하고_미용사는_403() throws Exception {
+        String body = BODY.replace("\"applyToHousehold\": false", "\"applyToHousehold\": true");
+        MockHttpSession desk = AuthTestSupport.session(5L, Role.DESK);
+        when(saveService.save(any(), eq(5L))).thenReturn(new ContactSaveService.Saved("h-uuid",
+                new ContactFollowUpService.Outcome(List.of(), null)));
+
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/contacts").session(desk).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                            .header(IdempotencyFilter.HEADER, "house-key").contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.data.contactGroupId").value("h-uuid"));
+        }
+        mvc.perform(post("/api/contacts").session(AuthTestSupport.session(Role.GROOMER)).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).header(IdempotencyFilter.HEADER, "house-g")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+
+        verify(saveService, times(1)).save(argThat(r -> Boolean.TRUE.equals(r.applyToHousehold())), eq(5L));
+        verify(saveService, times(1)).save(any(), anyLong());
+    }
+
+    @Test
     void 문자_보내기는_201로_기록_묶음과_문구를_주고_미용사는_403() throws Exception {
         when(smsService.record(any(), eq(5L))).thenReturn(new ContactSmsService.Recorded("s-uuid",
                 new MockSmsWriter.PendingSms("01000000000", "문구", "VACCINE")));
@@ -136,5 +159,23 @@ class ContactControllerTest {
         mvc.perform(get("/api/guardians/7/contacts").param("page", "0").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void 문자_미리보기는_채운_문구와_종류를_주고_미용사는_403_FR_CNT_007() throws Exception {
+        when(smsService.preview(any())).thenReturn(
+                new com.dadayiksun.crm.contact.dto.SmsPreviewResponse("채운 문구", "GROOMING"));
+        String body = "{ \"guardianId\": 7, \"items\": [ { \"scheduleId\": 103 } ] }";
+
+        mvc.perform(post("/api/contacts/sms/preview").session(AuthTestSupport.session(5L, Role.DESK)).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.body").value("채운 문구"))
+                .andExpect(jsonPath("$.data.template").value("GROOMING"));
+        mvc.perform(post("/api/contacts/sms/preview").session(AuthTestSupport.session(Role.GROOMER)).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        verify(smsService, times(1)).preview(any());
+        verify(smsService, times(0)).record(any(), anyLong());
     }
 }

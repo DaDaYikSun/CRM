@@ -56,10 +56,10 @@ public class PetTimelineAssembler {
         Set<Kind> visitKinds = EnumSet.copyOf(kinds);
         visitKinds.remove(Kind.CONTACT);
         if (!visitKinds.isEmpty()) {
-            all.addAll(visits.lines(petId, visitKinds));
+            all.addAll(visits.lines(petId, visitKinds, staff)); // editable은 보는 직원 기준 (#178)
         }
         if (kinds.contains(Kind.CONTACT)) {
-            all.addAll(contacts.lines(petId));
+            all.addAll(contacts.lines(petId, staff));
         }
         all.sort(Comparator.comparing(TimelineLine::date, Comparator.reverseOrder())
                 .thenComparing(TimelineLine::recordedAt, Comparator.reverseOrder())

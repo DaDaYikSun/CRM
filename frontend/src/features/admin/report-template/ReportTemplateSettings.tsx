@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { Toast } from "@/components/ui/Toast";
 import { ReportSheet } from "@/features/report/ReportSheet";
-import { getReportTemplate, saveReportTemplate, type ReportTemplate } from "@/lib/api/admin";
+import { getHospital, getReportTemplate, saveReportTemplate, type ReportTemplate } from "@/lib/api/admin";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
@@ -39,6 +39,13 @@ import styles from "./ReportTemplateSettings.module.css";
 // 저장하면 정책 4-2 '리포트 양식 저장 (B-05)' 토스트 (#285).
 export function ReportTemplateSettings() {
   const { data, failure, loading, retry } = useQueryWithRetry(getReportTemplate, []);
+  // 미리보기의 병원 이름 · 전화번호는 B-04에서 정한 값 (POL-RPT-001, #180). 못 불러오면 예시 값
+  const {
+    data: hospital,
+    failure: hospitalFailure,
+    loading: hospitalLoading,
+    retry: retryHospital,
+  } = useQueryWithRetry(getHospital, []);
   const [form, setForm] = useState<ReportTemplate | null>(null);
   const [touched, setTouched] = useState(false);
   const { save, saving, failure: saveFailure, clearFailure } = useSave();
@@ -156,7 +163,15 @@ export function ReportTemplateSettings() {
         </form>
 
         <div className={styles.preview} aria-label="A4 미리보기">
-          <ReportSheet data={previewReport(form)} />
+          {/* 병원 정보를 못 불러오면 알리고 다시 시도. 그동안 미리보기는 예시 병원 값 (PR #313 리뷰) */}
+          {hospitalFailure && !hospital && (
+            <ErrorState
+              message={hospitalFailure.message}
+              onRetry={hospitalFailure.retry ? retryHospital : undefined}
+              retrying={hospitalLoading}
+            />
+          )}
+          <ReportSheet data={previewReport(form, hospital ?? undefined)} />
         </div>
       </div>
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}

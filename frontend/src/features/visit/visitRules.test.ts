@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSave, isVisitDirty, savedMessage } from "./visitRules";
+import { broughtByValue, canSave, isBroughtByValid, isVisitDirty, savedMessage } from "./visitRules";
 
 const TODAY = "2026-11-25";
 
@@ -22,6 +22,28 @@ describe("canSave", () => {
   it("메모는 200자까지", () => {
     expect(canSave("GROOMING", "", TODAY, "가".repeat(201), TODAY)).toBe(false);
     expect(canSave("GROOMING", "", TODAY, "가".repeat(200), TODAY)).toBe(true);
+  });
+});
+
+describe("데려온 사람 번호 (FR-VIS-004, #178)", () => {
+  it("비우면 null, 아니면 숫자만", () => {
+    expect(broughtByValue("  ")).toBeNull();
+    expect(broughtByValue("010-1234 0000")).toBe("01012340000");
+  });
+
+  it("비었거나 숫자 9~11자리만 저장된다", () => {
+    expect(isBroughtByValid("")).toBe(true);
+    expect(isBroughtByValid("010-0000-0000")).toBe(true);
+    expect(isBroughtByValid("010-12")).toBe(false);
+    expect(isBroughtByValid("010-abcd-0000")).toBe(false);
+    expect(canSave("GROOMING", "", TODAY, "", TODAY, "010-12")).toBe(false);
+    expect(canSave("GROOMING", "", TODAY, "", TODAY, "010-0000-0000")).toBe(true);
+  });
+
+  it("번호를 적으면 나가기 경고 대상", () => {
+    const blank = { service: "GROOMING" as const, vaccineTypeId: "", visitDate: TODAY, memo: "" };
+    expect(isVisitDirty({ ...blank, broughtBy: "010" }, "GROOMING", TODAY)).toBe(true);
+    expect(isVisitDirty({ ...blank, broughtBy: " " }, "GROOMING", TODAY)).toBe(false);
   });
 });
 

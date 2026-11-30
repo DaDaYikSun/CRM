@@ -1,6 +1,7 @@
 // 아이 상세 · 통합 타임라인 API (C9, API 설계 3-3 · 3-5). 공통 호출 함수만 쓴다.
 import type { PageData } from "@/types/common";
 import { api } from "./client";
+import type { ContactMethod, ContactResult, TalkedWith } from "./contact";
 import type { GuardianTagCode } from "./customer";
 
 export interface PetDetailResponse {
@@ -24,7 +25,15 @@ export interface PetDetailResponse {
     groomInterval: { days: number; basis: "DEFAULT" | "MEDIAN" } | null;
   };
   /** 전체 번호는 오지 않는다 (NFR-SEC-003) */
-  guardian: { guardianId: number; name: string; phoneLast4: string; tags: GuardianTagCode[] };
+  guardian: {
+    guardianId: number;
+    name: string;
+    phoneLast4: string;
+    tags: GuardianTagCode[];
+    phoneStatus: "OK" | "WRONG";
+    phoneCheckedAt: string; // 번호를 마지막으로 확인한 날
+    phoneCheckNeeded: boolean; // 번호 확인 배너를 띄울지 (서버가 한국 날짜로 정함, FR-CUS-006, #170)
+  };
   siblings: { petId: number; name: string; status: "ACTIVE" | "RAINBOW" }[];
   /** 진행 중(OPEN) 주기만. missed는 저장된 판정 (T13) */
   schedules: {
@@ -51,6 +60,13 @@ export interface TimelineLine {
   /** 연락 줄만 */
   converted?: boolean;
   mockSms?: boolean;
+  /** 방문 줄만: 데려온 사람 번호 (FR-VIS-004). 미용사에게는 뒤 4자리 (POL-ACC-011) */
+  broughtByPhone?: string;
+  /** 연락 줄만: 기록 수정 창의 처음 값 (#178) */
+  method?: ContactMethod;
+  talkedWith?: TalkedWith;
+  result?: ContactResult;
+  nextContactDate?: string;
 }
 
 export function fetchPetDetail(petId: number): Promise<PetDetailResponse> {
