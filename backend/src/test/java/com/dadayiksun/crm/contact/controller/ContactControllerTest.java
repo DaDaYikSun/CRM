@@ -2,6 +2,7 @@ package com.dadayiksun.crm.contact.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -108,6 +109,28 @@ class ContactControllerTest {
         save(desk, "same-key").andExpect(status().isCreated()).andExpect(jsonPath("$.data.contactGroupId").value("g-uuid"));
 
         verify(saveService, times(1)).save(any(), eq(5L));
+    }
+
+    @Test
+    void 같은_집_일괄_적용을_켠_저장도_두_번_보내면_한_번만_저장하고_미용사는_403() throws Exception {
+        String body = BODY.replace("\"applyToHousehold\": false", "\"applyToHousehold\": true");
+        MockHttpSession desk = AuthTestSupport.session(5L, Role.DESK);
+        when(saveService.save(any(), eq(5L))).thenReturn(new ContactSaveService.Saved("h-uuid",
+                new ContactFollowUpService.Outcome(List.of(), null)));
+
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/contacts").session(desk).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                            .header(IdempotencyFilter.HEADER, "house-key").contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.data.contactGroupId").value("h-uuid"));
+        }
+        mvc.perform(post("/api/contacts").session(AuthTestSupport.session(Role.GROOMER)).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).header(IdempotencyFilter.HEADER, "house-g")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+
+        verify(saveService, times(1)).save(argThat(r -> Boolean.TRUE.equals(r.applyToHousehold())), eq(5L));
+        verify(saveService, times(1)).save(any(), anyLong());
     }
 
     @Test

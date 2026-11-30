@@ -59,8 +59,9 @@ public class JdbcVisitRepository implements VisitRepository {
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.getJdbcTemplate().update(con -> {
             PreparedStatement ps = con.prepareStatement("""
-                    INSERT INTO visit (pet_id, service_type, vaccine_type_id, visit_date, memo, created_by, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO visit (pet_id, service_type, vaccine_type_id, visit_date, memo, created_by, created_at,
+                                       brought_by_phone)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """, Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, r.petId());
             ps.setString(2, r.serviceType());
@@ -73,6 +74,7 @@ public class JdbcVisitRepository implements VisitRepository {
             ps.setString(5, r.memo());
             ps.setLong(6, r.createdBy());
             ps.setTimestamp(7, Timestamp.valueOf(r.createdAt()));
+            ps.setString(8, r.broughtByPhone());
             return ps;
         }, keys);
         return keys.getKey().longValue();
@@ -85,7 +87,7 @@ public class JdbcVisitRepository implements VisitRepository {
         }
         return jdbc.query("""
                 SELECT v.visit_id, v.service_type, vt.name AS vaccine_type_name, v.visit_date, v.memo,
-                       st.name AS staff_name, v.created_at, v.is_edited
+                       st.name AS staff_name, v.created_at, v.is_edited, v.created_by, v.brought_by_phone
                   FROM visit v
                   JOIN staff st ON st.staff_id = v.created_by
                   LEFT JOIN vaccine_type vt ON vt.vaccine_type_id = v.vaccine_type_id
@@ -94,6 +96,27 @@ public class JdbcVisitRepository implements VisitRepository {
                 (rs, i) -> new LineRow(rs.getLong("visit_id"), rs.getString("service_type"),
                         rs.getString("vaccine_type_name"), rs.getDate("visit_date").toLocalDate(), rs.getString("memo"),
                         rs.getString("staff_name"), rs.getTimestamp("created_at").toLocalDateTime(),
-                        rs.getBoolean("is_edited")));
+                        rs.getBoolean("is_edited"), rs.getLong("created_by"), rs.getString("brought_by_phone")));
+    }
+
+    @Override
+    public Optional<EditTarget> forEdit(long visitId) {
+        return jdbc.query("""
+                SELECT visit_id, service_type, memo, brought_by_phone, created_by, created_at, is_edited
+                  FROM visit WHERE visit_id = :id FOR UPDATE
+                """, Map.of("id", visitId),
+                (rs, i) -> new EditTarget(rs.getLong("visit_id"), rs.getString("service_type"), rs.getString("memo"),
+                        rs.getString("brought_by_phone"), rs.getLong("created_by"),
+                        rs.getTimestamp("created_at").toLocalDateTime(), rs.getBoolean("is_edited")))
+                .stream().findFirst();
+    }
+
+    @Override
+    public void updateEdited(long visitId, String memo, String broughtByPhone, long staffId) {
+        jdbc.update("""
+                UPDATE visit SET memo = :memo, brought_by_phone = :phone, is_edited = 1, updated_by = :staff
+                 WHERE visit_id = :id
+                """, new MapSqlParameterSource("id", visitId).addValue("memo", memo)
+                .addValue("phone", broughtByPhone).addValue("staff", staffId));
     }
 }

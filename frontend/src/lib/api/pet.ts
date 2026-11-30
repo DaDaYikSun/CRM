@@ -1,6 +1,7 @@
 // 아이 상세 · 통합 타임라인 API (C9, API 설계 3-3 · 3-5). 공통 호출 함수만 쓴다.
 import type { PageData } from "@/types/common";
 import { api } from "./client";
+import type { ContactMethod, ContactResult, TalkedWith } from "./contact";
 import type { GuardianTagCode } from "./customer";
 
 export interface PetDetailResponse {
@@ -59,6 +60,13 @@ export interface TimelineLine {
   /** 연락 줄만 */
   converted?: boolean;
   mockSms?: boolean;
+  /** 방문 줄만: 데려온 사람 번호 (FR-VIS-004). 미용사에게는 뒤 4자리 (POL-ACC-011) */
+  broughtByPhone?: string;
+  /** 연락 줄만: 기록 수정 창의 처음 값 (#178) */
+  method?: ContactMethod;
+  talkedWith?: TalkedWith;
+  result?: ContactResult;
+  nextContactDate?: string;
 }
 
 export function fetchPetDetail(petId: number): Promise<PetDetailResponse> {

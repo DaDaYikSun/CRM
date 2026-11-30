@@ -61,13 +61,13 @@ class PetDetailControllerTest {
     }
 
     private void stubLines() {
-        when(visits.lines(anyLong(), any())).thenAnswer(inv -> {
+        when(visits.lines(anyLong(), any(), any())).thenAnswer(inv -> {
             Set<Kind> kinds = inv.getArgument(1);
             List<TimelineLine> all = List.of(line(Kind.VACCINE, 1, "2026-11-10", "10:00:00"),
                     line(Kind.GROOMING, 2, "2026-11-20", "10:00:00"));
             return all.stream().filter(l -> kinds.contains(l.kind())).toList();
         });
-        when(contacts.lines(anyLong())).thenReturn(List.of(line(Kind.CONTACT, 3, "2026-11-15", "09:00:00")));
+        when(contacts.lines(anyLong(), any())).thenReturn(List.of(line(Kind.CONTACT, 3, "2026-11-15", "09:00:00")));
     }
 
     @Test
@@ -134,7 +134,7 @@ class PetDetailControllerTest {
         mvc.perform(get("/api/pets/12/timeline?type=VACCINE").session(AuthTestSupport.session(Role.ADMIN)))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].kind").value("VACCINE"));
-        verify(contacts).lines(12L); // CONTACT 필터 때만 부른다
+        verify(contacts).lines(org.mockito.ArgumentMatchers.eq(12L), any()); // CONTACT 필터 때만 부른다
     }
 
     @Test
@@ -161,8 +161,8 @@ class PetDetailControllerTest {
                     .andExpect(jsonPath("$.data.total").value(1))
                     .andExpect(jsonPath("$.data.items[0].kind").value("GROOMING"));
         }
-        verify(contacts, never()).lines(anyLong());
-        verify(visits, never()).lines(anyLong(), org.mockito.ArgumentMatchers.argThat(k -> k.contains(Kind.VACCINE)));
+        verify(contacts, never()).lines(anyLong(), any());
+        verify(visits, never()).lines(anyLong(), org.mockito.ArgumentMatchers.argThat(k -> k.contains(Kind.VACCINE)), any());
     }
 
     @Test
@@ -171,8 +171,8 @@ class PetDetailControllerTest {
         for (int i = 1; i <= 21; i++) {
             many.add(line(Kind.GROOMING, i, "2026-10-" + String.format("%02d", i), "10:00:00"));
         }
-        when(visits.lines(anyLong(), any())).thenReturn(many);
-        when(contacts.lines(anyLong())).thenReturn(List.of());
+        when(visits.lines(anyLong(), any(), any())).thenReturn(many);
+        when(contacts.lines(anyLong(), any())).thenReturn(List.of());
 
         mvc.perform(get("/api/pets/12/timeline?page=1").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(jsonPath("$.data.items.length()").value(20))
@@ -206,8 +206,8 @@ class PetDetailControllerTest {
 
     @Test
     void 기록이_없으면_빈_목록() throws Exception {
-        when(visits.lines(anyLong(), any())).thenReturn(List.of());
-        when(contacts.lines(anyLong())).thenReturn(List.of());
+        when(visits.lines(anyLong(), any(), any())).thenReturn(List.of());
+        when(contacts.lines(anyLong(), any())).thenReturn(List.of());
 
         mvc.perform(get("/api/pets/12/timeline").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(status().isOk())

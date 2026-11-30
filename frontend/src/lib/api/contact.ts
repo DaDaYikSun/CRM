@@ -60,7 +60,8 @@ export interface SaveContactInput {
   memo: string | null;
   nextContactDate: string | null;
   items: { scheduleId: number; result: ContactResult }[];
-  applyToHousehold: false; // 같은 집 일괄 적용은 초안 29
+  /** 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 남긴다 (FR-CNT-006, #179). 기본 false (POL-CNT-004) */
+  applyToHousehold: boolean;
 }
 
 /** 결과별 후속 처리 (C14, #154). mockSms는 2일차로 끝낸 항목이 없거나 수신 동의가 없으면 null */
