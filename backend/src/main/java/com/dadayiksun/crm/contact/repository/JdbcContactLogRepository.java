@@ -34,6 +34,12 @@ public class JdbcContactLogRepository implements ContactLogRepository {
     }
 
     @Override
+    public void clearConverted(long scheduleId) {
+        jdbc.update("UPDATE contact_log SET is_converted = 0, converted_visit_id = NULL WHERE schedule_id = ? AND is_converted = 1",
+                scheduleId);
+    }
+
+    @Override
     public void insertMockSms(MockSmsRow r) {
         jdbc.update("""
                 INSERT INTO contact_log (contact_group_id, guardian_id, pet_id, schedule_id, method, is_mock_sms,

@@ -247,17 +247,68 @@ class CycleServiceTest {
         }
 
         @Test
-        void 완료된_주기에_속하는_늦은_기준_안_방문은_그_주기의_판정만_지운다() {
-            // 11-01 예정을 11-20(기준 밖)으로 완료 → 판정 11-16, 다음 주기 열림
+        void 완료된_주기에_속하는_늦은_기준_안_방문이면_완료를_그_방문으로_옮긴다() {
+            // #270 예: 11-01 예정을 11-20(기준 밖)으로 완료 → gap 19, 판정 11-16, 다음 주기 열림
             openWith(LocalDate.of(2026, 11, 1), null);
             visit(10, LocalDate.of(2026, 11, 20));
             long next = open(1, ServiceType.VACCINE, RABIES).scheduleId();
-            // 나중에 11-10(기준 안) 방문을 입력
-            CycleService.VisitOutcome late = visit(11, LocalDate.of(2026, 11, 10));
+            // 나중에 11-05(기준 안) 방문을 입력
+            CycleService.VisitOutcome late = visit(11, LocalDate.of(2026, 11, 5));
 
-            assertThat(schedules.findById(1).orElseThrow().missedAt()).isNull();
-            assertThat(late.completedScheduleId()).isNull();
+            Schedule done = schedules.findById(1).orElseThrow();
+            assertThat(done.missedAt()).isNull();
+            assertThat(done.doneDate()).isEqualTo(LocalDate.of(2026, 11, 5));
+            assertThat(done.gapDays()).isEqualTo(4);
+            assertThat(done.doneVisitId()).isEqualTo(11L);
+            assertThat(late.completedScheduleId()).isEqualTo(1L); // contact가 이 방문으로 전환을 다시 정한다
             assertThat(schedules.findById(next).orElseThrow().status()).isEqualTo(Schedule.Status.OPEN);
+        }
+
+        @Test
+        void 기준_안에_완료된_주기도_더_이른_기준_안_방문이면_완료를_옮긴다() {
+            openWith(LocalDate.of(2026, 11, 1), null);
+            visit(10, LocalDate.of(2026, 11, 10)); // gap 9
+            visit(11, LocalDate.of(2026, 11, 3));
+
+            Schedule done = schedules.findById(1).orElseThrow();
+            assertThat(done.doneDate()).isEqualTo(LocalDate.of(2026, 11, 3));
+            assertThat(done.gapDays()).isEqualTo(2);
+            assertThat(done.doneVisitId()).isEqualTo(11L);
+        }
+
+        @Test
+        void 기준_밖_늦은_입력은_아무것도_바꾸지_않는다() {
+            openWith(LocalDate.of(2026, 11, 1), null);
+            visit(10, LocalDate.of(2026, 11, 20));
+            CycleService.VisitOutcome late = visit(11, LocalDate.of(2026, 11, 18)); // 기준 11-15 밖
+
+            Schedule done = schedules.findById(1).orElseThrow();
+            assertThat(done.doneDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+            assertThat(done.gapDays()).isEqualTo(19);
+            assertThat(done.missedAt()).isEqualTo(LocalDate.of(2026, 11, 16));
+            assertThat(done.doneVisitId()).isEqualTo(10L);
+            assertThat(late.completedScheduleId()).isNull();
+        }
+
+        @Test
+        void 같은_날_두_번_입력은_완료를_옮기지_않는다() {
+            openWith(LocalDate.of(2026, 11, 1), null);
+            visit(10, LocalDate.of(2026, 11, 5));
+            CycleService.VisitOutcome dup = visit(11, LocalDate.of(2026, 11, 5));
+
+            assertThat(schedules.findById(1).orElseThrow().doneVisitId()).isEqualTo(10L);
+            assertThat(dup.completedScheduleId()).isNull();
+        }
+
+        @Test
+        void 옮긴_뒤_같은_방문을_다시_들어도_그대로다() {
+            openWith(LocalDate.of(2026, 11, 1), null);
+            visit(10, LocalDate.of(2026, 11, 20));
+            visit(11, LocalDate.of(2026, 11, 5));
+            CycleService.VisitOutcome again = service.onVisitRecorded(11);
+
+            assertThat(again.completedScheduleId()).isEqualTo(1L);
+            assertThat(schedules.findById(1).orElseThrow().doneDate()).isEqualTo(LocalDate.of(2026, 11, 5));
         }
 
         @Test
