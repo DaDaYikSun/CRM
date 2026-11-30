@@ -37,6 +37,7 @@ import {
   type Results,
 } from "./contactRules";
 import { ResultButtons } from "./ResultButtons";
+import { SmsPreviewDialog } from "./SmsPreviewDialog";
 import styles from "./contact.module.css";
 
 // CMP ContactPanel (S-04, FR-CNT-001 · 002, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
@@ -89,6 +90,7 @@ export function ContactPanel({
   const [smsSending, setSmsSending] = useState(false);
   const [smsError, setSmsError] = useState<string | null>(null);
   const nightDialog = useRef<HTMLDialogElement>(null);
+  const [smsPreviewOpen, setSmsPreviewOpen] = useState(false);
 
   // 보호자가 바뀌면 부르는 쪽이 key={guardianId}로 새로 만든다 (targets/page.tsx). 그래서 입력을 따로 비우지 않는다.
   useEffect(() => {
@@ -164,15 +166,16 @@ export function ContactPanel({
     void save();
   }
 
-  // 밤 9시~아침 8시면 경고 창을 먼저 띄우고, 보낼 수는 있다 (POL-CNT-007). 누른 순간의 한국 시간으로 판단한다
+  // 밤 9시~아침 8시면 경고 창을 먼저 띄우고, 보낼 수는 있다 (POL-CNT-007). 누른 순간의 한국 시간으로 판단한다.
+  // 그다음 문구 미리보기 → [모의 발송으로 기록] (FR-CNT-007, SCR-S04-07, #180)
   function requestSms() {
     if (isNightKst()) nightDialog.current?.showModal();
-    else void sendSms();
+    else setSmsPreviewOpen(true);
   }
 
   // 패널의 예정 항목 전부로 문자 한 통. 문구 종류는 서버가 정한다 (#174 결정)
   async function sendSms() {
-    nightDialog.current?.close();
+    setSmsPreviewOpen(false);
     setSmsSending(true);
     setSmsError(null);
     try {
@@ -358,9 +361,24 @@ export function ContactPanel({
               <Button variant="secondary" onClick={() => nightDialog.current?.close()}>
                 취소
               </Button>
-              <Button onClick={() => void sendSms()}>문자 보내기</Button>
+              <Button
+                onClick={() => {
+                  nightDialog.current?.close();
+                  setSmsPreviewOpen(true);
+                }}
+              >
+                문자 보내기
+              </Button>
             </div>
           </dialog>
+
+          <SmsPreviewDialog
+            open={smsPreviewOpen}
+            guardianId={guardianId}
+            scheduleIds={items.map((i) => i.scheduleId)}
+            onCancel={() => setSmsPreviewOpen(false)}
+            onConfirm={() => void sendSms()}
+          />
 
           <dialog ref={dialog} className={styles.dialog} aria-labelledby="second-day-title">
             {secondDay && (

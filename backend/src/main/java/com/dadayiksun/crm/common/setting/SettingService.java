@@ -45,4 +45,13 @@ public class SettingService {
             throw new IllegalStateException("setting 값이 없습니다: " + key);
         }
     }
+
+    /** 문자 값만 바꾼다 (병원 이름 · 전화번호 → contact, #180). 검사 · 변경 이력은 부르는 주인 서비스가 한다 (K16) */
+    public void updateString(String key, String value, long staffId) {
+        int updated = jdbc.update("UPDATE setting SET setting_value = ?, updated_by = ? WHERE setting_key = ?",
+                value, staffId, key);
+        if (updated == 0) {
+            throw new IllegalStateException("setting 값이 없습니다: " + key);
+        }
+    }
 }

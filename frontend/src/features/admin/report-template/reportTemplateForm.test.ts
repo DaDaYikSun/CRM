@@ -53,4 +53,10 @@ describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
     expect(previewReport({ ...base, historyMonths: null }).sections.history).toHaveLength(3);
     expect(previewReport({ ...base, footerNote: "" }).footerNote).toBeNull();
   });
+
+  it("병원 정보는 B-04에서 정한 값을 쓰고, 없으면 예시 값 (POL-RPT-001, #180)", () => {
+    const hospital = { name: "다다익선 동물병원", phone: "0200000000" };
+    expect(previewReport(base, hospital).hospital).toEqual(hospital);
+    expect(previewReport(base).hospital.name).toBe("우리동물병원");
+  });
 });

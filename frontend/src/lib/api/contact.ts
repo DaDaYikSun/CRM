@@ -102,3 +102,13 @@ export function sendMockSms(
 ): Promise<SendSmsResult> {
   return api.post<SendSmsResult>("/api/contacts/sms", input, { idempotencyKey });
 }
+
+/** [문자 보내기] 미리보기 (FR-CNT-007, API 설계 3-6, #180). 서버가 기록할 문구와 같은 문구를 채워 준다. 기록하지 않는다 */
+export interface SmsPreview {
+  body: string;
+  template: "VACCINE" | "GROOMING";
+}
+
+export function previewSms(input: { guardianId: number; items: { scheduleId: number }[] }): Promise<SmsPreview> {
+  return api.post<SmsPreview>("/api/contacts/sms/preview", input);
+}
