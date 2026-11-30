@@ -18,12 +18,14 @@ import com.dadayiksun.crm.customer.domain.PetProfileChangedEvent;
 import com.dadayiksun.crm.customer.dto.PetProfilePatch;
 import com.dadayiksun.crm.customer.dto.PetProfileResponse;
 import com.dadayiksun.crm.customer.repository.PetRepository;
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * {@code PATCH /api/pets/{id}} 아이 프로필 수정 (C10, FR-CUS-008, POL-REG-004 · 009).
  *
  * <p>생년월일 · 품종 · 털 유형 값이 실제로 바뀌면 '프로필 바뀜' 이벤트만 낸다. 예정일 재계산은 cycle이 같은 트랜잭션에서 한다 (K13).
- * 이름 · 체중만 바뀌면 이벤트를 내지 않는다. 생년월일을 보내면 '추정' 표시를 뗀다 (같은 날짜여도).
+ * 이름 · 체중 · 등록번호 · 펫보험만 바뀌면 이벤트를 내지 않는다 (예정일과 무관, #169). 생년월일을 보내면 '추정' 표시를 뗀다 (같은 날짜여도).
+ * 등록번호 · 펫보험은 칸이 없으면 그대로, null이면 비운다 (펫보험 NULL = 모름, FR-CUS-004). 빈 등록번호도 비운다.
  */
 @Service
 public class PetProfileService {
@@ -31,6 +33,8 @@ public class PetProfileService {
     private static final int NAME_MAX = 30;
     /** DECIMAL(4,1): 999.9까지, 소수 한 자리 (DB 설계 4-3). */
     private static final BigDecimal WEIGHT_MAX = new BigDecimal("999.9");
+    /** VARCHAR(20) (DB 설계 4-3 registration_no). */
+    private static final int REGISTRATION_NO_MAX = 20;
 
     private final PetRepository pets;
     private final SelectableOptionChecker options;
@@ -75,6 +79,22 @@ public class PetProfileService {
         if (w != null && (w.signum() <= 0 || w.compareTo(WEIGHT_MAX) > 0 || w.stripTrailingZeros().scale() > 1)) {
             errors.add(invalid("weightKg"));
         }
+        JsonNode regNode = patch.registrationNo();
+        String registrationNo = null;
+        if (regNode != null && !regNode.isNull()) {
+            if (!regNode.isTextual()) {
+                errors.add(invalid("registrationNo"));
+            } else {
+                registrationNo = regNode.asText().isBlank() ? null : regNode.asText().trim();
+                if (registrationNo != null && registrationNo.length() > REGISTRATION_NO_MAX) {
+                    errors.add(invalid("registrationNo"));
+                }
+            }
+        }
+        JsonNode insNode = patch.hasPetInsurance();
+        if (insNode != null && !insNode.isNull() && !insNode.isBoolean()) {
+            errors.add(invalid("hasPetInsurance"));
+        }
         if (!errors.isEmpty()) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, errors.get(0).message(), List.copyOf(errors));
         }
@@ -95,6 +115,12 @@ public class PetProfileService {
         if (w != null) {
             pet.changeWeight(w);
         }
+        if (regNode != null) {
+            pet.changeRegistrationNo(registrationNo);
+        }
+        if (insNode != null) {
+            pet.changePetInsurance(insNode.isNull() ? null : insNode.booleanValue());
+        }
         if (birthChanged || breedChanged || coatChanged) {
             // cycle은 JDBC로 생년월일 · 털 유형을 읽는다. 저장 전이면 옛 값으로 예정일을 다시 계산한다 (#235 실제 DB 확인)
             pets.flush();
@@ -110,6 +136,7 @@ public class PetProfileService {
         return new PetProfileResponse(new PetProfileResponse.PetBlock(p.getPetId(), p.getName(), "DOG",
                 p.getStatus().name(), new PetProfileResponse.Named(p.getBreedId(), breed),
                 new PetProfileResponse.Named(p.getCoatTypeId(), coat), p.getBirthDate(), p.isBirthDateEstimated(),
+                p.getRegistrationNo(), PetPhotoService.urlOf(p.getPetId(), p.getPhotoUrl()), p.getHasPetInsurance(),
                 p.getWeightKg(), p.getContactHoldUntil()));
     }
 

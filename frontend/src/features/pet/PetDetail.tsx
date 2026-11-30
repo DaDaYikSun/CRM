@@ -11,7 +11,7 @@ import { ApiError, LOAD_FAILED_MESSAGE } from "@/lib/api/client";
 import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
 import { todayKst } from "@/lib/utils/date";
 import { PetProfileForm } from "@/features/customer/guardian/PetProfileForm";
-import { TAG_LABELS, holdLabel } from "@/features/customer/guardian/guardianRules";
+import { TAG_LABELS, holdLabel, insuranceLabel } from "@/features/customer/guardian/guardianRules";
 import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
@@ -64,6 +64,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   const { pet, guardian, siblings, schedules } = detail;
   const rainbow = pet.status === "RAINBOW";
   const today = todayKst();
+  // 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S07-02)
+  const heldUntil = !rainbow && isHeld(pet.contactHoldUntil, today) ? pet.contactHoldUntil : null;
 
   return (
     <div className={styles.page}>
@@ -82,7 +84,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
         {editing ? (
           <PetProfileForm
             pet={{ petId: pet.petId, name: pet.name, birthDate: pet.birthDate, breedId: pet.breed.id,
-              coatTypeId: pet.coatType.id, weightKg: pet.weightKg }}
+              coatTypeId: pet.coatType.id, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
+              hasPetInsurance: pet.hasPetInsurance, photoUrl: pet.photoUrl }}
             onSaved={(message) => { setEditing(false); setToast(message); load(); }}
             onCancel={() => setEditing(false)}
           />
@@ -92,12 +95,17 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
               <h1 className={styles.title}>{pet.name}</h1>
               <Badge tone={rainbow ? "neutral" : "success"}>{rainbow ? PET_COPY.rainbow : PET_COPY.active}</Badge>
               {pet.birthDateEstimated && <Badge>{PET_COPY.birthEstimated}</Badge>}
-              {isHeld(pet.contactHoldUntil, today) && <Badge tone="warning">연락 보류</Badge>}
-              {isHeld(pet.contactHoldUntil, today) && <span className={styles.meta}>{holdLabel(pet.contactHoldUntil)}</span>}
+              {heldUntil && <Badge tone="warning">연락 보류</Badge>}
+              {heldUntil && <span className={styles.meta}>{holdLabel(heldUntil)}</span>}
               {!groomer && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>수정</Button>}
             </div>
             <p className={styles.meta}>
               {pet.birthDate} ({ageLabel(pet.birthDate)}) · {pet.breed.name} · {pet.coatType.name}
+            </p>
+            {/* 선택 항목 (FR-CUS-004, SCR-S07-02 프로필 카드: 체중 · 등록번호 · 펫보험). 빈 칸은 '-' */}
+            <p className={styles.meta}>
+              체중 {pet.weightKg === null ? "-" : `${pet.weightKg}kg`} · 등록번호 {pet.registrationNo ?? "-"} · 펫보험{" "}
+              {insuranceLabel(pet.hasPetInsurance)}
             </p>
             <div className={styles.row}>
               {groomer ? guardian.name : <Link href={`/guardians/${guardian.guardianId}`}>{guardian.name}</Link>}

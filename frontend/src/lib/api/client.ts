@@ -102,7 +102,9 @@ export function createClient(
 ) {
   async function send<T>(method: Method, path: string, body?: unknown, options: SaveOptions = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    // FormData(사진 올리기, #169)는 브라우저가 multipart 경계를 넣은 Content-Type을 붙인다
+    const form = body instanceof FormData;
+    if (body !== undefined && !form) headers["Content-Type"] = "application/json";
     if (method !== "GET") {
       let token: string | null;
       try {
@@ -120,7 +122,7 @@ export function createClient(
         method,
         headers,
         credentials: "same-origin",
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
       });
     } catch {
       throw new ApiError(0, "INTERNAL_ERROR", method === "GET" ? LOAD_FAILED_MESSAGE : SAVE_FAILED_MESSAGE);

@@ -25,6 +25,8 @@ public enum ErrorCode {
     /** 무지개다리 아이는 일정 요약 리포트를 만들지 않는다 (POL-END-002, 정책 4-2, #277). 상태는 PET_RAINBOW와 같은 409 */
     PET_RAINBOW_REPORT(HttpStatus.CONFLICT, "무지개다리로 표시된 아이라 일정 요약 리포트를 만들지 않습니다. 지난 기록은 아이 상세에서 볼 수 있습니다."),
     LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 쓰는 아이디입니다. 다른 아이디를 입력해 주세요."),
+    /** 같은 이름의 품종 · 털 유형 선택지 (정책 4-2 '같은 선택지 (B-03)', FR-ADM-005, #182) */
+    OPTION_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 선택지입니다. 다른 이름을 입력해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, null);
 
     /**
