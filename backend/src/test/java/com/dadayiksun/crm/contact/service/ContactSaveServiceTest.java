@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.contact.ContactFakes;
+import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository.Row;
@@ -179,5 +180,74 @@ class ContactSaveServiceTest {
         assertThatThrownBy(() -> service.save(bad, STAFF))
                 .isInstanceOfSatisfying(ApiException.class,
                         e -> assertThat(e.fields()).extracting("field").contains("method", "talkedWith"));
+    }
+
+    // ── 같은 집 일괄 적용 (FR-CNT-006, POL-CNT-004, #179) ──
+
+    /** 보리(12) · 콩이(13)는 패널 항목. 다른 아이: 14 활동, 15 무지개다리, 16 오늘까지 보류, 17 어제로 보류 끝남 */
+    private void household() {
+        query.household.addAll(List.of(
+                new HouseholdRule.Schedule(101, 12, true, null), new HouseholdRule.Schedule(102, 12, true, null),
+                new HouseholdRule.Schedule(103, 13, true, null), new HouseholdRule.Schedule(105, 12, true, null),
+                new HouseholdRule.Schedule(201, 14, true, null), new HouseholdRule.Schedule(202, 15, false, null),
+                new HouseholdRule.Schedule(203, 16, true, LocalDate.of(2026, 11, 25)),
+                new HouseholdRule.Schedule(204, 17, true, LocalDate.of(2026, 11, 24))));
+    }
+
+    private static SaveContactRequest householdRequest(Boolean apply, SaveContactRequest.Item... items) {
+        return new SaveContactRequest(GUARDIAN, "PHONE", "SELF", "같이 안내", null, List.of(items), apply);
+    }
+
+    @Test
+    void 일괄_적용을_켜면_같은_집_다른_아이의_진행_중_주기에도_같은_결과를_같은_묶음으로_남긴다() {
+        household();
+
+        ContactSaveService.Saved res = service.save(
+                householdRequest(true, item(101, "NO_ANSWER"), item(103, "NO_ANSWER")), STAFF);
+
+        // 입력에 있는 아이(12)의 다른 예정 105는 건드리지 않고, 무지개다리(15) · 보류 중(16)은 빠진다
+        assertThat(logs.rows).extracting(Row::scheduleId).containsExactly(101L, 103L, 201L, 204L);
+        assertThat(logs.rows).extracting(Row::petId).containsExactly(12L, 13L, 14L, 17L);
+        assertThat(logs.rows).extracting(Row::groupId).containsOnly(res.contactGroupId());
+        assertThat(logs.rows).extracting(Row::result).containsOnly("NO_ANSWER");
+        assertThat(logs.rows).extracting(Row::nextContactDate).containsOnly(LocalDate.of(2026, 11, 26));
+        assertThat(logs.rows).extracting(Row::memo).containsOnly("같이 안내");
+        assertThat(logs.rows).extracting(Row::createdBy).containsOnly(STAFF);
+        assertThat(followUp.applied).containsExactly(res.contactGroupId());
+    }
+
+    @Test
+    void 일괄_적용은_기본_꺼짐이라_빠지거나_false면_입력_항목에만_남긴다() {
+        household();
+
+        service.save(householdRequest(null, item(101, "BOOKED")), STAFF);
+        service.save(householdRequest(false, item(103, "BOOKED")), STAFF);
+
+        assertThat(logs.rows).extracting(Row::scheduleId).containsExactly(101L, 103L);
+    }
+
+    @Test
+    void 일괄_적용을_켰는데_항목마다_결과가_다르면_400이고_아무것도_저장하지_않는다() {
+        household();
+
+        assertThatThrownBy(() -> service.save(householdRequest(true, item(101, "BOOKED"), item(103, "REFUSED")), STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                    assertThat(e.fields()).extracting("field").containsExactly("applyToHousehold");
+                });
+        assertThat(logs.rows).isEmpty();
+        assertThat(followUp.applied).isEmpty();
+    }
+
+    @Test
+    void 일괄_적용으로_남기는_행도_전화_안_받음이_아니면_다음_연락_예정일이_없다() {
+        household();
+
+        service.save(householdRequest(true, item(101, "BOOKED")), STAFF);
+
+        // 입력에 없는 콩이(13)도 같은 집 다른 아이라 함께 남는다
+        assertThat(logs.rows).extracting(Row::scheduleId).containsExactly(101L, 103L, 201L, 204L);
+        assertThat(logs.rows).extracting(Row::result).containsOnly("BOOKED");
+        assertThat(logs.rows).extracting(Row::nextContactDate).containsOnlyNulls();
     }
 }

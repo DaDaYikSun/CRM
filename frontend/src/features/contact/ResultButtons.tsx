@@ -9,10 +9,13 @@ export function ResultButtons({
   label,
   value,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: ContactResult | undefined;
   onChange: (result: ContactResult) => void;
+  /** 저장 중에는 결과를 고정한다 (PR #310 리뷰) */
+  disabled?: boolean;
 }) {
   return (
     <div role="group" aria-label={label} className={styles.results}>
@@ -22,6 +25,7 @@ export function ResultButtons({
           type="button"
           className={styles.result}
           aria-pressed={value === r}
+          disabled={disabled}
           onClick={() => onChange(r)}
         >
           {RESULT_LABEL[r]}

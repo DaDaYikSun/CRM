@@ -98,6 +98,16 @@ export function canSave(items: PanelItem[], results: Results, memo: string): boo
   return items.length > 0 && items.every((i) => results[i.scheduleId]) && memo.length <= MEMO_MAX;
 }
 
+/**
+ * 같은 집 일괄 적용(FR-CNT-006, #179)으로 다른 아이에게 남길 결과. 모든 항목에 결과가 있고 모두 같을 때만 정해진다.
+ * 비었거나 섞여 있으면 null이고, 체크박스를 끈다 (서버도 섞인 결과로 켜면 400, ContactSaveService).
+ */
+export function householdResult(items: PanelItem[], results: Results): ContactResult | null {
+  const chosen = new Set(items.map((i) => results[i.scheduleId]));
+  if (items.length === 0 || chosen.size !== 1 || chosen.has(undefined)) return null;
+  return [...chosen][0] ?? null;
+}
+
 /** 표시용 번호 '010-0000-0000' */
 export function formatPhone(digits: string): string {
   return digits.replace(/^(02|\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3");

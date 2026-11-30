@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelItem } from "@/lib/api/contact";
-import { canSave, defaultNextContactDate, formatPhone, isContactDirty, isNightKst, isSecondDayNoAnswer, savedToast, secondDayCopy } from "./contactRules";
+import { canSave, defaultNextContactDate, formatPhone, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, savedToast, secondDayCopy } from "./contactRules";
 
 const TODAY = "2026-11-25";
 
@@ -87,6 +87,19 @@ describe("isNightKst (POL-CNT-007, 한국 시간 21시~다음 날 8시)", () => 
   });
   it("자정(00:00)은 밤", () => {
     expect(isNightKst(kst("00:00"))).toBe(true);
+  });
+});
+
+describe("householdResult (같은 집 일괄 적용, FR-CNT-006 · POL-CNT-004, #179)", () => {
+  it("모든 항목이 같은 결과면 그 결과", () => {
+    expect(householdResult([item(1), item(2)], { 1: "NO_ANSWER", 2: "NO_ANSWER" })).toBe("NO_ANSWER");
+    expect(householdResult([item(1)], { 1: "BOOKED" })).toBe("BOOKED");
+  });
+  it("결과가 섞였거나 아직 고르지 않은 항목이 있으면 null", () => {
+    expect(householdResult([item(1), item(2)], { 1: "BOOKED", 2: "REFUSED" })).toBeNull();
+    expect(householdResult([item(1), item(2)], { 1: "BOOKED" })).toBeNull();
+    expect(householdResult([item(1)], {})).toBeNull();
+    expect(householdResult([], {})).toBeNull();
   });
 });
 
