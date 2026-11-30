@@ -1,7 +1,9 @@
 package com.dadayiksun.crm.contact.service;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -131,6 +133,11 @@ public class ContactSaveService {
 
         String groupId = UUID.randomUUID().toString();
         LocalDate retryDefault = today.plusDays(FollowUpRule.NO_ANSWER_RETRY_DAYS);
+        // 같은 집 일괄 적용이면 형제 일정 행 잠금을 요청 행 INSERT보다 먼저 얻는다. INSERT의 외래 키 공유 잠금과 순서가 엇갈려
+        // 같은 보호자의 두 저장이 교착되지 않게 (PR #310 리뷰). 주 끝은 저장 시작 날짜 기준 (자정 경계)
+        List<HouseholdRule.Schedule> household = applyToHousehold
+                ? query.householdSchedules(req.guardianId(), today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)))
+                : List.of();
         for (int i = 0; i < items.size(); i++) {
             ContactQuery.OpenSchedule s = open.get(items.get(i).scheduleId());
             ContactResult result = results.get(i);
@@ -146,7 +153,7 @@ public class ContactSaveService {
                     .collect(Collectors.toSet());
             LocalDate next = nextContactDate(result, req.nextContactDate(), retryDefault);
             for (HouseholdRule.Schedule s : HouseholdRule.extraSchedules(
-                    query.householdSchedules(req.guardianId(), clock.weekEnd()), requestedPets, today, result)) {
+                    household, requestedPets, today, result)) {
                 logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
                         req.method(), result.name(), req.talkedWith(), memo, next, now, staffId));
             }

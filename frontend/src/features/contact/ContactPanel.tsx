@@ -288,7 +288,7 @@ export function ContactPanel({
                 void requestSave();
               }}
             >
-              <ResultButtons label="모든 항목에 같은 결과" value={undefined} onChange={chooseAll} />
+              <ResultButtons label="모든 항목에 같은 결과" value={undefined} onChange={chooseAll} disabled={saving} />
               <ul className={styles.items}>
                 {panel.pets.map((pet) =>
                   pet.items.map((i) => (
@@ -301,6 +301,7 @@ export function ContactPanel({
                         label={`${pet.name} ${itemLabel(i.serviceType, i.vaccineTypeName)} 결과`}
                         value={results[i.scheduleId]}
                         onChange={(r) => choose({ ...results, [i.scheduleId]: r })}
+                        disabled={saving}
                       />
                     </li>
                   )),
