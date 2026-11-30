@@ -76,7 +76,8 @@ class PetDetailControllerTest {
                 new PetDetail.Named(3L, "장모"), LocalDate.of(2023, 5, 2), true, "D000012",
                 "/api/pets/12/photo?v=12-a.jpg", false, null, null,
                 new PetDetail.GroomInterval(34, "MEDIAN"));
-        var guardian = new PetDetail.GuardianBlock(7L, "김보호", "0000", List.of("SENSITIVE"));
+        var guardian = new PetDetail.GuardianBlock(7L, "김보호", "0000", List.of("SENSITIVE"), "WRONG",
+                LocalDate.of(2025, 10, 2), true);
         var schedule = new PetScheduleReader.ScheduleItem(101L, "VACCINE",
                 new PetScheduleReader.VaccineTypeItem(1L, "종합백신", true), LocalDate.of(2026, 11, 14), true);
         when(detail.assemble(12L)).thenReturn(new PetDetailAssembler.Response(pet, guardian,
@@ -87,6 +88,9 @@ class PetDetailControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.guardian.phoneLast4").value("0000"))
                     .andExpect(jsonPath("$.data.guardian.phone").doesNotExist())
+                    .andExpect(jsonPath("$.data.guardian.phoneStatus").value("WRONG"))
+                    .andExpect(jsonPath("$.data.guardian.phoneCheckedAt").value("2025-10-02"))
+                    .andExpect(jsonPath("$.data.guardian.phoneCheckNeeded").value(true))
                     .andExpect(jsonPath("$.data.pet.birthDateEstimated").value(true))
                     .andExpect(jsonPath("$.data.siblings[0].petId").value(13))
                     .andExpect(jsonPath("$.data.schedules[0].missed").value(true))

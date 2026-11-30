@@ -25,7 +25,15 @@ export interface PetDetailResponse {
     groomInterval: { days: number; basis: "DEFAULT" | "MEDIAN" } | null;
   };
   /** 전체 번호는 오지 않는다 (NFR-SEC-003) */
-  guardian: { guardianId: number; name: string; phoneLast4: string; tags: GuardianTagCode[] };
+  guardian: {
+    guardianId: number;
+    name: string;
+    phoneLast4: string;
+    tags: GuardianTagCode[];
+    phoneStatus: "OK" | "WRONG";
+    phoneCheckedAt: string; // 번호를 마지막으로 확인한 날
+    phoneCheckNeeded: boolean; // 번호 확인 배너를 띄울지 (서버가 한국 날짜로 정함, FR-CUS-006, #170)
+  };
   siblings: { petId: number; name: string; status: "ACTIVE" | "RAINBOW" }[];
   /** 진행 중(OPEN) 주기만. missed는 저장된 판정 (T13) */
   schedules: {

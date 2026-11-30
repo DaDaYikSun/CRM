@@ -2,6 +2,7 @@ package com.dadayiksun.crm.customer.domain;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -118,6 +119,23 @@ public class Guardian extends AuditEntity {
     public void markPhoneWrong() {
         this.phoneStatus = "WRONG";
     }
+
+    /** 번호 확인 배너 [확인함]: 번호는 그대로 두고 확인 날짜는 오늘, 상태는 OK (FR-CUS-006, API 설계 3-3 phone-confirm) */
+    public void confirmPhone(LocalDate today) {
+        this.phoneCheckedAt = today;
+        this.phoneStatus = "OK";
+    }
+
+    /**
+     * 아이 상세에 번호 확인 배너를 띄울지 (FR-CUS-006, POL-REG-008). '번호 오류'이거나 마지막 확인 후 1년이 지났으면 true.
+     * '지났으면'이라 정확히 1년인 날은 아직 아니고 그다음 날부터다.
+     */
+    public boolean phoneCheckNeeded(LocalDate today) {
+        return "WRONG".equals(phoneStatus) || phoneCheckedAt.plus(PHONE_CHECK_PERIOD).isBefore(today);
+    }
+
+    /** POL-REG-008 고정값: 마지막 확인 후 1년이 지나면 '오래됨' (접종이 1년 주기라 그 사이 한 번은 방문한다) */
+    public static final Period PHONE_CHECK_PERIOD = Period.ofYears(1);
 
     public void changeSubPhone(String subPhone) {
         this.subPhone = subPhone;
