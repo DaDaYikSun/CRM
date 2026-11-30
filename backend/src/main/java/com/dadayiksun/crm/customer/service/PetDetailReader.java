@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
+import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.customer.domain.Guardian;
 import com.dadayiksun.crm.customer.domain.Pet;
 import com.dadayiksun.crm.customer.dto.PetDetail;
@@ -25,11 +26,13 @@ public class PetDetailReader {
     private final PetRepository pets;
     private final GuardianRepository guardians;
     private final JdbcTemplate jdbc;
+    private final KstClock clock;
 
-    public PetDetailReader(PetRepository pets, GuardianRepository guardians, JdbcTemplate jdbc) {
+    public PetDetailReader(PetRepository pets, GuardianRepository guardians, JdbcTemplate jdbc, KstClock clock) {
         this.pets = pets;
         this.guardians = guardians;
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /** 없는 아이면 404 NOT_FOUND (정책 4-2). */
@@ -57,7 +60,8 @@ public class PetDetailReader {
                 new PetDetail.Named(p.getBreedId(), breed), new PetDetail.Named(p.getCoatTypeId(), coat),
                 p.getBirthDate(), p.isBirthDateEstimated(), p.getWeightKg(), p.getContactHoldUntil(), interval);
         var guardian = new PetDetail.GuardianBlock(g.getGuardianId(), g.getName(),
-                phone.substring(Math.max(0, phone.length() - 4)), g.tags().stream().map(Enum::name).toList());
+                phone.substring(Math.max(0, phone.length() - 4)), g.tags().stream().map(Enum::name).toList(),
+                g.getPhoneStatus(), g.getPhoneCheckedAt(), g.phoneCheckNeeded(clock.today()));
         List<PetDetail.Sibling> siblings = pets.findByGuardianIdOrderByPetIdAsc(g.getGuardianId()).stream()
                 .filter(s -> !s.getPetId().equals(petId))
                 .map(s -> new PetDetail.Sibling(s.getPetId(), s.getName(), s.getStatus().name()))

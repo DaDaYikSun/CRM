@@ -1,5 +1,6 @@
 // 대시보드 지표 API (C15, API 설계 3-8). 공통 호출 함수만 쓴다.
 import type { ContactResult } from "./contact";
+import type { PageData } from "@/types/common";
 import { api } from "./client";
 
 /** 비율 · 분자 · 분모. 분모가 0이면 rate = null (POL-ERR-008) */
@@ -35,4 +36,19 @@ export function getMetrics(from?: string, to?: string): Promise<Metrics> {
   if (to) q.set("to", to);
   const query = q.toString();
   return api.get<Metrics>(`/api/dashboard/metrics${query ? `?${query}` : ""}`);
+}
+
+/** ④ 번호 오류 보호자 한 줄 (FR-DASH-004, C22, #170). 칸은 화면 설계 SCR-S02-02 ④ */
+export interface WrongNumberLine {
+  guardianId: number;
+  name: string;
+  phoneLast4: string;
+  phoneCheckedAt: string; // 번호를 마지막으로 확인한 날
+  petNames: string[]; // 무지개다리가 아닌 아이
+  wrongMarkedOn: string | null; // 마지막 '번호 오류' 연락을 남긴 날
+  wrongMarkedBy: string | null; // 그 연락을 남긴 직원
+}
+
+export function getWrongNumbers(page = 1): Promise<PageData<WrongNumberLine>> {
+  return api.get<PageData<WrongNumberLine>>(`/api/dashboard/wrong-numbers?page=${page}`);
 }
