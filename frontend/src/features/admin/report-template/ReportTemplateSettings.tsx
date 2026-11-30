@@ -1,0 +1,152 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { ErrorState } from "@/components/ui/ErrorState";
+import fieldStyles from "@/components/ui/Field.module.css";
+import { Notice } from "@/components/ui/Notice";
+import { PageGuide } from "@/components/ui/PageGuide";
+import { Select } from "@/components/ui/Select";
+import { TextField } from "@/components/ui/TextField";
+import { ReportSheet } from "@/features/report/ReportSheet";
+import { getReportTemplate, saveReportTemplate, type ReportTemplate } from "@/lib/api/admin";
+import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
+import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
+import { useSave } from "@/lib/hooks/useSave";
+import {
+  FOOTER_MAX,
+  LOCKED_SECTION_LABEL,
+  PET_NAME_PLACEHOLDER,
+  SECTION_LABELS,
+  TITLE_MAX,
+  periodMonths,
+  periodOptions,
+  periodValue,
+  previewReport,
+  sectionError,
+  titleError,
+  toInput,
+} from "./reportTemplateForm";
+import adminStyles from "../rules/AdminForm.module.css";
+import styles from "./ReportTemplateSettings.module.css";
+
+// B-05 리포트 양식 (#181, FR-ADM-009, POL-RPT-001 · 002, 화면 설계 SCR-B05-01 ~ 07). 관리자만 (admin/layout.tsx, 서버도 막는다 NFR-SEC-002).
+// 왼쪽에서 고르고, 오른쪽 A4 미리보기(S-10과 같은 종이)가 고르는 대로 바뀐다. 진료 내용은 꺼진 체크로만 보인다 (POL-RPT-002).
+// 줄 수(지난 접종·미용 12 · 안내 5)는 고정값이라 칸이 없다 (POL-RPT-003, #277). 저장하면 B-06에 이력 (FR-ADM-006).
+// [?] 저장 뒤 토스트 문구가 정책 4-2에 없다 (B-02 ~ B-04만 있음). 문구를 짓지 않고 띄우지 않는다.
+export function ReportTemplateSettings() {
+  const { data, failure, loading, retry } = useQueryWithRetry(getReportTemplate, []);
+  const [form, setForm] = useState<ReportTemplate | null>(null);
+  const [touched, setTouched] = useState(false);
+  const { save, saving, failure: saveFailure } = useSave();
+
+  useEffect(() => {
+    if (!data) return;
+    setForm(data);
+    setTouched(false);
+  }, [data]);
+
+  const dirty = data !== null && form !== null && JSON.stringify(toInput(form)) !== JSON.stringify(toInput(data));
+  const { leaveDialog } = useLeaveConfirm(dirty);
+
+  if (failure && !data) {
+    return <ErrorState message={failure.message} onRetry={failure.retry ? retry : undefined} retrying={loading} />;
+  }
+  if (!form) return <div aria-busy="true" />;
+
+  const titleMessage = touched ? titleError(form) : undefined;
+  const sectionMessage = touched ? sectionError(form) : undefined;
+  const update = (patch: Partial<ReportTemplate>) => setForm({ ...form, ...patch });
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!form) return;
+    setTouched(true);
+    if (titleError(form) || sectionError(form)) return;
+    const input = toInput(form);
+    const result = await save((key) => saveReportTemplate(input, { idempotencyKey: key }), input);
+    if (result) retry();
+  }
+
+  return (
+    <section className={adminStyles.page}>
+      {leaveDialog}
+      <div>
+        <h1 className={adminStyles.title}>리포트 양식</h1>
+        <PageGuide screen="B-05" />
+      </div>
+
+      <div className={styles.layout}>
+        <form className={adminStyles.section} onSubmit={(e) => void submit(e)} noValidate>
+          {saveFailure && <Notice tone="danger">{saveFailure.message}</Notice>}
+          <div className={`${adminStyles.card} ${adminStyles.fields}`}>
+            <div className={styles.titleRow}>
+              <TextField
+                label="제목"
+                required
+                value={form.title}
+                onChange={(title) => update({ title })}
+                maxLength={TITLE_MAX}
+                disabled={saving}
+                error={titleMessage}
+              />
+              <Button
+                variant="secondary"
+                disabled={saving || form.title.length + PET_NAME_PLACEHOLDER.length > TITLE_MAX}
+                onClick={() => update({ title: form.title + PET_NAME_PLACEHOLDER })}
+              >
+                {PET_NAME_PLACEHOLDER} 넣기
+              </Button>
+            </div>
+
+            <fieldset className={styles.sections} aria-invalid={sectionMessage ? true : undefined}>
+              <legend className={fieldStyles.label}>담을 항목</legend>
+              {SECTION_LABELS.map(({ key, label }) => (
+                <Checkbox
+                  key={key}
+                  label={label}
+                  checked={form.sections[key]}
+                  disabled={saving}
+                  onChange={(checked) => update({ sections: { ...form.sections, [key]: checked } })}
+                />
+              ))}
+              <Checkbox label={LOCKED_SECTION_LABEL} checked={false} disabled onChange={() => undefined} />
+              {sectionMessage && <p className={fieldStyles.error}>{sectionMessage}</p>}
+            </fieldset>
+
+            <Select
+              label="지난 이력 기간"
+              required
+              options={periodOptions(data?.historyMonths ?? null)}
+              value={periodValue(form.historyMonths)}
+              onChange={(value) => value !== "" && update({ historyMonths: periodMonths(value) })}
+              disabled={saving}
+            />
+
+            <label className={fieldStyles.field}>
+              <span className={fieldStyles.label}>아래 안내 문구</span>
+              <textarea
+                className={fieldStyles.control}
+                rows={3}
+                maxLength={FOOTER_MAX}
+                value={form.footerNote ?? ""}
+                onChange={(e) => update({ footerNote: e.target.value })}
+                disabled={saving}
+              />
+            </label>
+          </div>
+          <div className={adminStyles.footer}>
+            <Button type="submit" loading={saving} disabled={!dirty}>
+              양식 저장
+            </Button>
+          </div>
+        </form>
+
+        <div className={styles.preview} aria-label="A4 미리보기">
+          <ReportSheet data={previewReport(form)} />
+        </div>
+      </div>
+    </section>
+  );
+}
