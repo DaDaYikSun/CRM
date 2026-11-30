@@ -19,7 +19,7 @@ import {
 } from "@/lib/api/admin";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
-import { mergeDrafts } from "./mergeDrafts";
+import { changedFields, mergeDrafts } from "./mergeDrafts";
 import { toInt } from "./ruleForm";
 import styles from "./AdminForm.module.css";
 
@@ -100,11 +100,13 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
 
   async function saveBreed(b: BreedItem) {
     const d = breedDrafts[b.breedId];
+    // 바꾼 칸만 보낸다 (PR #256 리뷰)
+    const ch = changedFields(d, breedDraft(b));
     const patch: BreedInput = {
-      name: d.name.trim(),
-      sortOrder: toInt(d.sortOrder) as number,
-      isActive: d.isActive,
-      ...(d.coat ? { defaultCoatTypeId: Number(d.coat) } : { clearDefaultCoatType: true }),
+      ...(ch.name !== undefined ? { name: d.name.trim() } : {}),
+      ...(ch.sortOrder !== undefined ? { sortOrder: toInt(d.sortOrder) as number } : {}),
+      ...(ch.isActive !== undefined ? { isActive: d.isActive } : {}),
+      ...(ch.coat === undefined ? {} : d.coat ? { defaultCoatTypeId: Number(d.coat) } : { clearDefaultCoatType: true }),
     };
     const saved = await breedSave.save((key) => updateBreed(b.breedId, patch, { idempotencyKey: key }), patch);
     if (saved) {
@@ -131,7 +133,12 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
 
   async function saveCoat(c: CoatTypeItem) {
     const d = coatDrafts[c.coatTypeId];
-    const patch: CoatTypeInput = { name: d.name.trim(), sortOrder: toInt(d.sortOrder) as number, isActive: d.isActive };
+    const ch = changedFields(d, coatDraft(c));
+    const patch: CoatTypeInput = {
+      ...(ch.name !== undefined ? { name: d.name.trim() } : {}),
+      ...(ch.sortOrder !== undefined ? { sortOrder: toInt(d.sortOrder) as number } : {}),
+      ...(ch.isActive !== undefined ? { isActive: d.isActive } : {}),
+    };
     const saved = await coatSave.save((key) => updateCoatType(c.coatTypeId, patch, { idempotencyKey: key }), patch);
     if (saved) {
       setCoatDrafts((all) => ({ ...all, [c.coatTypeId]: coatDraft(saved) }));
@@ -143,6 +150,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
         setBreedDrafts((all) =>
           Object.fromEntries(Object.entries(all).map(([k, d]) => [k, d.coat === id ? { ...d, coat: "" } : d])),
         );
+        setNewBreed((n) => (n.coat === id ? { ...n, coat: "" } : n)); // 새 품종 칸도 (이름은 둔다)
       }
       setToast(SAVED);
       coatQuery.retry();

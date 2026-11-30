@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeDrafts } from "./mergeDrafts";
+import { changedFields, mergeDrafts } from "./mergeDrafts";
 
 interface Item {
   id: number;
@@ -43,5 +43,25 @@ describe("목록 다시 불러오기 때 입력 칸 맞추기 (PR #256 리뷰)",
     const baseAfterSave = [{ id: 1, name: "B" }];
     const merged = mergeDrafts(baseAfterSave, [{ id: 1, name: "B" }], { 1: { name: "A" } }, idOf, toDraft);
     expect(merged[1]).toEqual({ name: "A" });
+  });
+
+  it("고친 줄도 안 고친 칸은 새 서버 값을 따른다 (다른 관리자가 숨김)", () => {
+    type Row = { id: number; name: string; active: boolean };
+    const toRow = (i: Row) => ({ name: i.name, active: i.active });
+    const prev: Row[] = [{ id: 1, name: "푸들", active: true }];
+    const next: Row[] = [{ id: 1, name: "푸들", active: false }];
+    const merged = mergeDrafts(prev, next, { 1: { name: "토이 푸들", active: true } }, (r) => r.id, toRow);
+    expect(merged[1]).toEqual({ name: "토이 푸들", active: false });
+  });
+});
+
+describe("바꾼 칸만 보내기 (PR #256 리뷰)", () => {
+  it("이름만 고치면 이름만", () => {
+    expect(changedFields({ name: "토이 푸들", sortOrder: "2", isActive: true }, { name: "푸들", sortOrder: "2", isActive: true }))
+      .toEqual({ name: "토이 푸들" });
+  });
+
+  it("안 바꿨으면 빈 값", () => {
+    expect(changedFields({ name: "푸들" }, { name: "푸들" })).toEqual({});
   });
 });
