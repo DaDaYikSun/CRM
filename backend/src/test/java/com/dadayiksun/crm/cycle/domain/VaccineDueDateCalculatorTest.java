@@ -315,6 +315,14 @@ class VaccineDueDateCalculatorTest {
         }
 
         @Test
+        void 성견이_해마다_종합백신을_맞아_16주_이후_기록이_여러_건이어도_다음은_1년_뒤() {
+            // PR #284 리뷰: 16주 이후 2건 이상 (2023 · 2024 · 2025년 접종)
+            LocalDate birth = LocalDate.of(2022, 3, 10);
+            List<LocalDate> yearly = List.of(LocalDate.of(2023, 11, 10), LocalDate.of(2024, 11, 10), LocalDate.of(2025, 11, 10));
+            assertThat(VaccineDueDateCalculator.nextDueDate(birth, dhppl, yearly)).contains(LocalDate.of(2026, 11, 10));
+        }
+
+        @Test
         void 생후_16주_전에_2회만_맞고_그_뒤_기록이_없으면_남은_기초를_14일_뒤로() {
             assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, twoBefore16Weeks))
                     .contains(LocalDate.of(2025, 3, 12));
