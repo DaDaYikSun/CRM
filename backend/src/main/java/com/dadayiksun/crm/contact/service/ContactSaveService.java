@@ -146,7 +146,7 @@ public class ContactSaveService {
                     .collect(Collectors.toSet());
             LocalDate next = nextContactDate(result, req.nextContactDate(), retryDefault);
             for (HouseholdRule.Schedule s : HouseholdRule.extraSchedules(
-                    query.householdSchedules(req.guardianId()), requestedPets, today, result)) {
+                    query.householdSchedules(req.guardianId(), clock.weekEnd()), requestedPets, today, result)) {
                 logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
                         req.method(), result.name(), req.talkedWith(), memo, next, now, staffId));
             }

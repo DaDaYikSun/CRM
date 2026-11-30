@@ -110,7 +110,7 @@ public final class ContactFakes {
         public final List<HouseholdRule.Schedule> household = new ArrayList<>();
 
         @Override
-        public List<HouseholdRule.Schedule> householdSchedules(long guardianId) {
+        public List<HouseholdRule.Schedule> householdSchedules(long guardianId, java.time.LocalDate weekEnd) {
             return household;
         }
     }

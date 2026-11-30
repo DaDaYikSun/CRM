@@ -349,7 +349,7 @@ export function ContactPanel({
               <Checkbox
                 label="같은 집 다른 아이에게도 같은 결과 적용"
                 checked={applyToHousehold}
-                disabled={householdResult(items, results) === null}
+                disabled={saving || householdResult(items, results) === null} // 저장 중에는 고정 (PR #310 리뷰)
                 onChange={(checked) => {
                   setApplyToHousehold(checked);
                   setIdempotencyKey(newIdempotencyKey());
