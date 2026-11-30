@@ -1,0 +1,191 @@
+package com.dadayiksun.crm.customer.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+import javax.imageio.ImageIO;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.unit.DataSize;
+
+import com.dadayiksun.crm.common.error.ApiException;
+import com.dadayiksun.crm.common.error.ErrorCode;
+import com.dadayiksun.crm.customer.domain.BirthDate;
+import com.dadayiksun.crm.customer.domain.Pet;
+import com.dadayiksun.crm.customer.repository.PetRepository;
+
+/** 아이 사진 올리기 · 내려 주기 (#169, FR-CUS-004, POL-REG-007, K11). 파일은 임시 폴더에 쓴다. */
+class PetPhotoServiceTest {
+
+    @TempDir
+    Path dir;
+
+    private final Map<Long, Pet> pets = new HashMap<>();
+    private PetPhotoService service;
+
+    @BeforeEach
+    void setUp() {
+        PetRepository repo = mock(PetRepository.class);
+        when(repo.existsById(anyLong())).thenAnswer(i -> pets.containsKey(i.<Long>getArgument(0)));
+        when(repo.findById(anyLong())).thenAnswer(i -> Optional.ofNullable(pets.get(i.<Long>getArgument(0))));
+        TransactionTemplate tx = mock(TransactionTemplate.class);
+        when(tx.execute(any())).thenAnswer(i -> i.<TransactionCallback<Object>>getArgument(0).doInTransaction(null));
+        service = new PetPhotoService(repo, tx, dir.resolve("photos").toString(), DataSize.ofKilobytes(100));
+        Pet p = Pet.register(7L, "보리", 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), false));
+        ReflectionTestUtils.setField(p, "petId", 12L);
+        pets.put(12L, p);
+    }
+
+    private static byte[] image(String format) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB), format, out);
+        return out.toByteArray();
+    }
+
+    private static MockMultipartFile file(String name, String type, byte[] bytes) {
+        return new MockMultipartFile("file", name, type, bytes);
+    }
+
+    private static Consumer<ApiException> code(ErrorCode code) {
+        return e -> assertThat(e.code()).isEqualTo(code);
+    }
+
+    private Path photos() {
+        return dir.resolve("photos");
+    }
+
+    @Test
+    void PNG를_올리면_서버가_새_이름으로_저장하고_경로만_DB에_둔다() throws IOException {
+        String url = service.upload(12L, file("../../evil name.PNG", "image/png", image("png")));
+
+        String stored = pets.get(12L).getPhotoUrl();
+        assertThat(stored).matches("12-[0-9a-f-]{36}\\.png");
+        assertThat(url).isEqualTo("/api/pets/12/photo?v=" + stored);
+        assertThat(Files.readAllBytes(photos().resolve(stored))).isEqualTo(image("png"));
+        try (var files = Files.list(photos())) {
+            assertThat(files).hasSize(1);
+        }
+    }
+
+    @Test
+    void JPEG도_받고_다시_올리면_옛_파일을_지운다() throws IOException {
+        service.upload(12L, file("a.png", "image/png", image("png")));
+        String first = pets.get(12L).getPhotoUrl();
+
+        service.upload(12L, file("b.jpeg", "image/jpeg", image("jpg")));
+
+        String second = pets.get(12L).getPhotoUrl();
+        assertThat(second).endsWith(".jpg");
+        assertThat(Files.exists(photos().resolve(first))).isFalse();
+        assertThat(Files.exists(photos().resolve(second))).isTrue();
+        assertThat(service.read(12L).contentType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    void 파일이_없거나_비면_사진을_입력해_달라고_한다() {
+        assertThatThrownBy(() -> service.upload(12L, null)).hasMessage("사진을(를) 입력해 주세요.");
+        assertThatThrownBy(() -> service.upload(12L, file("a.png", "image/png", new byte[0])))
+                .hasMessage("사진을(를) 입력해 주세요.");
+    }
+
+    @Test
+    void 허용하지_않는_확장자_형식_불일치_위장_파일_깨진_이미지는_400이고_저장하지_않는다() throws IOException {
+        byte[] png = image("png");
+        byte[] fakePng = new byte[64];
+        System.arraycopy(png, 0, fakePng, 0, 8); // PNG 앞 8바이트만 맞고 나머지는 이미지가 아님
+        var cases = new MockMultipartFile[] {
+            file("a.gif", "image/gif", png),
+            file("a.svg", "image/svg+xml", "<svg onload=alert(1)/>".getBytes(StandardCharsets.UTF_8)),
+            file("noext", "image/png", png),
+            file("a.png", "text/html", png),
+            file("a.png", "image/png", "<html><script>alert(1)</script></html>".getBytes(StandardCharsets.UTF_8)),
+            file("a.jpg", "image/jpeg", png), // 확장자는 JPEG인데 내용은 PNG
+            file("a.png", "image/png", fakePng),
+        };
+        for (MockMultipartFile f : cases) {
+            assertThatThrownBy(() -> service.upload(12L, f)).as(f.getOriginalFilename() + " " + f.getContentType())
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                        assertThat(e.fields()).extracting("field").containsExactly("file");
+                    });
+        }
+        assertThat(pets.get(12L).getPhotoUrl()).isNull();
+        assertThat(Files.exists(photos())).isFalse();
+    }
+
+    @Test
+    void 크기_상한을_넘으면_400() {
+        byte[] big = new byte[100 * 1024 + 1];
+        assertThatThrownBy(() -> service.upload(12L, file("a.png", "image/png", big)))
+                .isInstanceOfSatisfying(ApiException.class, code(ErrorCode.VALIDATION_FAILED));
+    }
+
+    @Test
+    void 없는_아이는_404이고_파일도_보지_않는다() {
+        assertThatThrownBy(() -> service.upload(99L, null)).isInstanceOfSatisfying(ApiException.class,
+                code(ErrorCode.NOT_FOUND));
+        assertThatThrownBy(() -> service.read(99L)).isInstanceOfSatisfying(ApiException.class,
+                code(ErrorCode.NOT_FOUND));
+    }
+
+    @Test
+    void 사진이_없거나_파일이_사라졌거나_저장_폴더_밖을_가리키면_404() throws IOException {
+        assertThatThrownBy(() -> service.read(12L)).isInstanceOfSatisfying(ApiException.class,
+                code(ErrorCode.NOT_FOUND));
+
+        pets.get(12L).changePhoto("12-gone.png");
+        assertThatThrownBy(() -> service.read(12L)).isInstanceOf(ApiException.class);
+
+        Files.writeString(dir.resolve("secret.png"), "x");
+        pets.get(12L).changePhoto("../secret.png");
+        assertThatThrownBy(() -> service.read(12L)).isInstanceOfSatisfying(ApiException.class,
+                code(ErrorCode.NOT_FOUND));
+    }
+
+    @Test
+    void DB_저장이_실패하면_새로_쓴_파일을_지운다() throws IOException {
+        PetRepository repo = mock(PetRepository.class);
+        when(repo.existsById(12L)).thenReturn(true);
+        TransactionTemplate tx = mock(TransactionTemplate.class);
+        when(tx.execute(any())).thenThrow(new IllegalStateException("db down"));
+        PetPhotoService failing = new PetPhotoService(repo, tx, photos().toString(), DataSize.ofKilobytes(100));
+
+        assertThatThrownBy(() -> failing.upload(12L, file("a.png", "image/png", image("png"))))
+                .isInstanceOf(IllegalStateException.class);
+        try (var files = Files.list(photos())) {
+            assertThat(files).isEmpty();
+        }
+    }
+
+    @Test
+    void 올린_사진을_그대로_내려_준다() throws IOException {
+        service.upload(12L, file("a.png", "image/png", image("png")));
+
+        PetPhotoService.Photo photo = service.read(12L);
+
+        assertThat(photo.contentType()).isEqualTo("image/png");
+        assertThat(photo.bytes()).isEqualTo(image("png"));
+    }
+}

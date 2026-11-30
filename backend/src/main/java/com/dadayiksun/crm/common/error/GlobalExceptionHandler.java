@@ -15,6 +15,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -53,6 +54,13 @@ public class GlobalExceptionHandler {
             MissingServletRequestParameterException.class})
     public ResponseEntity<ErrorResponse> handleBadInput(Exception e) {
         return respond(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FALLBACK_MESSAGE, List.of());
+    }
+
+    /** 파일 올리기(#169 아이 사진): 크기 초과 · multipart가 아닌 요청은 입력 오류 (500이 아니라 400). */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException e) {
+        return respond(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FALLBACK_MESSAGE,
+                List.of(new ErrorResponse.FieldError("file", ErrorCode.VALIDATION_FALLBACK_MESSAGE)));
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class,

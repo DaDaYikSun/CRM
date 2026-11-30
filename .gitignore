@@ -16,6 +16,8 @@ yarn-error.log*
 build/
 .gradle/
 /backend/target/
+# 로컬 아이 사진 (#169)
+/backend/data/
 *.class
 *.log
 
