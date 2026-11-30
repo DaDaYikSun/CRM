@@ -16,7 +16,7 @@ class MetricsPeriodTest {
     static final LocalDate TODAY = LocalDate.of(2026, 11, 27);
 
     @Test
-    void 기간을_보내지_않으면_이번_달() {
+    void 기간을_보내지_않으면_이번_달_말일까지() {
         assertThat(MetricsPeriod.parse(null, " ", TODAY))
                 .isEqualTo(new MetricsPeriod(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)));
     }
@@ -37,7 +37,17 @@ class MetricsPeriodTest {
     void 형식이_틀리거나_시작이_끝보다_뒤면_400() {
         assertThatThrownBy(() -> MetricsPeriod.parse("2026-13-01", null, TODAY))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
-        assertThatThrownBy(() -> MetricsPeriod.parse("2026-11-30", "2026-11-01", TODAY))
+        // 시작일은 오늘 전이어야 미래 날짜 검사가 아니라 뒤집힌 기간 검사를 본다 (PR #255 리뷰)
+        assertThatThrownBy(() -> MetricsPeriod.parse("2026-11-20", "2026-11-01", TODAY))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields()).extracting("field").containsExactly("from"));
+    }
+
+    @Test
+    void 오늘_뒤도_자르지_않는다_일찍_완료된_주기를_세려고() {
+        // 예정일 11-29인 미용을 11-24에 받았으면 11월 지표에 들어가야 한다 (PR #255 정책 담당 결정)
+        assertThat(MetricsPeriod.parse("2026-09-01", "2026-11-30", TODAY))
+                .isEqualTo(new MetricsPeriod(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 11, 30)));
+        assertThat(MetricsPeriod.parse(null, "2026-12-15", TODAY))
+                .isEqualTo(new MetricsPeriod(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15)));
     }
 }
