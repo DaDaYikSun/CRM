@@ -44,7 +44,8 @@ class ContactFollowUpServiceTest {
         when(settings.getString("HOSPITAL_PHONE")).thenReturn("0200000000");
         query.templates.put("VACCINE", "[{병원 이름}] {아이 이름}의 {접종 종류} 접종 예정일은 {예정일}입니다. 방문 전 {병원 전화번호}로 예약해 주세요.");
         query.templates.put("GROOMING", "[{병원 이름}] {아이 이름}의 다음 미용 예정일은 {예정일} 무렵입니다. 원하시는 날짜를 {병원 전화번호}로 알려 주세요.");
-        service = new ContactFollowUpService(query, schedules, guardians, new MockSmsWriter(query, logs, settings));
+        service = new ContactFollowUpService(query, schedules, guardians,
+                new MockSmsWriter(logs, new MessageRenderer(query, settings, ContactFakes.clock())));
     }
 
     private static GroupItem item(long scheduleId, String result, int prevNoAnswer, String service, String vaccine,
@@ -85,7 +86,7 @@ class ContactFollowUpServiceTest {
         verify(schedules).update(101, "CLOSED", 2, null);
         assertThat(out.closedScheduleIds()).containsExactly(103L, 101L);
         assertThat(logs.mockSms).containsExactly(new MockSmsRow("g1", 7, 12, 101, "VACCINE",
-                "[다다익선 동물병원] 보리의 종합백신 접종 예정일은 2026-11-20입니다. 방문 전 0200000000로 예약해 주세요.",
+                "[다다익선 동물병원] 보리의 종합백신 접종 예정일은 11월 20일(지남)입니다. 방문 전 02-0000-0000로 예약해 주세요.",
                 AT, 3));
         assertThat(out.pendingSms().template()).isEqualTo("VACCINE");
         assertThat(out.pendingSms().phone()).isEqualTo("01000000000");
@@ -98,7 +99,7 @@ class ContactFollowUpServiceTest {
         service.apply("g1");
 
         assertThat(logs.mockSms.get(0).body())
-                .isEqualTo("[다다익선 동물병원] 보리의 다음 미용 예정일은 2026-11-18 무렵입니다. 원하시는 날짜를 0200000000로 알려 주세요.");
+                .isEqualTo("[다다익선 동물병원] 보리의 다음 미용 예정일은 11월 18일(지남) 무렵입니다. 원하시는 날짜를 02-0000-0000로 알려 주세요.");
     }
 
     @Test

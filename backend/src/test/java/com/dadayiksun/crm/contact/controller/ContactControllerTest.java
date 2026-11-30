@@ -160,4 +160,22 @@ class ContactControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
     }
+
+    @Test
+    void 문자_미리보기는_채운_문구와_종류를_주고_미용사는_403_FR_CNT_007() throws Exception {
+        when(smsService.preview(any())).thenReturn(
+                new com.dadayiksun.crm.contact.dto.SmsPreviewResponse("채운 문구", "GROOMING"));
+        String body = "{ \"guardianId\": 7, \"items\": [ { \"scheduleId\": 103 } ] }";
+
+        mvc.perform(post("/api/contacts/sms/preview").session(AuthTestSupport.session(5L, Role.DESK)).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.body").value("채운 문구"))
+                .andExpect(jsonPath("$.data.template").value("GROOMING"));
+        mvc.perform(post("/api/contacts/sms/preview").session(AuthTestSupport.session(Role.GROOMER)).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        verify(smsService, times(1)).preview(any());
+        verify(smsService, times(0)).record(any(), anyLong());
+    }
 }

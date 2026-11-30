@@ -214,3 +214,43 @@ export function getReportTemplate(): Promise<ReportTemplate> {
 export function saveReportTemplate(input: ReportTemplate, options?: SaveOptions): Promise<ReportTemplate> {
   return api.put<ReportTemplate>("/api/admin/report-template", input, options);
 }
+
+// #180: 문자 문구 · 병원 정보 C18 (FR-ADM-008, API 설계 3-10 '문자 문구' · '병원 정보'). 검사 · 저장은 서버 contact가 한다
+
+export type MessageTemplateCode = "VACCINE" | "GROOMING";
+
+/** 문구 한 줄. defaultBody = [기본 문구로 되돌리기]로 돌아갈 정책 4-3 문구 */
+export interface MessageTemplate {
+  code: MessageTemplateCode;
+  body: string;
+  defaultBody: string;
+}
+
+/** 병원 이름 · 전화번호(숫자만 저장, DB 4-8). 문자와 리포트에 같이 쓴다 (POL-RPT-001) */
+export interface HospitalInfo {
+  name: string;
+  phone: string;
+}
+
+export function getMessageTemplates(): Promise<MessageTemplate[]> {
+  return api.get<MessageTemplate[]>("/api/admin/message-templates");
+}
+
+export function saveMessageTemplate(
+  input: { code: MessageTemplateCode; body: string },
+  options?: SaveOptions,
+): Promise<MessageTemplate> {
+  return api.put<MessageTemplate>("/api/admin/message-templates", input, options);
+}
+
+export function resetMessageTemplate(code: MessageTemplateCode, options?: SaveOptions): Promise<MessageTemplate> {
+  return api.post<MessageTemplate>(`/api/admin/message-templates/${code}/reset`, undefined, options);
+}
+
+export function getHospital(): Promise<HospitalInfo> {
+  return api.get<HospitalInfo>("/api/admin/hospital");
+}
+
+export function saveHospital(input: HospitalInfo, options?: SaveOptions): Promise<HospitalInfo> {
+  return api.put<HospitalInfo>("/api/admin/hospital", input, options);
+}

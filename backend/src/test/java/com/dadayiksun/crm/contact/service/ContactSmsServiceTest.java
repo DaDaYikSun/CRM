@@ -36,7 +36,8 @@ class ContactSmsServiceTest {
         when(settings.getString("HOSPITAL_PHONE")).thenReturn("0200000000");
         query.templates.put("VACCINE", "[{병원 이름}] {아이 이름}의 {접종 종류} 접종 예정일은 {예정일}입니다. 방문 전 {병원 전화번호}로 예약해 주세요.");
         query.templates.put("GROOMING", "[{병원 이름}] {아이 이름}의 다음 미용 예정일은 {예정일} 무렵입니다. 원하시는 날짜를 {병원 전화번호}로 알려 주세요.");
-        service = new ContactSmsService(query, new MockSmsWriter(query, logs, settings), ContactFakes.clock());
+        MockSmsWriter writer = new MockSmsWriter(logs, new MessageRenderer(query, settings, ContactFakes.clock()));
+        service = new ContactSmsService(query, writer, ContactFakes.clock());
     }
 
     private static SmsTarget target(long scheduleId, long petId, String petName, long guardianId, boolean agreed,
@@ -63,7 +64,7 @@ class ContactSmsServiceTest {
         ContactSmsService.Recorded out = service.record(req(7L, 103L, 101L), 3);
 
         assertThat(logs.mockSms).containsExactly(new MockSmsRow(out.contactGroupId(), 7, 12, 101, "VACCINE",
-                "[다다익선 동물병원] 보리의 종합백신 접종 예정일은 2026-11-20입니다. 방문 전 0200000000로 예약해 주세요.",
+                "[다다익선 동물병원] 보리의 종합백신 접종 예정일은 11월 20일(지남)입니다. 방문 전 02-0000-0000로 예약해 주세요.",
                 LocalDateTime.of(2026, 11, 25, 10, 0), 3));
         assertThat(logs.rows).isEmpty(); // 결과 행은 남기지 않는다 (후속 처리 그대로)
         assertThat(out.sms().template()).isEqualTo("VACCINE");
@@ -78,7 +79,7 @@ class ContactSmsServiceTest {
         ContactSmsService.Recorded out = service.record(req(7L, 105L, 104L), 3);
 
         assertThat(logs.mockSms.get(0).scheduleId()).isEqualTo(104);
-        assertThat(out.sms().body()).contains("보리의 종합백신 접종 예정일은 2026-11-20");
+        assertThat(out.sms().body()).contains("보리의 종합백신 접종 예정일은 11월 20일(지남)");
     }
 
     @Test
@@ -89,7 +90,7 @@ class ContactSmsServiceTest {
 
         assertThat(out.sms().template()).isEqualTo("GROOMING");
         assertThat(out.sms().body()).isEqualTo(
-                "[다다익선 동물병원] 콩이의 다음 미용 예정일은 2026-11-18 무렵입니다. 원하시는 날짜를 0200000000로 알려 주세요.");
+                "[다다익선 동물병원] 콩이의 다음 미용 예정일은 11월 18일(지남) 무렵입니다. 원하시는 날짜를 02-0000-0000로 알려 주세요.");
     }
 
     @Test
@@ -120,5 +121,30 @@ class ContactSmsServiceTest {
                     .satisfies(e -> assertThat(code(e)).isEqualTo(ErrorCode.VALIDATION_FAILED));
         }
         assertThat(logs.mockSms).isEmpty();
+    }
+
+    @Test
+    void 미리보기는_기록하지_않고_기록할_문구와_같은_문구를_준다_FR_CNT_007() {
+        query.smsTargets.add(target(103, 13, "콩이", 7, true, true, "GROOMING", null, "2026-12-02"));
+        query.smsTargets.add(target(101, 12, "보리", 7, true, true, "VACCINE", "종합백신", "2027-01-05"));
+
+        com.dadayiksun.crm.contact.dto.SmsPreviewResponse preview = service.preview(req(7L, 103L, 101L));
+
+        assertThat(logs.mockSms).isEmpty();
+        assertThat(preview.template()).isEqualTo("VACCINE");
+        // 올해가 아닌 예정일은 연도를 붙인다 (정책 4-3)
+        assertThat(preview.body()).isEqualTo(
+                "[다다익선 동물병원] 보리의 종합백신 접종 예정일은 2027년 1월 5일입니다. 방문 전 02-0000-0000로 예약해 주세요.");
+        assertThat(service.record(req(7L, 103L, 101L), 3).sms().body()).isEqualTo(preview.body());
+    }
+
+    @Test
+    void 미리보기도_발송과_같이_검사한다() {
+        query.smsTargets.add(target(101, 12, "보리", 7, false, true, "VACCINE", "종합백신", "2026-11-20"));
+
+        assertThatThrownBy(() -> service.preview(req(7L, 101L)))
+                .satisfies(e -> assertThat(code(e)).isEqualTo(ErrorCode.SMS_NOT_AGREED));
+        assertThatThrownBy(() -> service.preview(req(7L, 999L)))
+                .satisfies(e -> assertThat(code(e)).isEqualTo(ErrorCode.VALIDATION_FAILED));
     }
 }

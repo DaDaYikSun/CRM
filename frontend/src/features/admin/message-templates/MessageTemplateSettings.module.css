@@ -1,0 +1,48 @@
+/* B-04 문자 문구 · 병원 정보 (#180, 화면 설계 SCR-B04-02). 카드 · 제목은 AdminForm.module.css를 같이 쓴다 */
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+}
+
+.template {
+  display: grid;
+  gap: var(--spacing-12);
+  max-width: 48rem;
+  padding: var(--spacing-20);
+}
+
+.body {
+  min-height: 6rem;
+  padding: var(--spacing-8);
+  resize: vertical;
+}
+
+.tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.preview {
+  padding: var(--spacing-12) var(--spacing-16);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-10);
+}
+
+.previewHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+  margin: 0 0 var(--spacing-8);
+  color: var(--text-muted);
+  font-size: var(--font-size-13);
+}
+
+.previewBody {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
