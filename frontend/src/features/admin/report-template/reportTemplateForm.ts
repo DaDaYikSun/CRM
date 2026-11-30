@@ -82,7 +82,7 @@ export function minusMonths(date: string, months: number): string {
  */
 export const PREVIEW_SAMPLE = {
   petName: "보리",
-  hospital: { name: "우리동물병원", phone: "0000000000" },
+  hospital: { name: "우리동물병원", phone: "01000000000" }, // 예시 번호 010-0000-0000 (CLAUDE.md 8번)
   guardianName: "김다다",
   issuedOn: "2026-11-24",
   petInfo: {

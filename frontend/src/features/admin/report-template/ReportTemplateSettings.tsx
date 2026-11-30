@@ -41,7 +41,7 @@ export function ReportTemplateSettings() {
   const { data, failure, loading, retry } = useQueryWithRetry(getReportTemplate, []);
   const [form, setForm] = useState<ReportTemplate | null>(null);
   const [touched, setTouched] = useState(false);
-  const { save, saving, failure: saveFailure } = useSave();
+  const { save, saving, failure: saveFailure, clearFailure } = useSave();
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,6 +52,8 @@ export function ReportTemplateSettings() {
 
   const dirty = data !== null && form !== null && JSON.stringify(toInput(form)) !== JSON.stringify(toInput(data));
   const { leaveDialog } = useLeaveConfirm(dirty);
+  // 저장 뒤 다시 불러오는 동안에도 입력을 막는다. 다시 불러온 값이 그 사이 입력을 덮어쓰지 않게 (PR #286 CodeRabbit)
+  const busy = saving || loading;
 
   if (failure && !data) {
     return <ErrorState message={failure.message} onRetry={failure.retry ? retry : undefined} retrying={loading} />;
@@ -60,7 +62,11 @@ export function ReportTemplateSettings() {
 
   const titleMessage = touched ? titleError(form) : undefined;
   const sectionMessage = touched ? sectionError(form) : undefined;
-  const update = (patch: Partial<ReportTemplate>) => setForm({ ...form, ...patch });
+  // 입력을 고치면 이전 저장 오류는 지운다 (PR #286 CodeRabbit)
+  const update = (patch: Partial<ReportTemplate>) => {
+    clearFailure();
+    setForm({ ...form, ...patch });
+  };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -94,12 +100,12 @@ export function ReportTemplateSettings() {
                 value={form.title}
                 onChange={(title) => update({ title })}
                 maxLength={TITLE_MAX}
-                disabled={saving}
+                disabled={busy}
                 error={titleMessage}
               />
               <Button
                 variant="secondary"
-                disabled={saving || form.title.length + PET_NAME_PLACEHOLDER.length > TITLE_MAX}
+                disabled={busy || form.title.length + PET_NAME_PLACEHOLDER.length > TITLE_MAX}
                 onClick={() => update({ title: form.title + PET_NAME_PLACEHOLDER })}
               >
                 {PET_NAME_PLACEHOLDER} 넣기
@@ -113,7 +119,7 @@ export function ReportTemplateSettings() {
                   key={key}
                   label={label}
                   checked={form.sections[key]}
-                  disabled={saving}
+                  disabled={busy}
                   onChange={(checked) => update({ sections: { ...form.sections, [key]: checked } })}
                 />
               ))}
@@ -127,7 +133,7 @@ export function ReportTemplateSettings() {
               options={PERIOD_OPTIONS}
               value={periodValue(form.historyMonths)}
               onChange={(value) => value !== "" && update({ historyMonths: periodMonths(value) })}
-              disabled={saving}
+              disabled={busy}
             />
 
             <label className={fieldStyles.field}>
@@ -138,7 +144,7 @@ export function ReportTemplateSettings() {
                 maxLength={FOOTER_MAX}
                 value={form.footerNote ?? ""}
                 onChange={(e) => update({ footerNote: e.target.value })}
-                disabled={saving}
+                disabled={busy}
               />
             </label>
           </div>

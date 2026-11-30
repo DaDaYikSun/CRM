@@ -54,6 +54,8 @@ public class ReportTemplateService {
 
     public ReportTemplateForm save(ReportTemplateForm form) {
         ReportTemplate next = validate(form);
+        // 동시에 저장하면 이력의 이전 값과 실제 저장 값이 어긋나지 않게, 읽기 전에 양식 행을 잠근다 (PR #286 CodeRabbit)
+        jdbc.query("SELECT report_template_id FROM report_template WHERE report_template_id = 1 FOR UPDATE", rs -> null);
         ReportTemplate before = reader.read();
         if (changeLog.log(TARGET_TYPE, TARGET_ID, fields(before), fields(next))) {
             jdbc.update("""
