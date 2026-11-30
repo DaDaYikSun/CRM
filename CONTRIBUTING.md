@@ -156,6 +156,7 @@ GitHub → Settings → Branches → Add rule → `main`
 - 다른 사람 담당 파일을 건드리지 않았는가. 건드렸다면 이유가 PR에 있는가
 - 공통 파일은 추가만 했는가, 기존 내용을 바꿨는가
 - 비밀값, 개인정보, 실제 전화번호가 들어가지 않았는가
+- 이벤트를 내는 곳에서 JPA로 쓴 값을 듣는 쪽이 JDBC로 읽는가. 그렇다면 이벤트 전에 `flush()`가 있는가 (8-2 7번)
 
 main을 대상으로 draft가 아닌 PR을 열면 CodeRabbit(AI 리뷰, 조직에 설치된 GitHub 앱)이 요약과 지적을 먼저 단다 (설정: `.coderabbit.yaml`). draft PR은 'Ready for review'로 바꿀 때 리뷰한다. **참고용이다.** 지적이 맞으면 고치고, 아니면 댓글로 이유를 남긴 뒤 스레드를 Resolve 한다 (대화가 남아 있으면 머지가 막힌다). 머지에 필요한 승인 1명은 사람이 한다. 새 커밋을 올리면 CodeRabbit이 바뀐 부분만 다시 본다. 자동 리뷰가 멈췄을 때는 PR 댓글에 `@coderabbitai review`, 이미 본 변경까지 처음부터 다시 보게 하려면 `@coderabbitai full review`를 쓴다.
 
@@ -224,3 +225,4 @@ git config pull.rebase false      # pull은 merge로
 4. **Repository는 직접 저장하는 묶음 대표에만 둔다.** 묶음은 DB 설계 머리말의 애그리거트 7개(보호자, 반려동물, 방문 기록, 예정 일정, 연락 기록, 주기 규칙, 직원)다. 묶음 안의 하위 테이블은 대표를 통해 저장한다.
 5. **문자 같은 부가 기능은 트랜잭션 밖에서 한다.** 부가 기능이 실패해도 본 저장(연락 결과 등)은 되돌리지 않는다. 실패했을 때 직원에게 보여 줄 문구는 정책 정의서 4-2 '문자 발송 실패'를 쓴다 (2일차 자동 문자는 '문자 발송 실패 (2일차)', K21) — 화면에서 새로 짓지 않는다.
 6. **페이지 번호 상한:** 1보다 작거나 숫자가 아니면 `400 VALIDATION_FAILED`, 마지막 페이지보다 크면 오류 없이 빈 목록과 `total`을 준다 (API 설계 1-3).
+7. **JPA로 바꾼 값을 같은 트랜잭션의 이벤트로 알릴 때는 이벤트 전에 `flush()`한다.** 이벤트를 듣는 쪽이 JDBC(`JdbcTemplate`)로 그 값을 읽으면 아직 저장 전 값을 읽는다 (Hibernate 자동 flush는 JPQL · HQL 조회 앞에서만 일어난다). mock 단위 테스트로는 안 보이고 실제 DB에서만 드러난다. 지금 해당하는 곳: `PetProfileService` · `RainbowMarkService` · `RainbowRevertService`가 내는 `PetProfileChangedEvent`를 `cycle`이 JDBC로 읽는다 (#233 · #236). 처음부터 JDBC로 쓰거나 IDENTITY로 바로 INSERT되는 곳(방문 기록 · 등록)은 해당 없다.

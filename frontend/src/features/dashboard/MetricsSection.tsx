@@ -10,7 +10,16 @@ import { loadFailure, type Failure } from "@/lib/api/failure";
 import { todayKst } from "@/lib/utils/date";
 import { METRICS_COPY, hasContacts, methodRows, resultRows, revisitCards, type ConversionRow } from "./metrics";
 import { TrendSection } from "./TrendSection";
-import { PERIOD_GUIDE, PERIOD_OPTIONS, customPeriodError, presetPeriod, type Period, type PeriodKind } from "./period";
+import {
+  PERIOD_GUIDE,
+  PERIOD_OPTIONS,
+  customPeriodError,
+  msUntilKstMidnight,
+  presetPeriod,
+  type Period,
+  type PeriodError,
+  type PeriodKind,
+} from "./period";
 import styles from "./dashboard.module.css";
 
 // S-02 ② 재방문 지표 · ③ 연락 효과 (FR-DASH-002 · 003, 화면 설계 SCR-S02-02 · 03, #157).
@@ -42,12 +51,29 @@ function ConversionTable({ caption, rows }: { caption: string; rows: ConversionR
 }
 
 export function MetricsSection() {
-  // 렌더할 때마다 다시 읽는다: 화면을 연 채로 자정을 넘겨도 날짜 칸의 max가 새 날짜를 쓴다 (PR #255 리뷰)
+  // 렌더할 때마다 다시 읽고, 한국 자정 · 화면 복귀 때 다시 그린다: 연 채로 자정을 넘겨도 날짜 칸의 max가 새 날짜를 쓴다 (PR #255 리뷰)
   const today = todayKst();
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      redraw((n) => n + 1);
+      clearTimeout(timer);
+      timer = setTimeout(tick, msUntilKstMidnight(Date.now()));
+    };
+    timer = setTimeout(tick, msUntilKstMidnight(Date.now()));
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
   const [kind, setKind] = useState<PeriodKind>("month");
   const [period, setPeriod] = useState<Period>(() => presetPeriod("month", todayKst()));
   const [draft, setDraft] = useState<Period>(period);
-  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<PeriodError | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [error, setError] = useState<Failure | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -71,7 +97,8 @@ export function MetricsSection() {
     setKind(next);
     setDraftError(null);
     if (next === "custom") {
-      setDraft(period); // 지금 보고 있는 기간에서 고치기 시작한다
+      // 지금 보고 있는 기간에서 고치기 시작한다. 이미 직접 선택이면 고치던 입력을 둔다 (PR #255 리뷰)
+      if (kind !== "custom") setDraft(period);
     } else {
       setPeriod(presetPeriod(next, todayKst())); // 누른 순간의 한국 날짜
     }
@@ -102,7 +129,7 @@ export function MetricsSection() {
               max={today}
               value={draft.from}
               onChange={(from) => setDraft((d) => ({ ...d, from }))}
-              error={draftError ?? undefined}
+              error={draftError?.field === "from" ? draftError.message : undefined}
             />
             <TextField
               label="종료일"
@@ -110,6 +137,7 @@ export function MetricsSection() {
               max={today}
               value={draft.to}
               onChange={(to) => setDraft((d) => ({ ...d, to }))}
+              error={draftError?.field === "to" ? draftError.message : undefined}
             />
             <Button type="submit" variant="secondary">
               적용

@@ -31,8 +31,11 @@ public interface ScheduleRepository {
     /** OPEN 행만 완료한다. 바꾼 행이 있으면 true (동시에 다른 방문이 먼저 완료했으면 false) */
     boolean complete(long scheduleId, long visitId, LocalDate doneDate, int gapDays, LocalDate missedAt);
 
-    /** 늦게 입력한 기준 안 방문으로 저장한 판정을 지운다 (T16) */
-    void clearMissedAt(long scheduleId);
+    /**
+     * 늦게 입력한 기준 안의 더 이른 방문으로 완료를 옮긴다: 완료 방문 · 완료일 · gap_days를 그 방문 값으로, 판정은 지운다
+     * (T16, #270 정책 담당 결정 '완료는 그 주기에 속한 가장 이른 방문')
+     */
+    void moveDoneTo(long scheduleId, long visitId, LocalDate doneDate, int gapDays);
 
     void updateDueDate(long scheduleId, LocalDate dueDate);
 
