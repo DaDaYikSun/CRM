@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,6 +101,19 @@ class CycleRuleServiceTest {
         VaccineRuleGroup g = new VaccineRuleGroup(HEART, List.of(new VaccineRuleRow(20L, "PREVENTIVE", 56, 56, 30, null, null)));
         assertThatThrownBy(() -> service.saveVaccineRules(List.of(g)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.RULE_VALUE_INVALID));
+    }
+
+    @Test
+    void 기초_끝_나이가_있는_행의_횟수를_비우면_RULE_VALUE_INVALID이고_아무것도_저장하지_않는다() {
+        // V6: 종합백신 기초 행은 complete_from_age_days(112)가 있어 횟수가 있어야 한다 (#266, PR #284 리뷰)
+        VaccineRuleRow primary = new VaccineRuleRow(11L, "PRIMARY", 42, 365, 14, 5, null);
+        when(rules.vaccineRules()).thenReturn(List.of(new VaccineRuleGroup(DHPPL, List.of(primary, DHPPL_BOOSTER))));
+        when(rules.ruleIdsWithCompleteFromAge()).thenReturn(Set.of(11L));
+        VaccineRuleGroup g = new VaccineRuleGroup(DHPPL, List.of(new VaccineRuleRow(11L, "PRIMARY", 42, 365, 14, null, null)));
+
+        assertThatThrownBy(() -> service.saveVaccineRules(List.of(g)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.RULE_VALUE_INVALID));
+        verify(rules, never()).updateRule(any(), anyLong());
     }
 
     @Test

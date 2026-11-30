@@ -56,6 +56,18 @@ class ContactConversionListenerTest {
     }
 
     @Test
+    void 완료가_더_이른_방문으로_옮겨지면_그_주기의_전환을_지우고_다시_정한다() {
+        // #270: 11/25 방문으로 연락 2(11/21)가 전환됐다가, 11/20 방문이 늦게 들어와 완료가 옮겨짐 → 연락 1(11/20)이 전환
+        visitCompletes(503, LocalDate.of(2026, 11, 20));
+
+        listener.onVisitRecorded(new VisitRecordedEvent(503));
+
+        assertThat(logs.cleared).containsExactly(101L);
+        assertThat(logs.converted).hasSize(1);
+        assertThat(logs.converted.get(0)).containsExactly(1L, 503L);
+    }
+
+    @Test
     void 기준_15일째_방문이면_전환이_아니다() {
         visitCompletes(501, LocalDate.of(2026, 12, 5));
 
