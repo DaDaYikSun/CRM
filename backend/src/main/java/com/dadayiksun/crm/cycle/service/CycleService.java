@@ -77,18 +77,28 @@ public class CycleService {
             return new VisitOutcome(null, openId(visit));
         }
         // 방문일이 이미 완료된 주기의 완료일 이하이면 그 주기에 속한 늦은 입력 · 같은 날 두 번 입력이다.
-        // 다음 주기는 건드리지 않고, 그 주기의 기준 안이면 저장한 판정만 지운다 (T16, DB 설계 5-1)
+        // 다음 주기는 건드리지 않는다. 완료일보다 이르고 그 주기의 기준 안이면 완료를 이 방문으로 옮긴다:
+        // 완료 방문 · 완료일 · gap_days를 이 방문 값으로, 판정은 지운다 (T16, DB 설계 5-1, #270 '가장 이른 방문').
+        // 기준 밖 늦은 입력 · 같은 날 두 번은 아무것도 바꾸지 않는다. 전환은 contact가 이 방문으로 다시 정한다 (C14)
         Optional<Schedule> belongsTo = history.stream()
                 .filter(s -> s.status() == Schedule.Status.DONE && !visit.visitDate().isAfter(s.doneDate()))
                 .min(Comparator.comparing(Schedule::doneDate));
         if (belongsTo.isPresent()) {
             Schedule s = belongsTo.get();
-            if (s.missedAt() != null && MissJudgement.isWithinThreshold(visit.visitDate(), s.dueDate(), s.missThresholdDays())) {
-                schedules.clearMissedAt(s.scheduleId());
+            Long moved = null;
+            // 그 주기를 연 방문보다 뒤인 방문만 옮긴다. 앞 주기의 완료를 앞으로 옮긴 뒤 들어온 그 사이 방문이
+            // 다음 주기를 연 방문보다 이르게 그 주기를 완료하지 않게 (PR #287 리뷰). 그런 방문은 앞 주기의 늦은 중복 입력이다
+            boolean afterOpener = s.openedByVisitId() == null || source.visit(s.openedByVisitId())
+                    .map(opener -> visit.visitDate().isAfter(opener.visitDate())).orElse(true);
+            if (afterOpener && visit.visitDate().isBefore(s.doneDate())
+                    && MissJudgement.isWithinThreshold(visit.visitDate(), s.dueDate(), s.missThresholdDays())) {
+                schedules.moveDoneTo(s.scheduleId(), visitId, visit.visitDate(),
+                        MissJudgement.gapDays(s.dueDate(), visit.visitDate()));
+                moved = s.scheduleId();
             }
             // 늦게 들어온 접종 기록으로 횟수가 바뀌면 다음 예정일도 바뀐다: 아직 오지 않은 예정일만 다시 계산 (FR-CYC-003)
             recalculatePet(visit.petId());
-            return new VisitOutcome(null, openId(visit));
+            return new VisitOutcome(moved, openId(visit));
         }
         // 열린 주기가 없을 때 들어온 방문이 연 주기도 같다: 그 방문일 이하의 다른 방문(같은 날 두 번 · 늦은 입력)은
         // 방금 연 주기를 닫지 않고 아직 오지 않은 예정일만 다시 계산한다 (PR #202 리뷰)

@@ -95,9 +95,12 @@ final class CycleFakes {
         }
 
         @Override
-        public void clearMissedAt(long scheduleId) {
+        public void moveDoneTo(long scheduleId, long visitId, LocalDate doneDate, int gapDays) {
+            if (findById(scheduleId).filter(s -> s.status() == Schedule.Status.DONE).isEmpty()) {
+                return;
+            }
             replace(scheduleId, s -> new Schedule(s.scheduleId(), s.petId(), s.serviceType(), s.vaccineTypeId(), s.dueDate(),
-                    s.status(), s.missThresholdDays(), s.doneVisitId(), s.openedByVisitId(), s.doneDate(), s.gapDays(), null,
+                    s.status(), s.missThresholdDays(), visitId, s.openedByVisitId(), doneDate, gapDays, null,
                     s.contactState(), s.noAnswerCount(), s.nextContactDate()));
         }
 

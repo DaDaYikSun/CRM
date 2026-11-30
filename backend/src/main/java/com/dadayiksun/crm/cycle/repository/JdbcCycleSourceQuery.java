@@ -75,7 +75,8 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
     public Map<Long, List<VaccineRule>> activeRulesByType() {
         Map<Long, List<VaccineRule>> byType = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT r.vaccine_type_id, r.phase, r.age_from_days, r.age_to_days, r.interval_days, r.dose_count
+                SELECT r.vaccine_type_id, r.phase, r.age_from_days, r.age_to_days, r.interval_days, r.dose_count,
+                       r.complete_from_age_days
                   FROM vaccine_rule r JOIN vaccine_type t ON t.vaccine_type_id = r.vaccine_type_id
                  WHERE r.is_active = 1 AND t.is_active = 1
                  ORDER BY t.sort_order, r.vaccine_type_id, r.age_from_days
@@ -85,7 +86,8 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
                     rs.getInt("age_from_days"),
                     rs.getObject("age_to_days", Integer.class),
                     rs.getInt("interval_days"),
-                    rs.getObject("dose_count", Integer.class)));
+                    rs.getObject("dose_count", Integer.class),
+                    rs.getObject("complete_from_age_days", Integer.class)));
         });
         return byType;
     }

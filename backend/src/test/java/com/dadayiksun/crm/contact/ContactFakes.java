@@ -118,9 +118,17 @@ public final class ContactFakes {
         /** {contactLogId, visitId} */
         public final List<long[]> converted = new ArrayList<>();
 
+        /** 전환을 지운 주기 */
+        public final List<Long> cleared = new ArrayList<>();
+
         @Override
         public void markConverted(long contactLogId, long visitId) {
             converted.add(new long[] {contactLogId, visitId});
+        }
+
+        @Override
+        public void clearConverted(long scheduleId) {
+            cleared.add(scheduleId);
         }
 
         @Override

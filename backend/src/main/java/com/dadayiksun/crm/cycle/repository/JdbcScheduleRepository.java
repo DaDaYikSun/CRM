@@ -89,8 +89,11 @@ public class JdbcScheduleRepository implements ScheduleRepository {
     }
 
     @Override
-    public void clearMissedAt(long scheduleId) {
-        jdbc.update("UPDATE schedule SET missed_at = NULL WHERE schedule_id = ?", scheduleId);
+    public void moveDoneTo(long scheduleId, long visitId, LocalDate doneDate, int gapDays) {
+        jdbc.update("""
+                UPDATE schedule SET done_visit_id = ?, done_date = ?, gap_days = ?, missed_at = NULL
+                 WHERE schedule_id = ? AND status = 'DONE'
+                """, visitId, Date.valueOf(doneDate), gapDays, scheduleId);
     }
 
     @Override

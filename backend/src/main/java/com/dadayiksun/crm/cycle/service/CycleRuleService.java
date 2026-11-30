@@ -76,6 +76,8 @@ public class CycleRuleService {
                 typeOfRule.put(r.vaccineRuleId(), g.vaccineType().vaccineTypeId());
             }
         }
+        // 기초 끝 나이가 있는 행은 횟수를 비울 수 없다 (DB CHECK ck_vaccine_rule_complete_from, V6 · #266, PR #284 리뷰)
+        Set<Long> keepDoseCount = rules.ruleIdsWithCompleteFromAge();
         // 먼저 모두 검사한다. 하나라도 틀리면 아무것도 저장하지 않는다
         for (VaccineRuleGroup g : input) {
             Long typeId = g.vaccineType() == null ? null : g.vaccineType().vaccineTypeId();
@@ -87,6 +89,9 @@ public class CycleRuleService {
                     throw new ApiException(ErrorCode.NOT_FOUND);
                 }
                 validate(r);
+                if (r.doseCount() == null && keepDoseCount.contains(r.vaccineRuleId())) {
+                    throw new ApiException(ErrorCode.RULE_VALUE_INVALID);
+                }
             }
         }
 

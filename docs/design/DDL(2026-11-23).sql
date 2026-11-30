@@ -1,6 +1,7 @@
 -- =====================================================================
 -- 동물병원 재방문 관리 CRM - DDL
 -- 기준: DB 설계(2026-11-23).md 초안 v3, MySQL 8.0 (8.0.16 이상: CHECK 제약 동작)
+-- 2026-11-30: vaccine_rule.complete_from_age_days 추가 (V6__vaccine_rule_complete_from_age.sql, #266). 종합백신 PRIMARY만 112
 -- 2026-11-27: schedule.opened_by_visit_id 추가 (V3__schedule_opened_by_visit.sql, #144 PR #202). 앱 DB는 V1 뒤 V3 마이그레이션으로 바뀐다
 -- v2: 문자 문구·리포트 양식 설정(FR-ADM-008·009) 반영
 -- v3: 테이블 합치기 17개 -> 14개
@@ -149,6 +150,7 @@ CREATE TABLE vaccine_rule (
   age_to_days      INT           NULL COMMENT '구간 끝 나이(일, 미만), NULL = 끝 없음',
   interval_days    INT           NOT NULL COMMENT '마지막 접종일 + 이 값 = 다음 예정일',
   dose_count       TINYINT       NULL COMMENT '이 구간 접종 횟수, NULL = 계속 반복',
+  complete_from_age_days INT     NULL COMMENT '이 나이(일) 이후 접종 기록이 1건이라도 있으면 이 행 횟수를 다 채운 것으로 봄, NULL = 예외 없음 (횟수 행만, V6)',
   note             VARCHAR(200)  NULL COMMENT '근거 자료 메모',
   is_active        TINYINT(1)    NOT NULL DEFAULT 1,
   created_by       BIGINT        NULL,
@@ -159,6 +161,7 @@ CREATE TABLE vaccine_rule (
   KEY idx_vaccine_rule_type (vaccine_type_id),
   CONSTRAINT ck_vaccine_rule_age      CHECK (age_from_days >= 0 AND (age_to_days IS NULL OR age_to_days > age_from_days)),
   CONSTRAINT ck_vaccine_rule_interval CHECK (interval_days > 0),
+  CONSTRAINT ck_vaccine_rule_complete_from CHECK (complete_from_age_days IS NULL OR (dose_count IS NOT NULL AND complete_from_age_days >= 0)),
   CONSTRAINT fk_vaccine_rule_type       FOREIGN KEY (vaccine_type_id) REFERENCES vaccine_type (vaccine_type_id) ON DELETE RESTRICT,
   CONSTRAINT fk_vaccine_rule_created_by FOREIGN KEY (created_by) REFERENCES staff (staff_id) ON DELETE RESTRICT,
   CONSTRAINT fk_vaccine_rule_updated_by FOREIGN KEY (updated_by) REFERENCES staff (staff_id) ON DELETE RESTRICT

@@ -64,6 +64,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   const { pet, guardian, siblings, schedules } = detail;
   const rainbow = pet.status === "RAINBOW";
   const today = todayKst();
+  // 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S07-02)
+  const heldUntil = !rainbow && isHeld(pet.contactHoldUntil, today) ? pet.contactHoldUntil : null;
 
   return (
     <div className={styles.page}>
@@ -93,8 +95,8 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
               <h1 className={styles.title}>{pet.name}</h1>
               <Badge tone={rainbow ? "neutral" : "success"}>{rainbow ? PET_COPY.rainbow : PET_COPY.active}</Badge>
               {pet.birthDateEstimated && <Badge>{PET_COPY.birthEstimated}</Badge>}
-              {isHeld(pet.contactHoldUntil, today) && <Badge tone="warning">연락 보류</Badge>}
-              {isHeld(pet.contactHoldUntil, today) && <span className={styles.meta}>{holdLabel(pet.contactHoldUntil)}</span>}
+              {heldUntil && <Badge tone="warning">연락 보류</Badge>}
+              {heldUntil && <span className={styles.meta}>{holdLabel(heldUntil)}</span>}
               {!groomer && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>수정</Button>}
             </div>
             <p className={styles.meta}>
@@ -117,10 +119,16 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       </section>
 
       {/* 무지개다리 아이는 기록 버튼이 없다 (SCR-S09-03, POL-END-002). 서버도 409로 막는다. [무지개다리로 표시]는 미용사에게 숨긴다 (POL-ACC-011) */}
+      {/* [일정 요약 리포트]는 S-10 새 탭 (SCR-S07-07, #177). 미용사에게 숨기고 서버도 403 (POL-ACC-011). 무지개다리 아이도 숨기고 서버도 409 (POL-END-002, #277) */}
       {!rainbow && (
         <div className={styles.actions}>
           {!groomer && <Button variant="secondary" onClick={() => setVisitModal("VACCINE")}>접종 기록</Button>}
           <Button variant="secondary" onClick={() => setVisitModal("GROOMING")}>미용 기록</Button>
+          {!groomer && (
+            <Button variant="secondary" onClick={() => window.open(`/report/${pet.petId}`, "_blank", "noopener")}>
+              일정 요약 리포트
+            </Button>
+          )}
           {!groomer && <Button variant="secondary" onClick={() => setRainbowOpen(true)}>무지개다리로 표시</Button>}
         </div>
       )}
