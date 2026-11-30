@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -138,9 +139,11 @@ public class CycleService {
         plan(pet, true, null);
     }
 
-    /** 규칙 저장 뒤: 쓰는 아이 모두 다시 계산 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모) */
-    public void recalculateByRule() {
-        source.activePetIds().forEach(this::recalculatePet);
+    /** 규칙 저장 뒤: 쓰는 아이 모두 다시 계산하고 그 수를 돌려준다 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모) */
+    public int recalculateByRule() {
+        List<Long> petIds = source.activePetIds();
+        petIds.forEach(this::recalculatePet);
+        return petIds.size();
     }
 
     /**
@@ -151,11 +154,16 @@ public class CycleService {
         LocalDate today = clock.today();
         int threshold = settings.getInt(SettingKey.MISS_THRESHOLD_DAYS);
         Map<Long, List<VaccineRule>> rulesByType = source.activeRulesByType();
+        Set<Long> selective = source.selectiveTypeIds();
 
         for (Map.Entry<Long, List<VaccineRule>> e : rulesByType.entrySet()) {
             Long typeId = e.getKey();
-            Optional<LocalDate> due = SchedulePlanner.nextVaccineDue(pet, e.getValue(),
-                    source.visitDates(pet.petId(), ServiceType.VACCINE, typeId));
+            List<LocalDate> doses = source.visitDates(pet.petId(), ServiceType.VACCINE, typeId);
+            // 선택 접종은 그 종류의 접종 기록이 있는 아이만 예정한다 (#204, 접종 규칙 표 2장 8번).
+            // 기록이 없으면 예정일 없음: 새로 열지 않고, 다시 계산이면 아직 오지 않은 열린 주기를 VOID한다
+            Optional<LocalDate> due = selective.contains(typeId) && doses.isEmpty()
+                    ? Optional.empty()
+                    : SchedulePlanner.nextVaccineDue(pet, e.getValue(), doses);
             apply(pet.petId(), ServiceType.VACCINE, typeId, due, threshold, today, recalc, openerOf(visit, ServiceType.VACCINE, typeId));
         }
         if (recalc) {
