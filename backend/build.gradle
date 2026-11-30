@@ -29,6 +29,8 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
+    // 실제 MySQL 8.0 통합 테스트 (#234). 도커가 없으면 그 테스트만 건너뛴다 (README '실제 DB 통합 테스트')
+    testImplementation 'org.testcontainers:mysql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
