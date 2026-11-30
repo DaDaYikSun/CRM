@@ -74,8 +74,10 @@ export function PetProfileForm({
   const photoId = useId();
   const key = useRef<string | null>(null);
   const keyBody = useRef<string | null>(null);
-  // 프로필은 저장됐는데 사진만 실패했을 때, 다시 저장하면 같은 프로필을 또 보내지 않고 사진만 다시 올린다
-  const savedBody = useRef<string | null>(null);
+  // 비교 기준: 프로필 저장이 성공하면 저장한 값으로 옮긴다. 사진만 실패한 뒤 다시 저장할 때
+  // 이미 저장한 칸은 또 보내지 않고, 되돌린 칸은 마지막 저장값과 비교해 보낸다 (PR #283 리뷰)
+  const base = useRef(pet);
+  const savedOnce = useRef(false);
   const photoKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -97,20 +99,21 @@ export function PetProfileForm({
     setShowErrors(true);
     if (errors.name || errors.weight) return;
     const patch: PetProfilePatch = {};
-    if (name.trim() !== pet.name) patch.name = name.trim();
+    const b = base.current;
+    if (name.trim() !== b.name) patch.name = name.trim();
     // 같은 날짜라도 직접 입력했으면 보낸다: 서버가 '추정' 표시를 뗀다 (실제 생년월일 확인)
-    if (birthDate && (birthDate !== pet.birthDate || birthTouched)) patch.birthDate = birthDate;
-    if (Number(breedId) !== pet.breedId) patch.breedId = Number(breedId);
-    if (Number(coatTypeId) !== pet.coatTypeId) patch.coatTypeId = Number(coatTypeId);
-    if (typeof weightValue === "number" && weightValue !== pet.weightKg) patch.weightKg = weightValue;
-    const reg = registrationNoChange(pet.registrationNo, registrationNo);
+    if (birthDate && (birthDate !== b.birthDate || birthTouched)) patch.birthDate = birthDate;
+    if (Number(breedId) !== b.breedId) patch.breedId = Number(breedId);
+    if (Number(coatTypeId) !== b.coatTypeId) patch.coatTypeId = Number(coatTypeId);
+    if (typeof weightValue === "number" && weightValue !== b.weightKg) patch.weightKg = weightValue;
+    const reg = registrationNoChange(b.registrationNo, registrationNo);
     if (reg !== undefined) patch.registrationNo = reg;
     const ins = insuranceFromSelect(insurance);
-    if (ins !== pet.hasPetInsurance) patch.hasPetInsurance = ins;
+    if (ins !== b.hasPetInsurance) patch.hasPetInsurance = ins;
     const body = JSON.stringify(patch);
-    const sendPatch = Object.keys(patch).length > 0 && savedBody.current !== body;
+    const sendPatch = Object.keys(patch).length > 0;
     if (!sendPatch && !photo) {
-      if (savedBody.current === null) onCancel();
+      if (!savedOnce.current) onCancel();
       else onSaved(PET_SAVED_TOAST);
       return;
     }
@@ -125,7 +128,9 @@ export function PetProfileForm({
         }
         await updatePetProfile(pet.petId, patch, { idempotencyKey: key.current });
         key.current = null;
-        savedBody.current = body;
+        base.current = { ...b, ...patch };
+        savedOnce.current = true;
+        setBirthTouched(false);
       }
       if (photo) {
         photoKey.current ??= newIdempotencyKey();

@@ -15,6 +15,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 /**
  * 반려동물 (DB 설계 4-3). 묶음 대표 (DB 설계 머리말 애그리거트, K16 ④). 보호자와는 ID로만 잇는다.
  *
@@ -24,6 +26,8 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "pet")
+// 바뀐 칸만 UPDATE한다: 프로필 PATCH가 동시에 올린 사진 경로(photo_url)를 옛 값으로 덮지 않게 (PR #283 리뷰)
+@DynamicUpdate
 public class Pet extends AuditEntity {
 
     @Id
