@@ -290,6 +290,70 @@ class VaccineDueDateCalculatorTest {
                     .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> new VaccineRule(PRIMARY, 42, 365, 21, 0))
                     .isInstanceOf(IllegalArgumentException.class);
+            // 기초 끝 나이는 횟수 행에만 (DB CHECK ck_vaccine_rule_complete_from과 같음)
+            assertThatThrownBy(() -> new VaccineRule(BOOSTER, 365, null, 365, null, 112))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    /** 종합백신 예외 (접종 규칙 표 2장 7번, #266): 생후 16주(112일) 이후 기록 1건이면 기초 끝. 값은 V6 규칙 행 */
+    @Nested
+    @DisplayName("종합백신: 생후 16주 이후 기록 1건이면 기초 끝 (V6)")
+    class DhpplCompleteAfter16Weeks {
+
+        final List<VaccineRule> dhppl = List.of(
+                new VaccineRule(PRIMARY, 42, 365, 14, 5, 112),
+                new VaccineRule(BOOSTER, 365, null, 365, null));
+        // BIRTH 2025-01-01: 생후 42일 2/12, 56일 2/26, 111일 4/22, 112일 4/23
+        final List<LocalDate> twoBefore16Weeks = List.of(LocalDate.of(2025, 2, 12), LocalDate.of(2025, 2, 26));
+
+        @Test
+        void 성견이_종합백신_기록_1건이면_다음은_1년_뒤() {
+            LocalDate birth = LocalDate.of(2022, 3, 10); // 3살
+            assertThat(VaccineDueDateCalculator.nextDueDate(birth, dhppl, List.of(LocalDate.of(2025, 11, 10))))
+                    .contains(LocalDate.of(2026, 11, 10)); // 지금까지는 + 14일 (2025-11-24)
+        }
+
+        @Test
+        void 생후_16주_전에_2회만_맞고_그_뒤_기록이_없으면_남은_기초를_14일_뒤로() {
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, twoBefore16Weeks))
+                    .contains(LocalDate.of(2025, 3, 12));
+        }
+
+        @Test
+        void 그_아이가_16주_이후_1회를_맞으면_다음은_1년_뒤() {
+            List<LocalDate> doses = List.of(LocalDate.of(2025, 2, 12), LocalDate.of(2025, 2, 26), LocalDate.of(2025, 7, 20));
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, doses)).contains(LocalDate.of(2026, 7, 20));
+        }
+
+        @Test
+        void 생후_111일_접종은_기초로_세고_112일_접종부터_기초_끝() {
+            List<LocalDate> day111 = List.of(LocalDate.of(2025, 2, 12), LocalDate.of(2025, 2, 26), LocalDate.of(2025, 4, 22));
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, day111)).contains(LocalDate.of(2025, 5, 6));
+            List<LocalDate> day112 = List.of(LocalDate.of(2025, 2, 12), LocalDate.of(2025, 2, 26), LocalDate.of(2025, 4, 23));
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, day112)).contains(LocalDate.of(2026, 4, 23));
+        }
+
+        @Test
+        void 생후_6주부터_기초_5회를_다_맞은_아이는_지금과_같다() {
+            // 6차 접종표 1~5차: 생후 42 · 56 · 70 · 84 · 98일 → 5차 + 365일
+            List<LocalDate> five = List.of(LocalDate.of(2025, 2, 12), LocalDate.of(2025, 2, 26), LocalDate.of(2025, 3, 12),
+                    LocalDate.of(2025, 3, 26), LocalDate.of(2025, 4, 9));
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, five)).contains(LocalDate.of(2026, 4, 9));
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, five.subList(0, 4))).contains(LocalDate.of(2025, 4, 9));
+        }
+
+        @Test
+        void 기록이_없으면_첫_예정은_지금처럼_생후_6주() {
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, dhppl, List.of())).contains(LocalDate.of(2025, 2, 12));
+        }
+
+        @Test
+        void 예외_칸이_없는_종류는_16주_뒤_기록이어도_남은_기초를_이어서() {
+            // 선택 접종 3종 등은 V6에서 채우지 않는다 (#229 3번)
+            List<VaccineRule> selective = List.of(new VaccineRule(PRIMARY, 42, 365, 14, 2), new VaccineRule(BOOSTER, 365, null, 365, null));
+            assertThat(VaccineDueDateCalculator.nextDueDate(BIRTH, selective, List.of(LocalDate.of(2025, 7, 20))))
+                    .contains(LocalDate.of(2025, 8, 3));
         }
     }
 }
