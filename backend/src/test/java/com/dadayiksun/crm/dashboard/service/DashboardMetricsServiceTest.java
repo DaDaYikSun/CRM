@@ -96,7 +96,8 @@ class DashboardMetricsServiceTest {
     void 기간을_보내지_않으면_이번_달_오늘까지_센다() {
         MetricsResponse m = service.metrics(null, null);
         assertThat(m.from()).isEqualTo(LocalDate.of(2026, 11, 1));
-        assertThat(m.to()).isEqualTo(LocalDate.of(2026, 11, 27)); // 오늘까지 (#176)
+        assertThat(m.to()).isEqualTo(LocalDate.of(2026, 11, 30)); // 말일까지: 오늘(11-27) 뒤 예정일이라도 일찍 완료된 주기를 센다 (PR #255)
+        assertThat(query.to).isEqualTo(LocalDate.of(2026, 11, 30));
         assertThat(query.from).isEqualTo(LocalDate.of(2026, 11, 1));
     }
 
