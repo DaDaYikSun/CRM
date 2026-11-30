@@ -186,3 +186,31 @@ export function updateCoatType(coatTypeId: number, patch: CoatTypeInput, options
 export function getRuleHistory(page: number): Promise<PageData<RuleHistoryItem>> {
   return api.get<PageData<RuleHistoryItem>>(`/api/admin/rule-history?page=${page}`);
 }
+
+// #181: 리포트 양식 C19 (FR-ADM-009, API 설계 3-10 '리포트 양식'). 진료 내용 칸은 없다 (POL-RPT-002)
+
+/** 담을 항목 4가지 (POL-RPT-001). contactSummary = 병원에서 드린 안내 */
+export interface ReportSections {
+  petInfo: boolean;
+  nextSchedules: boolean;
+  history: boolean;
+  contactSummary: boolean;
+}
+
+export interface ReportTemplate {
+  /** '{아이 이름}'을 넣을 수 있는 제목 (50자까지, DB 4-13) */
+  title: string;
+  sections: ReportSections;
+  /** 지난 이력 기간(개월). null이면 전체 (DB 4-13) */
+  historyMonths: number | null;
+  /** 아래 안내 문구 (300자까지). null이면 없음 */
+  footerNote: string | null;
+}
+
+export function getReportTemplate(): Promise<ReportTemplate> {
+  return api.get<ReportTemplate>("/api/admin/report-template");
+}
+
+export function saveReportTemplate(input: ReportTemplate, options?: SaveOptions): Promise<ReportTemplate> {
+  return api.put<ReportTemplate>("/api/admin/report-template", input, options);
+}

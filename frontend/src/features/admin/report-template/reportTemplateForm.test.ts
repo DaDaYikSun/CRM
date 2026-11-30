@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import type { ReportTemplate } from "@/lib/api/admin";
+import {
+  TEMPLATE_COPY,
+  minusMonths,
+  periodMonths,
+  PERIOD_OPTIONS,
+  periodValue,
+  previewReport,
+  sectionError,
+  titleError,
+  toInput,
+} from "./reportTemplateForm";
+
+const base: ReportTemplate = {
+  title: "{아이 이름}의 일정 요약",
+  sections: { petInfo: true, nextSchedules: true, history: true, contactSummary: true },
+  historyMonths: 12,
+  footerNote: "아래 안내",
+};
+
+describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
+  it("빈 제목 · 항목 0개는 저장 막음 (정책 4-2)", () => {
+    expect(titleError({ ...base, title: "  " })).toBe(TEMPLATE_COPY.titleRequired);
+    expect(titleError(base)).toBeUndefined();
+    const none = { petInfo: false, nextSchedules: false, history: false, contactSummary: false };
+    expect(sectionError({ ...base, sections: none })).toBe(TEMPLATE_COPY.sectionRequired);
+    expect(sectionError({ ...base, sections: { ...none, history: true } })).toBeUndefined();
+  });
+
+  it("보낼 때 앞뒤 공백을 지우고 빈 아래 안내는 null", () => {
+    expect(toInput({ ...base, title: " 제목 ", footerNote: "  " })).toMatchObject({ title: "제목", footerNote: null });
+  });
+
+  it("지난 이력 기간: 최근 1년 · 최근 2년 · 전체 셋만, 전체는 null (POL-RPT-001)", () => {
+    expect(periodMonths(periodValue(null))).toBeNull();
+    expect(periodMonths(periodValue(24))).toBe(24);
+    expect(PERIOD_OPTIONS.map((o) => o.label)).toEqual(["최근 1년", "최근 2년", "전체"]);
+  });
+
+  it("달 빼기는 그달 마지막 날로 맞춘다 (LocalDate.minusMonths와 같게)", () => {
+    expect(minusMonths("2026-11-24", 12)).toBe("2025-11-24");
+    expect(minusMonths("2026-03-31", 1)).toBe("2026-02-28");
+    expect(minusMonths("2026-01-15", 1)).toBe("2025-12-15");
+  });
+
+  it("미리보기는 고른 대로: 제목 칸 채움, 끈 항목 null, 기간 안 이력만", () => {
+    const one = previewReport({ ...base, sections: { ...base.sections, petInfo: false } });
+    expect(one.title).toBe("보리의 일정 요약");
+    expect(one.sections.petInfo).toBeNull();
+    expect(one.sections.history).toHaveLength(1);
+    expect(previewReport({ ...base, historyMonths: 24 }).sections.history).toHaveLength(2);
+    expect(previewReport({ ...base, historyMonths: null }).sections.history).toHaveLength(3);
+    expect(previewReport({ ...base, footerNote: "" }).footerNote).toBeNull();
+  });
+});

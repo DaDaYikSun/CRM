@@ -1,0 +1,128 @@
+import { KIND_LABEL, PET_COPY } from "@/features/pet/petRules";
+import { ageLabel } from "@/features/search/age";
+import type { ReportResponse } from "@/lib/api/report";
+import { formatHospitalPhone } from "@/lib/utils/phone";
+import { REPORT_COPY, isPastDue, pastDueNote, scheduleItemName, scheduleStatus } from "./reportRules";
+import styles from "./report.module.css";
+
+// S-10 리포트의 A4 종이 한 장 (FR-RPT-001, POL-RPT-001~003). 데이터만 받아 그린다:
+// S-10(ReportView)은 서버 응답을, B-05 리포트 양식 미리보기(#181, FR-ADM-009)는 예시 아이로 만든 값을 넘긴다.
+export function ReportSheet({ data }: { data: ReportResponse }) {
+  const { petInfo, nextSchedules, history, contactSummary } = data.sections;
+  const today = data.issuedOn;
+  const hospitalPhone = formatHospitalPhone(data.hospital.phone);
+
+  return (
+    <article className={styles.sheet}>
+      <header className={styles.header}>
+        <p className={styles.hospital}>{data.hospital.name}</p>
+        <h1 className={styles.title}>{data.title}</h1>
+        <p className={styles.meta}>
+          발행일 {data.issuedOn} · 보호자 {data.guardianName}
+        </p>
+      </header>
+
+      {petInfo && (
+        <section className={styles.section} aria-label="아이 정보">
+          <h2 className={styles.sectionTitle}>아이 정보</h2>
+          <dl className={styles.info}>
+            <dt>품종</dt>
+            <dd>{petInfo.breedName}</dd>
+            <dt>생년월일</dt>
+            <dd>
+              {petInfo.birthDate} ({ageLabel(petInfo.birthDate, today)})
+              {petInfo.birthDateEstimated && ` · ${PET_COPY.birthEstimated}`}
+            </dd>
+            <dt>털 유형</dt>
+            <dd>{petInfo.coatTypeName}</dd>
+            {petInfo.groomIntervalDays !== null && (
+              <>
+                <dt>개인 미용 주기</dt>
+                <dd>{petInfo.groomIntervalDays}일</dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
+
+      {nextSchedules && (
+        <section className={styles.section} aria-label="다음 예정일">
+          <h2 className={styles.sectionTitle}>다음 예정일</h2>
+          {nextSchedules.length === 0 ? (
+            <p className={styles.empty}>{REPORT_COPY.empty}</p>
+          ) : (
+            <table className={styles.table}>
+              <thead>
+                <tr><th>항목</th><th>예정일</th><th>상태</th></tr>
+              </thead>
+              <tbody>
+                {nextSchedules.map((s, i) => (
+                  <tr key={i}>
+                    <td>{scheduleItemName(s)}</td>
+                    <td>{s.dueDate}</td>
+                    <td>{scheduleStatus(s, today)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {nextSchedules.some((s) => isPastDue(s, today)) && <p className={styles.note}>{pastDueNote(hospitalPhone)}</p>}
+        </section>
+      )}
+
+      {history && (
+        <section className={styles.section} aria-label="지난 접종 · 미용">
+          <h2 className={styles.sectionTitle}>지난 접종 · 미용</h2>
+          {history.length === 0 ? (
+            <p className={styles.empty}>{REPORT_COPY.empty}</p>
+          ) : (
+            <table className={styles.table}>
+              <thead>
+                <tr><th>날짜</th><th>구분</th><th>내용</th></tr>
+              </thead>
+              <tbody>
+                {history.map((h, i) => (
+                  <tr key={i}>
+                    <td>{h.date}</td>
+                    <td>{KIND_LABEL[h.serviceType]}</td>
+                    <td>{h.summary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      {contactSummary && (
+        <section className={styles.section} aria-label="병원에서 드린 안내">
+          <h2 className={styles.sectionTitle}>병원에서 드린 안내</h2>
+          {contactSummary.length === 0 ? (
+            <p className={styles.empty}>{REPORT_COPY.empty}</p>
+          ) : (
+            <table className={styles.table}>
+              <thead>
+                <tr><th>날짜</th><th>내용</th></tr>
+              </thead>
+              <tbody>
+                {contactSummary.map((c, i) => (
+                  <tr key={i}>
+                    <td>{c.date}</td>
+                    <td>{c.summary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      <footer className={styles.footer}>
+        {data.footerNote && <p>{data.footerNote}</p>}
+        <p className={styles.hospitalPhone}>
+          {data.hospital.name} {hospitalPhone}
+        </p>
+      </footer>
+    </article>
+  );
+}
