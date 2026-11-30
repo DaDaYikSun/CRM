@@ -59,4 +59,62 @@ class TargetLineAssemblerTest {
         TargetLineResponse line = TargetLineAssembler.assemble(List.of(row(1).build())).get(0);
         assertThat(line.phoneLast4()).hasSize(4);
     }
+
+    // ---- FR-TGT-004 (#173): 줄마다 선호 연락 방법 · 주의 태그 · 다음 연락 예정일, '처리됨' ----
+
+    @Test
+    void 줄마다_선호_연락_방법과_주의_태그를_싣는다() {
+        TargetLineResponse line = TargetLineAssembler.assemble(List.of(
+                row(1).display("SMS", List.of("SMS_ONLY", "CONTACT_TIME"), "오후 2시 이후").build())).get(0);
+
+        assertThat(line.preferredContact()).isEqualTo("SMS");
+        assertThat(line.tags()).containsExactly("SMS_ONLY", "CONTACT_TIME");
+        assertThat(line.contactTimeNote()).isEqualTo("오후 2시 이후");
+    }
+
+    @Test
+    void 태그가_없는_보호자는_빈_목록이고_선호_방법은_null() {
+        TargetLineResponse line = TargetLineAssembler.assemble(List.of(row(1).build())).get(0);
+
+        assertThat(line.tags()).isEmpty();
+        assertThat(line.preferredContact()).isNull();
+        assertThat(line.nextContactDate()).isNull();
+    }
+
+    @Test
+    void 다음_연락_예정일은_줄_항목_중_가장_이른_날() {
+        TargetLineResponse line = TargetLineAssembler.assemble(List.of(
+                row(1).pet(1, "보리").nextContact(TODAY.plusDays(3)).build(),
+                row(2).pet(2, "콩이").grooming().nextContact(TODAY.plusDays(1)).build(),
+                row(3).pet(2, "콩이").vaccine("광견병", 4).build())).get(0);
+
+        assertThat(line.nextContactDate()).isEqualTo(TODAY.plusDays(1));
+    }
+
+    @Test
+    void 처리됨_줄은_가장_늦은_기록의_직원_시간_결과를_싣는다() {
+        TargetLineResponse line = TargetLineAssembler.assemble(List.of(
+                row(1).pet(1, "보리").processedToday("데스크 직원", TODAY.atTime(9, 5), "NO_ANSWER").build(),
+                row(2).pet(2, "콩이").processedToday("원장", TODAY.atTime(14, 30), "BOOKED").build())).get(0);
+
+        assertThat(line.processedToday()).isEqualTo(new TargetLineResponse.ProcessedToday("원장", "14:30", "BOOKED"));
+    }
+
+    @Test
+    void 일부_항목만_처리한_줄은_처리됨이_아니다() {
+        TargetLineResponse line = TargetLineAssembler.assemble(List.of(
+                row(1).pet(1, "보리").processedToday().build(),
+                row(2).pet(2, "콩이").build())).get(0);
+
+        assertThat(line.processedToday()).isNull();
+    }
+
+    @Test
+    void 문자_모의_발송만_남긴_처리됨_줄은_결과가_null() {
+        TargetLineResponse line = TargetLineAssembler.assemble(List.of(
+                row(1).processedToday("데스크 직원", TODAY.atTime(11, 0), null).build())).get(0);
+
+        assertThat(line.processedToday().result()).isNull();
+        assertThat(line.processedToday().time()).isEqualTo("11:00");
+    }
 }

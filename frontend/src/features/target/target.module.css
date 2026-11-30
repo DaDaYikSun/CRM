@@ -150,3 +150,32 @@
   margin-top: var(--spacing-16);
   color: var(--text-secondary);
 }
+
+/* '처리됨' 줄: 초록 바탕, 서버가 목록 맨 아래에 둔다 (CMP-U05 상태, POL-TGT-010) */
+.processed {
+  background: var(--status-success-bg);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  flex: 1;
+  min-width: 0;
+}
+
+.lineTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.selected.processed {
+  background: var(--bg-selected);
+}
