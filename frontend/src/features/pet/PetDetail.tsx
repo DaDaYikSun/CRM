@@ -169,7 +169,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
         })}
       </section>
 
-      <Timeline key={timelineKey} petId={pet.petId} showFilter={!groomer} />
+      <Timeline key={timelineKey} petId={pet.petId} showFilter={!groomer} groomer={groomer} onEdited={setToast} />
       {toast && <Toast message={toast} onClose={closeToast} />}
     </div>
   );

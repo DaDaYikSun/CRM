@@ -1,0 +1,66 @@
+/* S-07 기록 수정 창 · 수정 이력 창 (#178). S-09 방문 기록 모달과 같은 모양 */
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: var(--spacing-20);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-12);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-18);
+}
+
+.memo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.memo textarea {
+  font: inherit;
+  padding: var(--spacing-8);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-6);
+  resize: vertical;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--font-size-13);
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  padding: var(--spacing-8) 0;
+  border-bottom: 1px solid var(--border-default);
+  font-size: var(--font-size-14);
+}
+
+.change {
+  display: block;
+}
+
+.who {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-size-13);
+}

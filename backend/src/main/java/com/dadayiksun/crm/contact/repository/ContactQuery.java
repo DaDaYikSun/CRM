@@ -70,10 +70,21 @@ public interface ContactQuery {
     record PanelItem(long petId, String petName, ContactPanelResponse.Item item) {
     }
 
-    /** @param itemName 그 연락을 남긴 예정 항목: 접종이면 접종 종류 이름, 미용이면 '미용' */
+    /**
+     * @param itemName        그 연락을 남긴 예정 항목: 접종이면 접종 종류 이름, 미용이면 '미용'
+     * @param nextContactDate 그 행에 남긴 다음 연락 예정일 ('전화 안 받음' 행만). 기록 수정 창이 처음 값으로 쓴다 (#178)
+     */
     record HistoryRow(long id, LocalDateTime contactedAt, String method, String result, String talkedWith, String memo,
                       String staffName, long createdBy, boolean edited, boolean converted, boolean mockSms,
-                      String petName, String itemName) {
+                      String petName, String itemName, LocalDate nextContactDate) {
+
+        /** 다음 연락 예정일 없이 (#178 전 모양) */
+        public HistoryRow(long id, LocalDateTime contactedAt, String method, String result, String talkedWith,
+                          String memo, String staffName, long createdBy, boolean edited, boolean converted,
+                          boolean mockSms, String petName, String itemName) {
+            this(id, contactedAt, method, result, talkedWith, memo, staffName, createdBy, edited, converted, mockSms,
+                    petName, itemName, null);
+        }
     }
 
     record OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive) {

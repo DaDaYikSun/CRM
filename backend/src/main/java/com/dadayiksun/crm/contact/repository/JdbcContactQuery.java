@@ -100,7 +100,8 @@ public class JdbcContactQuery implements ContactQuery {
     private static final String HISTORY_SELECT = """
             SELECT c.contact_log_id, c.contacted_at, c.method, c.result, c.talked_with, c.memo, st.name AS staff_name,
                    c.created_by, c.is_edited, c.is_converted, c.is_mock_sms, p.name AS pet_name,
-                   CASE WHEN s.service_type = 'GROOMING' THEN '미용' ELSE vt.name END AS item_name
+                   CASE WHEN s.service_type = 'GROOMING' THEN '미용' ELSE vt.name END AS item_name,
+                   c.next_contact_date
               FROM contact_log c
               JOIN staff st ON st.staff_id = c.created_by
               JOIN pet p ON p.pet_id = c.pet_id
@@ -132,7 +133,8 @@ public class JdbcContactQuery implements ContactQuery {
                 rs.getString("result"), rs.getString("talked_with"), rs.getString("memo"),
                 rs.getString("staff_name"), rs.getLong("created_by"), rs.getBoolean("is_edited"),
                 rs.getBoolean("is_converted"), rs.getBoolean("is_mock_sms"), rs.getString("pet_name"),
-                rs.getString("item_name"));
+                rs.getString("item_name"),
+                rs.getDate("next_contact_date") == null ? null : rs.getDate("next_contact_date").toLocalDate());
     }
 
     @Override

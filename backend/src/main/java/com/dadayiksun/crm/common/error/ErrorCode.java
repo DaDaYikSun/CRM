@@ -18,7 +18,8 @@ public enum ErrorCode {
     SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "이 작업을 할 권한이 없습니다. 필요하면 관리자에게 문의해 주세요."),
     PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "임시 비밀번호로 로그인했습니다. 새 비밀번호를 정해 주세요."),
-    EDIT_NOT_ALLOWED(HttpStatus.FORBIDDEN, "본인이 남긴 기록만, 남긴 날에만 고칠 수 있습니다."),
+    /** 정책 4-2 '고칠 수 없는 기록'. 앞 문장(안 된 내용)은 정책 #103에서 더해졌다 (#178에서 맞춤) */
+    EDIT_NOT_ALLOWED(HttpStatus.FORBIDDEN, "이 기록은 고칠 수 없습니다. 본인이 남긴 기록만, 남긴 날에만 고칠 수 있습니다."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾는 정보가 없습니다. 목록에서 다시 찾아 주세요."),
     SMS_NOT_AGREED(HttpStatus.CONFLICT, "안내 문자 수신에 동의하지 않은 보호자입니다. 전화로 연락해 주세요."),
     PET_RAINBOW(HttpStatus.CONFLICT, "무지개다리로 표시된 아이라 기록을 남길 수 없습니다. 기록이 필요하면 관리자에게 표시 되돌리기를 요청해 주세요."),

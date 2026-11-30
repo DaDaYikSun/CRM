@@ -180,12 +180,44 @@ class VisitServiceTest {
     @Test
     void 타임라인_줄은_접종이면_종류_이름_미용이면_미용() {
         visits.lines.add(new VisitRepository.LineRow(1, "VACCINE", "종합백신", TODAY, null, "데스크",
-                LocalDateTime.of(2026, 11, 25, 9, 0), false));
+                LocalDateTime.of(2026, 11, 25, 9, 0), false, 3L, null));
         visits.lines.add(new VisitRepository.LineRow(2, "GROOMING", null, TODAY, "전체", "미용사",
-                LocalDateTime.of(2026, 11, 25, 9, 30), true));
+                LocalDateTime.of(2026, 11, 25, 9, 30), true, 4L, "01000000000"));
 
         assertThat(service.lines(PET, Set.of("VACCINE", "GROOMING")))
                 .extracting(l -> l.summary()).containsExactly("종합백신", "미용");
+    }
+
+    @Test
+    void 데려온_사람_번호는_숫자만_남겨_그_방문에만_저장한다() {
+        service.record(PET, new RecordVisitRequest("GROOMING", null, TODAY, null, " 010-1234-0000 "), DESK);
+        service.record(PET, new RecordVisitRequest("VACCINE", COMBO, TODAY, null, ""), DESK);
+
+        assertThat(visits.rows).extracting(VisitRepository.Row::broughtByPhone).containsExactly("01012340000", null);
+    }
+
+    @Test
+    void 데려온_사람_번호가_번호_모양이_아니면_400() {
+        assertValidation(new RecordVisitRequest("GROOMING", null, TODAY, null, "010-12"), DESK, "broughtByPhone");
+        assertValidation(new RecordVisitRequest("GROOMING", null, TODAY, null, "010-abcd-0000"), DESK, "broughtByPhone");
+    }
+
+    @Test
+    void 타임라인_수정_버튼은_본인이_오늘_남긴_기록이고_역할이_쓸_수_있을_때만() {
+        visits.lines.add(new VisitRepository.LineRow(1, "VACCINE", "종합백신", TODAY, null, "데스크",
+                LocalDateTime.of(2026, 11, 25, 9, 0), false, 3L, null)); // 데스크(3)가 오늘
+        visits.lines.add(new VisitRepository.LineRow(2, "GROOMING", null, TODAY, null, "미용사",
+                LocalDateTime.of(2026, 11, 25, 0, 0), false, 4L, null)); // 미용사(4)가 오늘 0시
+        visits.lines.add(new VisitRepository.LineRow(3, "GROOMING", null, TODAY.minusDays(1), null, "미용사",
+                LocalDateTime.of(2026, 11, 24, 23, 59), false, 4L, null)); // 미용사(4)가 어제 23:59 (자정 경계)
+
+        Set<String> both = Set.of("VACCINE", "GROOMING");
+        assertThat(service.lines(PET, both, DESK)).extracting(l -> l.editable()).containsExactly(true, false, false);
+        assertThat(service.lines(PET, both, GROOMER)).extracting(l -> l.editable()).containsExactly(false, true, false);
+        // 데스크가 남긴 접종이라도 지금 역할이 미용사면 못 고친다 (POL-ACC-011)
+        assertThat(service.lines(PET, both, new CurrentStaff(3L, Role.GROOMER)))
+                .extracting(l -> l.editable()).containsExactly(false, false, false);
+        assertThat(service.lines(PET, both)).extracting(l -> l.editable()).containsOnly(false);
     }
 
     /** 아이 12(ACTIVE) · 13(RAINBOW), 둘 다 2024-05-10생. 고를 수 있는 접종 종류 1 · 2 */
@@ -220,6 +252,21 @@ class VisitServiceTest {
         @Override
         public List<LineRow> lines(long petId, Collection<String> serviceTypes) {
             return lines.stream().filter(l -> serviceTypes.contains(l.serviceType())).toList();
+        }
+
+        /** 고칠 방문 (#178) */
+        final Map<Long, EditTarget> editTargets = new HashMap<>();
+        /** updateEdited 호출: visitId → [memo, broughtByPhone, staffId] */
+        final Map<Long, List<Object>> updates = new HashMap<>();
+
+        @Override
+        public Optional<EditTarget> forEdit(long visitId) {
+            return Optional.ofNullable(editTargets.get(visitId));
+        }
+
+        @Override
+        public void updateEdited(long visitId, String memo, String broughtByPhone, long staffId) {
+            updates.put(visitId, java.util.Arrays.asList(memo, broughtByPhone, staffId));
         }
     }
 }

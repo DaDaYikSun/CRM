@@ -11,11 +11,19 @@ import { fetchVaccineTypes, type VaccineTypeOption } from "@/lib/api/customer";
 import { recordVisit, type VisitServiceType } from "@/lib/api/visit";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { todayKst } from "@/lib/utils/date";
-import { canSave, isVisitDirty, MEMO_MAX, savedMessage, VISIT_COPY } from "./visitRules";
+import {
+  broughtByValue,
+  canSave,
+  isBroughtByValid,
+  isVisitDirty,
+  MEMO_MAX,
+  savedMessage,
+  VISIT_COPY,
+} from "./visitRules";
 import styles from "./visit.module.css";
 
 // CMP VisitRecordModal (S-09, FR-VIS-001 · 002, 화면 설계 SCR-S09). S-07 · S-11 위에 연다.
-// 미용사는 접종 구분이 꺼진다 (서버도 403, T3). 데려온 사람 번호는 #178.
+// 미용사는 접종 구분이 꺼진다 (서버도 403, T3). 데려온 사람 번호(FR-VIS-004)는 #178: 보호자 정보는 바꾸지 않는다.
 // 나가기 경고 (#184 훅, #243): 입력이 있으면 [취소] · Esc에 확인 창. 이 모달은 showModal()로 최상단 층에 뜨므로
 // 확인 창을 모달 <dialog> 안에 그린다 (밖에 그리면 모달 뒤에 가려져 보이지도 눌리지도 않는다).
 // 저장 키 (K15): 같은 내용으로 다시 보내면 같은 키라 두 번 저장되지 않고, 내용을 고치면 새 키로 보낸다.
@@ -44,6 +52,8 @@ export function VisitRecordModal({
   // 모달을 연 날짜. '입력 있음' 비교에만 쓴다: 연 채로 자정을 넘겨도 손대지 않은 날짜를 입력으로 보지 않게 (PR #254 리뷰)
   const [openedDate] = useState(today);
   const [memo, setMemo] = useState("");
+  // 데려온 사람 번호 (FR-VIS-004, POL-REG-006): 주 보호자와 다른 가족이 데려왔을 때만 적는다. 그날 방문 기록에만 남는다
+  const [broughtBy, setBroughtBy] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [typesFailed, setTypesFailed] = useState(false);
@@ -51,7 +61,7 @@ export function VisitRecordModal({
   // 같은 내용으로 다시 보낼 때만 같은 키를 쓴다. 내용이 바뀌면 새 키 (응답을 못 받은 뒤 내용을 바꿔 보내도 옛 응답이 오지 않게)
   const lastSent = useRef<{ body: string; key: string } | null>(null);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(
-    isVisitDirty({ service, vaccineTypeId, visitDate, memo }, openedService, openedDate),
+    isVisitDirty({ service, vaccineTypeId, visitDate, memo, broughtBy }, openedService, openedDate),
   );
 
   useEffect(() => {
@@ -72,6 +82,7 @@ export function VisitRecordModal({
       vaccineTypeId: service === "VACCINE" ? Number(vaccineTypeId) : null,
       visitDate,
       memo: memo.trim() || null,
+      broughtByPhone: broughtByValue(broughtBy),
     };
     const body = JSON.stringify(input);
     const key = lastSent.current?.body === body ? lastSent.current.key : newIdempotencyKey();
@@ -149,6 +160,15 @@ export function VisitRecordModal({
           max={today}
           onChange={setVisitDate}
         />
+        <TextField
+          label={VISIT_COPY.broughtByLabel}
+          type="tel"
+          value={broughtBy}
+          maxLength={13}
+          autoComplete="off"
+          error={isBroughtByValid(broughtBy) ? undefined : VISIT_COPY.valueCheck}
+          onChange={setBroughtBy}
+        />
         <label className={styles.memo}>
           <span>메모</span>
           <textarea value={memo} maxLength={MEMO_MAX} rows={3} onChange={(e) => setMemo(e.target.value)} />
@@ -160,7 +180,7 @@ export function VisitRecordModal({
           <Button type="button" variant="secondary" disabled={saving} onClick={() => confirmLeave(onClose)}>
             취소
           </Button>
-          <Button type="submit" loading={saving} disabled={!canSave(service, vaccineTypeId, visitDate, memo, today)}>
+          <Button type="submit" loading={saving} disabled={!canSave(service, vaccineTypeId, visitDate, memo, today, broughtBy)}>
             저장
           </Button>
         </div>
