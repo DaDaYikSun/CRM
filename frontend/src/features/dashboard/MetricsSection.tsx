@@ -96,7 +96,8 @@ export function MetricsSection() {
     setKind(next);
     setDraftError(null);
     if (next === "custom") {
-      setDraft(period); // 지금 보고 있는 기간에서 고치기 시작한다
+      // 지금 보고 있는 기간에서 고치기 시작한다. 이미 직접 선택이면 고치던 입력을 둔다 (PR #255 리뷰)
+      if (kind !== "custom") setDraft(period);
     } else {
       setPeriod(presetPeriod(next, todayKst())); // 누른 순간의 한국 날짜
     }
