@@ -38,11 +38,15 @@ export function WrongNumberSection() {
   }, [page, attempt]);
 
   const lastPage = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  // 보는 사이 다른 직원이 [확인함]을 눌러 마지막 쪽이 줄면 마지막 쪽으로 돌린다 (PR #298 CodeRabbit)
+  useEffect(() => {
+    if (data && data.total > 0 && page > lastPage) setPage(lastPage);
+  }, [data, page, lastPage]);
 
   return (
     <section className={styles.section} aria-labelledby="wrong-number-heading">
       <h2 id="wrong-number-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
-        번호 오류 보호자
+        번호 오류 보호자 모음
       </h2>
       <p className={styles.note}>{GUIDE}</p>
       {error ? (
@@ -63,8 +67,8 @@ export function WrongNumberSection() {
         <p className={styles.empty}>{METRICS_COPY.empty}</p>
       ) : (
         <>
-          <table className={styles.table}>
-            <caption className={styles.caption}>{`연락 결과가 '번호 오류'인 보호자 (${data.total}명)`}</caption>
+          {/* 표 이름은 위 제목(화면 설계 SCR-S02-02 ④ '번호 오류 보호자 모음')으로 한다. 정책 · 화면 설계에 없는 캡션 문구는 두지 않는다 (PR #298 리뷰) */}
+          <table className={styles.table} aria-labelledby="wrong-number-heading">
             <thead>
               <tr>
                 <th scope="col">보호자</th>
