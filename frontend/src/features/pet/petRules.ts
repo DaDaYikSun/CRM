@@ -41,3 +41,13 @@ export function lastPage(total: number, size: number): number {
 
 /** 이름 옆에 위험 색으로 보일 주의 태그 (연락을 막는 태그) */
 export const SEVERE_TAG = "NO_CONTACT";
+
+/**
+ * 번호 확인 배너 문구 (FR-CUS-006, 정책 4-2 '번호 오류 보호자 방문' · '번호 확인', #170).
+ * '번호 오류'면 그 문구가 먼저다. 띄울지는 서버가 정한다(phoneCheckNeeded, 마지막 확인 후 1년이 지났거나 번호 오류). 아니면 null
+ */
+export function phoneBannerMessage(guardian: { phoneStatus: "OK" | "WRONG"; phoneCheckedAt: string; phoneCheckNeeded: boolean }): string | null {
+  if (guardian.phoneStatus === "WRONG") return "번호 오류로 표시된 보호자입니다. 새 번호를 확인해 주세요.";
+  if (guardian.phoneCheckNeeded) return `번호를 확인해 주세요 (마지막 확인: ${guardian.phoneCheckedAt})`;
+  return null;
+}

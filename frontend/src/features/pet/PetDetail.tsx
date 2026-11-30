@@ -8,7 +8,9 @@ import { CautionTag } from "@/components/ui/CautionTag";
 import { Notice } from "@/components/ui/Notice";
 import { Toast } from "@/components/ui/Toast";
 import { ApiError, LOAD_FAILED_MESSAGE } from "@/lib/api/client";
+import { confirmPhone } from "@/lib/api/customer";
 import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
+import { useSave } from "@/lib/hooks/useSave";
 import { todayKst } from "@/lib/utils/date";
 import { PetProfileForm } from "@/features/customer/guardian/PetProfileForm";
 import { TAG_LABELS, holdLabel, insuranceLabel } from "@/features/customer/guardian/guardianRules";
@@ -16,7 +18,7 @@ import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
-import { PET_COPY, SEVERE_TAG, scheduleBadge } from "./petRules";
+import { PET_COPY, SEVERE_TAG, phoneBannerMessage, scheduleBadge } from "./petRules";
 import { Timeline } from "./Timeline";
 import { VisitRecordModal } from "@/features/visit/VisitRecordModal";
 import type { VisitServiceType } from "@/lib/api/visit";
@@ -79,6 +81,9 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
           ))}
         </nav>
       )}
+
+      {/* 번호 확인 배너 (SCR-S07-02 · 03, FR-CUS-006). 미용사에게는 없다 (8-1 7번, 서버도 403) */}
+      {!groomer && <PhoneCheckBanner guardian={guardian} onConfirmed={load} />}
 
       <section className={`${styles.card} ${rainbow ? styles.rainbow : ""}`} aria-label="프로필">
         {editing ? (
@@ -172,5 +177,48 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       <Timeline key={timelineKey} petId={pet.petId} showFilter={!groomer} />
       {toast && <Toast message={toast} onClose={closeToast} />}
     </div>
+  );
+}
+
+// 번호 확인 배너 (FR-CUS-006, #170). [확인함] → 확인 날짜 오늘 · 번호 오류 풀림 → 다시 불러오면 배너가 사라진다.
+// [번호 수정] → S-06 보호자 상세 (SCR-S07-07). 저장 실패 · 다시 시도는 공통 (useSave, POL-ERR-002)
+function PhoneCheckBanner({
+  guardian,
+  onConfirmed,
+}: {
+  guardian: PetDetailResponse["guardian"];
+  onConfirmed: () => void;
+}) {
+  const { save, saving, failure } = useSave();
+  const message = phoneBannerMessage(guardian);
+  if (!message) return null;
+  const confirm = () =>
+    save((key) => confirmPhone(guardian.guardianId, { idempotencyKey: key }), guardian.guardianId).then(
+      (r) => r && onConfirmed(),
+    );
+  return (
+    <>
+      <Notice
+        tone={guardian.phoneStatus === "WRONG" ? "danger" : "warning"}
+        actions={
+          <>
+            <Button size="sm" loading={saving} onClick={() => void confirm()}>
+              확인함
+            </Button>
+            <Link href={`/guardians/${guardian.guardianId}`}>번호 수정</Link>
+          </>
+        }
+      >
+        {message}
+      </Notice>
+      {failure && (
+        <Notice
+          tone="danger"
+          actions={failure.retry ? <Button size="sm" variant="ghost" onClick={() => void confirm()}>다시 시도</Button> : undefined}
+        >
+          {failure.message}
+        </Notice>
+      )}
+    </>
   );
 }

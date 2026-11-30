@@ -197,3 +197,10 @@ export function markRainbow(petId: number, options: SaveOptions): Promise<{ hold
 export function fetchSettings(): Promise<{ missThresholdDays: number; rainbowHoldDays: number }> {
   return api.get("/api/options/settings");
 }
+
+// ---- #170 번호 확인함 (C22, API 설계 3-3) ----
+
+/** S-07 번호 확인 배너 [확인함]: 확인 날짜를 오늘로, '번호 오류'도 푼다. 관리자 · 데스크만 (서버가 막는다) */
+export function confirmPhone(guardianId: number, options: SaveOptions): Promise<{ phoneCheckedAt: string }> {
+  return api.post(`/api/guardians/${guardianId}/phone-confirm`, undefined, options);
+}
