@@ -174,6 +174,8 @@ export function MessageTemplateSettings() {
     clearFailures();
     const result = await resetSave.save((key) => resetMessageTemplate(code, { idempotencyKey: key }), code);
     if (!result) return;
+    // 되돌린 뒤 이전 문구를 다시 저장하면 같은 키로 옛 응답을 돌려받지 않게, 그 문구 저장 키를 새로 만든다 (PR #313 리뷰)
+    templateSave[code].renewKey();
     setSaved((prev) => (prev ? { ...prev, bodies: { ...prev.bodies, [code]: result.body } } : prev));
     setBodies((prev) => ({ ...prev, [code]: result.body }));
     setToast(B04_COPY.saved);

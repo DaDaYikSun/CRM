@@ -37,6 +37,14 @@ public class SettingService {
         return LocalDate.parse(getString(key).trim());
     }
 
+    /**
+     * 그 키의 행을 트랜잭션이 끝날 때까지 잠근다. 이전 값을 읽어 이력을 남기는 저장이 겹쳐도 어긋나지 않게
+     * 읽기 전에 부른다 (PR #313 리뷰). 트랜잭션 안에서만 의미가 있다
+     */
+    public void lockForUpdate(String key) {
+        jdbc.query("SELECT setting_key FROM setting WHERE setting_key = ? FOR UPDATE", rs -> null, key);
+    }
+
     /** 값만 바꾼다. 검사 · 변경 이력은 부르는 주인 서비스가 한다 (common에 도메인 규칙 없음, K16) */
     public void updateInt(String key, int value, long staffId) {
         int updated = jdbc.update("UPDATE setting SET setting_value = ?, updated_by = ? WHERE setting_key = ?",

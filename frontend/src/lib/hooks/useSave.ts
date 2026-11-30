@@ -64,5 +64,10 @@ export function useSave() {
   );
 
   const clearFailure = useCallback(() => setFailure(null), []);
-  return { save, saving, failure, clearFailure };
+  /** 다른 저장(예: 기본 문구로 되돌리기)이 같은 값을 바꿨을 때 부른다. 다음 저장은 같은 입력이라도 새 키로 보낸다 (PR #313 리뷰) */
+  const renewKey = useCallback(() => {
+    key.current = newIdempotencyKey();
+    keyInput.current = null;
+  }, []);
+  return { save, saving, failure, clearFailure, renewKey };
 }

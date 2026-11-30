@@ -49,6 +49,9 @@ public class HospitalInfoService {
 
     public HospitalInfo save(HospitalInfo input) {
         HospitalInfo next = validate(input);
+        // 동시에 저장해도 이력의 이전 값과 실제 저장 값이 어긋나지 않게, 읽기 전에 두 행을 잠근다 (PR #313 리뷰)
+        settings.lockForUpdate(SettingKey.HOSPITAL_NAME);
+        settings.lockForUpdate(SettingKey.HOSPITAL_PHONE);
         HospitalInfo before = get();
         update(SettingKey.HOSPITAL_NAME, before.name(), next.name());
         update(SettingKey.HOSPITAL_PHONE, before.phone(), next.phone());
