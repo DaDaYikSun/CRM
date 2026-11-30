@@ -1,9 +1,11 @@
 package com.dadayiksun.crm.cycle.repository;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -51,6 +53,12 @@ public class JdbcRuleRepository implements RuleRepository {
         jdbc.update("UPDATE vaccine_rule SET age_from_days = ?, age_to_days = ?, interval_days = ?, dose_count = ?,"
                 + " updated_by = ? WHERE vaccine_rule_id = ?", rule.ageFromDays(), rule.ageToDays(),
                 rule.intervalDays(), rule.doseCount(), staffId, rule.vaccineRuleId());
+    }
+
+    @Override
+    public Set<Long> ruleIdsWithCompleteFromAge() {
+        return new HashSet<>(jdbc.queryForList(
+                "SELECT vaccine_rule_id FROM vaccine_rule WHERE complete_from_age_days IS NOT NULL", Long.class));
     }
 
     @Override

@@ -11,4 +11,5 @@ ALTER TABLE vaccine_rule
 
 UPDATE vaccine_rule r JOIN vaccine_type t ON t.vaccine_type_id = r.vaccine_type_id
    SET r.complete_from_age_days = 112
- WHERE t.code = 'DHPPL' AND r.phase = 'PRIMARY';
+ WHERE t.code = 'DHPPL' AND r.phase = 'PRIMARY'
+   AND r.dose_count IS NOT NULL; -- CHECK에 걸려 V6이 반만 적용되지 않게 (ALTER는 되돌릴 수 없다, PR #284 리뷰)
