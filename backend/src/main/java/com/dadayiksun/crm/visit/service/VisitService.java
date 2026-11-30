@@ -17,6 +17,8 @@ import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.visit.domain.BroughtByPhone;
+import com.dadayiksun.crm.visit.domain.VisitEditRule;
 import com.dadayiksun.crm.visit.domain.VisitRecordedEvent;
 import com.dadayiksun.crm.visit.dto.RecordVisitRequest;
 import com.dadayiksun.crm.visit.dto.VisitLine;
@@ -32,6 +34,7 @@ import com.dadayiksun.crm.visit.repository.VisitRepository;
  *   <li>방문 날짜가 없으면 오늘(한국 시간). 오늘보다 뒤면 400 (#148 결정), 생년월일보다 앞이면 400</li>
  *   <li>같은 아이 · 같은 날 · 같은 서비스(접종이면 같은 종류)를 또 넣으면 400 (#148 결정). 같은 날 다른 종류는 된다</li>
  *   <li>기록한 직원 · 시간은 서버가 붙인다 (NFR-DATA-002, POL-DATA-008). 같은 요청 두 번은 IdempotencyFilter(K15)가 막는다</li>
+ *   <li>데려온 사람 번호는 숫자만 남겨 그 방문 행에만 저장한다. 보호자 정보는 바꾸지 않는다 (FR-VIS-004, POL-REG-006, #178)</li>
  * </ul>
  */
 @Service
@@ -63,6 +66,7 @@ public class VisitService {
         LocalDate today = now.toLocalDate();
         LocalDate visitDate = req.visitDate() == null ? today : req.visitDate();
         String memo = req.memo() == null || req.memo().isBlank() ? null : req.memo().strip();
+        String broughtBy = BroughtByPhone.normalize(req.broughtByPhone());
 
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         if (service == null || service.isBlank()) {
@@ -85,6 +89,9 @@ public class VisitService {
         if (memo != null && memo.length() > MEMO_MAX) {
             errors.add(invalid("memo"));
         }
+        if (!BroughtByPhone.isValid(broughtBy)) {
+            errors.add(invalid("broughtByPhone")); // 숫자 9~11자리 (DB 제약 ck_visit_brought_by)
+        }
         throwIfAny(errors);
 
         if ("RAINBOW".equals(pet.status())) {
@@ -95,18 +102,31 @@ public class VisitService {
         }
 
         long visitId = visits.insert(new VisitRepository.Row(petId, service, req.vaccineTypeId(), visitDate, memo,
-                staff.staffId(), now));
+                staff.staffId(), now, broughtBy));
         events.publishEvent(new VisitRecordedEvent(visitId));
         return visitId;
     }
 
-    /** 아이의 방문 줄 (통합 타임라인 C9). serviceTypes는 VACCINE · GROOMING 중에서 */
+    /** 아이의 방문 줄 (통합 타임라인 C9). serviceTypes는 VACCINE · GROOMING 중에서. 보는 직원이 없으면 editable은 늘 false */
     @Transactional(readOnly = true)
     public List<VisitLine> lines(long petId, Collection<String> serviceTypes) {
+        return lines(petId, serviceTypes, null);
+    }
+
+    /**
+     * 보는 직원 기준으로 {@code editable}을 채운 방문 줄 (API 설계 3-5, POL-DATA-006, #178).
+     * 데려온 사람 번호는 그대로 준다. 역할에 따라 가리는 것은 조립 자리가 한다 (POL-ACC-011, NFR-SEC-003)
+     */
+    @Transactional(readOnly = true)
+    public List<VisitLine> lines(long petId, Collection<String> serviceTypes, CurrentStaff viewer) {
+        LocalDate today = clock.today();
         return visits.lines(petId, serviceTypes).stream()
                 .map(r -> new VisitLine(r.visitId(), r.serviceType(), r.visitDate(),
                         "VACCINE".equals(r.serviceType()) ? r.vaccineTypeName() : "미용", r.memo(), r.staffName(),
-                        r.createdAt().atZone(KstClock.ZONE).toOffsetDateTime(), r.edited()))
+                        r.createdAt().atZone(KstClock.ZONE).toOffsetDateTime(), r.edited(),
+                        viewer != null && VisitEditRule.editable(r.serviceType(), r.createdBy(), r.createdAt(),
+                                viewer.staffId(), viewer.role(), today),
+                        r.broughtByPhone()))
                 .toList();
     }
 

@@ -8,6 +8,8 @@ export interface RecordVisitInput {
   vaccineTypeId: number | null;
   visitDate: string; // YYYY-MM-DD (한국 날짜)
   memo: string | null;
+  /** 데려온 사람 번호, 숫자만 (FR-VIS-004, #178). 주 보호자와 다를 때만, 없으면 null */
+  broughtByPhone: string | null;
 }
 
 export interface RecordVisitResult {

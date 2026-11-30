@@ -30,6 +30,7 @@ import com.dadayiksun.crm.common.error.GlobalExceptionHandler;
 import com.dadayiksun.crm.common.security.JsonSecurityHandlers;
 import com.dadayiksun.crm.common.security.SecurityConfig;
 import com.dadayiksun.crm.common.web.IdempotencyFilter;
+import com.dadayiksun.crm.visit.dto.RecordVisitRequest;
 
 import jakarta.servlet.http.Cookie;
 
@@ -73,6 +74,20 @@ class VisitSaveControllerTest {
         save(desk, "same-key").andExpect(status().isCreated());
 
         verify(assembler, times(1)).record(eq(12L), any(), any());
+    }
+
+    @Test
+    void 데려온_사람_번호를_입력으로_받는다() throws Exception {
+        var req = post("/api/pets/12/visits").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                .header(IdempotencyFilter.HEADER, "brought-by").contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"serviceType\": \"GROOMING\", \"broughtByPhone\": \"010-0000-0001\" }")
+                .session(AuthTestSupport.session(5L, Role.DESK));
+        when(assembler.record(eq(12L), any(), any())).thenReturn(new VisitSaveAssembler.Response(502, null, null, null));
+
+        mvc.perform(req).andExpect(status().isCreated());
+
+        verify(assembler).record(eq(12L), org.mockito.ArgumentMatchers.argThat(
+                (RecordVisitRequest r) -> "010-0000-0001".equals(r.broughtByPhone())), any());
     }
 
     @Test
