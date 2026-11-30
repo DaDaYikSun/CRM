@@ -37,6 +37,8 @@ import {
   type GuardianFormState,
 } from "./guardianRules";
 import { ContactHistoryTable } from "./ContactHistoryTable";
+import { isHeld } from "@/features/customer/rainbow/rainbowRules";
+import { todayKst } from "@/lib/utils/date";
 import styles from "./GuardianDetail.module.css";
 
 function toForm(d: Detail): GuardianFormState {
@@ -269,13 +271,15 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
 function PetCard({ pet, isAdmin, onRevert }: { pet: GuardianDetailPet; isAdmin: boolean; onRevert: () => void }) {
   const rainbow = pet.status === "RAINBOW";
   const next = pet.nextSchedule;
+  // 보류 중일 때만 보인다. 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S06-02)
+  const heldUntil = !rainbow && isHeld(pet.contactHoldUntil, todayKst()) ? pet.contactHoldUntil : null;
   return (
     <div className={`${styles.petCard} ${rainbow ? styles.petRainbow : ""}`}>
       <div className={styles.petHead}>
         {pet.name}
         {rainbow ? <Badge>무지개다리</Badge> : <Badge tone="success">재방문 관리 중</Badge>}
-        {pet.contactHoldUntil && <Badge tone="warning">연락 보류</Badge>}
-        {pet.contactHoldUntil && <span className={styles.petMeta}>{holdLabel(pet.contactHoldUntil)}</span>}
+        {heldUntil && <Badge tone="warning">연락 보류</Badge>}
+        {heldUntil && <span className={styles.petMeta}>{holdLabel(heldUntil)}</span>}
       </div>
       <div className={styles.petMeta}>
         {pet.breedName} · {pet.coatTypeName} · {pet.birthDate}{pet.birthDateEstimated && " (추정)"}
