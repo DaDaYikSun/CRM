@@ -122,10 +122,12 @@ export function PetProfileForm({
       baseUnsure.current = false;
       // 손대지 않은 칸(이전 기준과 같은 칸)은 새 서버 값으로 맞춘다. 그 사이 다른 직원이 고친 칸을 옛 값으로 덮지 않게 (CodeRabbit, #322)
       let rebased = false;
-      // 지금 화면 값(이 렌더의 값)이 이전 기준과 같고 서버 값이 달라졌으면 맞춘다
+      // 저장할 때 값(draft, 이 렌더의 값)이 이전 기준과 같고 서버 값이 달라졌으면 맞춘다.
+      // 기다리는 동안 사용자가 고치거나 되돌린 칸(지금 값 ≠ draft)은 그대로 둔다 (CodeRabbit, #322)
       const follow = (draft: string, from: string, to: string) => {
-        if (draft === from && from !== to) rebased = true;
-        return (cur: string) => (cur === from ? to : cur);
+        if (draft !== from || from === to) return (cur: string) => cur;
+        rebased = true;
+        return (cur: string) => (cur === draft ? to : cur);
       };
       setName(follow(name, old.name, next.name));
       setBirthDate(follow(birthDate, old.birthDate, next.birthDate));
