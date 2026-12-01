@@ -10,7 +10,7 @@ on:
 
 # 같은 PR · 브랜치에 새 push가 오면 앞의 실행은 취소한다
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }} # PR은 번호로 묶어 앞 실행을 취소하고, main push는 실행마다 따로 둔다
   cancel-in-progress: ${{ github.event_name == 'pull_request' }} # PR만 앞 실행 취소. main push는 커밋마다 결과를 남긴다
 
 permissions:
