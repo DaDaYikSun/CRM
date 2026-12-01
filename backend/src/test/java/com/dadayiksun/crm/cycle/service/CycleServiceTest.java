@@ -457,6 +457,20 @@ class CycleServiceTest {
         }
 
         @Test
+        void 규칙_저장_한_번에_규칙과_선택_접종은_한_번만_읽는다() {
+            source.pets.put(2L, new PetProfile(2, LocalDate.of(2026, 10, 1), true, 70, TODAY));
+            source.pets.put(3L, new PetProfile(3, LocalDate.of(2026, 10, 1), true, 70, TODAY));
+            source.ruleReads = 0;
+            source.selectiveReads = 0;
+
+            assertThat(service.recalculateByRule()).isEqualTo(3);
+
+            assertThat(source.ruleReads).isEqualTo(1);
+            assertThat(source.selectiveReads).isEqualTo(1);
+            assertThat(schedules.findOpen(3, ServiceType.VACCINE, RABIES)).isPresent(); // 미용은 미용 기록이 있어야 열린다 (POL-CYC-002)
+        }
+
+        @Test
         void 앱을_켤_때_마이그레이션으로_바뀐_규칙을_이미_있는_아이에게_반영한다() {
             // V4 전: 광견병 첫 예정 생후 90일로 열린 주기 (2026-10-01 + 90 = 2026-12-30), 종합백신 규칙 없음
             schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, LocalDate.of(2026, 12, 30), Schedule.Status.OPEN,

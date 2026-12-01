@@ -134,6 +134,11 @@ public class CycleService {
 
     /** '프로필 바뀜' 뒤: 아직 오지 않은 예정일만 다시 계산 (POL-CYC-005) */
     public void recalculatePet(long petId) {
+        recalculatePet(petId, null);
+    }
+
+    /** rules가 null이면 이 아이를 계산할 때 읽는다 */
+    private void recalculatePet(long petId, Rules rules) {
         Optional<PetProfile> profile = source.petProfile(petId);
         if (profile.isEmpty()) {
             return;
@@ -146,25 +151,42 @@ public class CycleService {
                     .forEach(s -> schedules.voidSchedule(s.scheduleId()));
             return;
         }
-        plan(pet, true, null);
+        plan(pet, true, null, rules != null ? rules : loadRules());
     }
 
-    /** 규칙 저장 뒤: 쓰는 아이 모두 다시 계산하고 그 수를 돌려준다 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모) */
+    /**
+     * 규칙 저장 뒤: 쓰는 아이 모두 다시 계산하고 그 수를 돌려준다 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모).
+     * 규칙 · 선택 접종 · 누락 기준은 아이마다 같으니 한 번만 읽는다 (#330, PR #239 리뷰)
+     */
     public int recalculateByRule() {
         List<Long> petIds = source.activePetIds();
-        petIds.forEach(this::recalculatePet);
+        Rules rules = loadRules();
+        petIds.forEach(petId -> recalculatePet(petId, rules));
         return petIds.size();
+    }
+
+    /** 아이 계산에 쓰는 공통 값: 종류별 규칙, 선택 접종 종류, 새 주기에 복사할 누락 기준 (POL-MISS-001) */
+    private record Rules(Map<Long, List<VaccineRule>> byType, Set<Long> selective, int threshold) {
+    }
+
+    private Rules loadRules() {
+        return new Rules(source.activeRulesByType(), source.selectiveTypeIds(),
+                settings.getInt(SettingKey.MISS_THRESHOLD_DAYS));
+    }
+
+    private void plan(PetProfile pet, boolean recalc, VisitInfo visit) {
+        plan(pet, recalc, visit, loadRules());
     }
 
     /**
      * 열린 주기가 없는 종류는 새로 열고, recalc이면 아직 오지 않은 OPEN 행의 예정일을 고친다.
      * visit이 있으면 그 방문의 서비스 · 종류로 새로 여는 주기에 opened_by_visit_id를 남긴다.
      */
-    private void plan(PetProfile pet, boolean recalc, VisitInfo visit) {
+    private void plan(PetProfile pet, boolean recalc, VisitInfo visit, Rules rules) {
         LocalDate today = clock.today();
-        int threshold = settings.getInt(SettingKey.MISS_THRESHOLD_DAYS);
-        Map<Long, List<VaccineRule>> rulesByType = source.activeRulesByType();
-        Set<Long> selective = source.selectiveTypeIds();
+        int threshold = rules.threshold();
+        Map<Long, List<VaccineRule>> rulesByType = rules.byType();
+        Set<Long> selective = rules.selective();
 
         for (Map.Entry<Long, List<VaccineRule>> e : rulesByType.entrySet()) {
             Long typeId = e.getKey();
