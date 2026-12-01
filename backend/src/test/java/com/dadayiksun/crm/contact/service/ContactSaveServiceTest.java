@@ -107,6 +107,28 @@ class ContactSaveServiceTest {
     }
 
     @Test
+    void 문자_연락은_통화한_사람을_보내도_null로_저장한다() {
+        guardianSmsAgreed(true);
+        household();
+
+        service.save(new SaveContactRequest(GUARDIAN, "SMS", "SELF", null, null, List.of(item(101, "BOOKED")), true),
+                STAFF);
+
+        // 같은 집 일괄 적용으로 남는 행도 같다 (#361)
+        assertThat(logs.rows).hasSizeGreaterThan(1);
+        assertThat(logs.rows).extracting(Row::talkedWith).containsOnlyNulls();
+    }
+
+    @Test
+    void 전화_연락은_통화한_사람을_그대로_저장한다() {
+        household();
+
+        service.save(householdRequest(true, item(101, "BOOKED")), STAFF);
+
+        assertThat(logs.rows).extracting(Row::talkedWith).containsOnly("SELF");
+    }
+
+    @Test
     void 다음_연락_예정일은_전화_안_받음_행에만_남는다() {
         service.save(request(null, LocalDate.of(2026, 11, 30), item(101, "NO_ANSWER"), item(103, "BOOKED")), STAFF);
 
