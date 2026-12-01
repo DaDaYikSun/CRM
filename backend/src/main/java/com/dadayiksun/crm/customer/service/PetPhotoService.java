@@ -1,6 +1,10 @@
 package com.dadayiksun.crm.customer.service;
 
+import java.awt.Graphics2D;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -12,9 +16,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +57,9 @@ public class PetPhotoService {
             "image/png");
     private static final byte[] JPEG_MAGIC = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
     private static final byte[] PNG_MAGIC = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    // 한 변 상한 (POL-REG-007 고정값, 정책 6장 '아이 사진', #328). 압축을 풀면 메모리를 크게 쓰는 이미지를 막는다
+    static final int MAX_SIDE = 8000;
+    private static final float JPEG_QUALITY = 0.9f;
 
     private final PetRepository pets;
     private final TransactionTemplate tx;
@@ -74,7 +85,7 @@ public class PetPhotoService {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
         String ext = validate(file);
-        byte[] bytes = bytesOf(file);
+        byte[] bytes = stripMetadata(bytesOf(file), ext);
         String name = petId + "-" + UUID.randomUUID() + "." + ext;
         Path target = dir.resolve(name);
         try {
@@ -124,7 +135,7 @@ public class PetPhotoService {
         }
     }
 
-    /** 확장자 · 선언된 형식 · 파일 앞 바이트 · 실제 이미지 머리(가로 · 세로)를 모두 본다. 통과하면 저장할 확장자. */
+    /** 확장자 · 선언된 형식 · 파일 앞 바이트 · 실제 이미지 머리(가로 · 세로, 한 변 상한)를 모두 본다. 통과하면 저장할 확장자. */
     String validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw ApiException.required("file", "사진");
@@ -155,14 +166,127 @@ public class PetPhotoService {
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in);
-                return reader.getFormatName().equalsIgnoreCase(format) && reader.getWidth(0) > 0
-                        && reader.getHeight(0) > 0;
+                // 머리만 읽어 가로 · 세로를 본다. 픽셀은 상한을 통과한 뒤에만 푼다
+                int w = reader.getWidth(0);
+                int h = reader.getHeight(0);
+                return reader.getFormatName().equalsIgnoreCase(format) && w > 0 && h > 0 && w <= MAX_SIDE
+                        && h <= MAX_SIDE;
             } finally {
                 reader.dispose();
             }
         } catch (IOException | RuntimeException e) {
             return false;
         }
+    }
+
+    /**
+     * 픽셀만 다시 인코딩해 EXIF(위치 정보 등) · PNG 글 조각 같은 사진 정보를 뗀다 (POL-REG-007, #328).
+     * JPEG의 EXIF 방향값은 지우기 전에 픽셀에 반영해 휴대폰 세로 사진이 눕지 않게 한다.
+     * shortcut: 한 변 8000px 사진은 풀면 200MB 가까이 쓴다. 동시에 여러 장이 몰려 메모리가 모자라면 한 번에 한 장씩 막는다
+     */
+    static byte[] stripMetadata(byte[] bytes, String ext) {
+        try {
+            BufferedImage img = ImageIO.read(new ByteArrayInputStream(bytes));
+            if (img == null) {
+                throw invalid(); // 머리는 읽혔지만 픽셀을 못 푸는 파일 (예: CMYK JPEG)
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            if (ext.equals("png")) {
+                ImageIO.write(img, "png", out);
+                return out.toByteArray();
+            }
+            img = rotate(img, jpegOrientation(bytes));
+            ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+            try (ImageOutputStream ios = ImageIO.createImageOutputStream(out)) {
+                writer.setOutput(ios);
+                ImageWriteParam param = writer.getDefaultWriteParam();
+                param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                param.setCompressionQuality(JPEG_QUALITY);
+                writer.write(null, new IIOImage(img, null, null), param);
+            } finally {
+                writer.dispose();
+            }
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw invalid();
+        }
+    }
+
+    /** JPEG APP1 EXIF의 방향값(0x0112). 없거나 읽지 못하면 1(그대로). */
+    static int jpegOrientation(byte[] b) {
+        int i = 2;
+        while (i + 4 <= b.length && (b[i] & 0xFF) == 0xFF) {
+            int marker = b[i + 1] & 0xFF;
+            int len = u16(b, i + 2, false);
+            if (marker == 0xDA || len < 2) {
+                break; // 픽셀 시작 (SOS) 뒤에는 EXIF가 없다
+            }
+            int seg = i + 4;
+            if (marker == 0xE1 && seg + 14 <= b.length && b[seg] == 'E' && b[seg + 1] == 'x' && b[seg + 2] == 'i'
+                    && b[seg + 3] == 'f') {
+                int tiff = seg + 6;
+                boolean le = b[tiff] == 'I';
+                int ifd = tiff + (int) u32(b, tiff + 4, le);
+                if (ifd < tiff || ifd + 2 > b.length) {
+                    return 1;
+                }
+                int count = u16(b, ifd, le);
+                for (int k = 0; k < count; k++) {
+                    int entry = ifd + 2 + k * 12;
+                    if (entry + 12 > b.length) {
+                        return 1;
+                    }
+                    if (u16(b, entry, le) == 0x0112) {
+                        return u16(b, entry + 8, le);
+                    }
+                }
+                return 1;
+            }
+            i += 2 + len;
+        }
+        return 1;
+    }
+
+    // shortcut: 거울 뒤집힘(2 · 4 · 5 · 7)은 휴대폰 사진에 거의 없어 돌리기(3 · 6 · 8)만 반영한다
+    private static BufferedImage rotate(BufferedImage img, int orientation) {
+        int quarter = switch (orientation) {
+            case 3 -> 2;
+            case 6 -> 1;
+            case 8 -> 3;
+            default -> 0;
+        };
+        if (quarter == 0) {
+            return img;
+        }
+        int w = img.getWidth();
+        int h = img.getHeight();
+        AffineTransform t = new AffineTransform();
+        if (quarter == 1) {
+            t.translate(h, 0);
+        } else if (quarter == 2) {
+            t.translate(w, h);
+        } else {
+            t.translate(0, w);
+        }
+        t.quadrantRotate(quarter);
+        BufferedImage dst = quarter == 2 ? new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+                : new BufferedImage(h, w, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = dst.createGraphics();
+        try {
+            g.drawImage(img, t, null);
+        } finally {
+            g.dispose();
+        }
+        return dst;
+    }
+
+    private static int u16(byte[] b, int i, boolean le) {
+        return le ? (b[i] & 0xFF) | (b[i + 1] & 0xFF) << 8 : (b[i] & 0xFF) << 8 | (b[i + 1] & 0xFF);
+    }
+
+    private static long u32(byte[] b, int i, boolean le) {
+        return le ? (long) u16(b, i, true) | (long) u16(b, i + 2, true) << 16
+                : (long) u16(b, i, false) << 16 | u16(b, i + 2, false);
     }
 
     private static boolean startsWith(byte[] bytes, byte[] magic) {

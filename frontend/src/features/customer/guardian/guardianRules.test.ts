@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildGuardianPatch,
   formatPhone,
+  photoInvalid,
   guardianFormErrors,
   holdLabel,
   insuranceFromSelect,
@@ -86,5 +87,16 @@ describe("S-07 아이 선택 항목 (#169)", () => {
     expect(registrationNoChange(null, "  ")).toBeUndefined();
     expect(registrationNoChange("D-1", " D-2 ")).toBe("D-2");
     expect(registrationNoChange("D-1", "   ")).toBeNull();
+  });
+});
+
+describe("사진 먼저 막기 (#322, POL-REG-007)", () => {
+  it("JPG · PNG 5MB까지만 통과", () => {
+    const MB = 1024 * 1024;
+    expect(photoInvalid({ type: "image/jpeg", size: 5 * MB })).toBe(false);
+    expect(photoInvalid({ type: "image/png", size: 1 })).toBe(false);
+    expect(photoInvalid({ type: "image/png", size: 5 * MB + 1 })).toBe(true);
+    expect(photoInvalid({ type: "image/gif", size: 1 })).toBe(true);
+    expect(photoInvalid({ type: "image/svg+xml", size: 1 })).toBe(true);
   });
 });

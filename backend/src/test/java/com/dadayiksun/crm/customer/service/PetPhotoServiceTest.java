@@ -188,4 +188,50 @@ class PetPhotoServiceTest {
         assertThat(photo.contentType()).isEqualTo("image/png");
         assertThat(photo.bytes()).isEqualTo(image("png"));
     }
+
+    /** JPEG 머리(SOI) 바로 뒤에 EXIF(APP1)를 끼운다. 방향값과 가짜 위치 글자를 담는다 (빅 엔디안). */
+    private static byte[] withExif(byte[] jpeg, int orientation) {
+        byte[] tiff = {'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, (byte) orientation, 0, 0,
+                0, 0, 0, 0, 'G', 'P', 'S', 'X'};
+        int len = 2 + 6 + tiff.length;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(jpeg, 0, 2);
+        out.writeBytes(new byte[] {(byte) 0xFF, (byte) 0xE1, (byte) (len >> 8), (byte) len, 'E', 'x', 'i', 'f', 0, 0});
+        out.writeBytes(tiff);
+        out.write(jpeg, 2, jpeg.length - 2);
+        return out.toByteArray();
+    }
+
+    private static byte[] sized(int w, int h) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_BYTE_BINARY), "png", out);
+        return out.toByteArray();
+    }
+
+    @Test
+    void 한_변이_8000px을_넘으면_400이고_8000px까지는_받는다() throws IOException {
+        assertThatThrownBy(() -> service.upload(12L, file("big.png", "image/png", sized(8001, 1))))
+                .isInstanceOfSatisfying(ApiException.class, code(ErrorCode.VALIDATION_FAILED));
+        assertThatThrownBy(() -> service.upload(12L, file("big.png", "image/png", sized(1, 8001))))
+                .isInstanceOfSatisfying(ApiException.class, code(ErrorCode.VALIDATION_FAILED));
+        assertThat(pets.get(12L).getPhotoUrl()).isNull();
+
+        service.upload(12L, file("ok.png", "image/png", sized(8000, 1)));
+        assertThat(pets.get(12L).getPhotoUrl()).isNotNull();
+    }
+
+    @Test
+    void 저장한_JPEG에는_EXIF가_없고_방향값은_픽셀에_반영된다() throws IOException {
+        byte[] upload = withExif(image("jpg"), 6);
+        assertThat(PetPhotoService.jpegOrientation(upload)).isEqualTo(6);
+
+        service.upload(12L, file("a.jpg", "image/jpeg", upload));
+
+        byte[] stored = Files.readAllBytes(photos().resolve(pets.get(12L).getPhotoUrl()));
+        assertThat(new String(stored, StandardCharsets.ISO_8859_1)).doesNotContain("Exif").doesNotContain("GPSX");
+        assertThat(PetPhotoService.jpegOrientation(stored)).isEqualTo(1);
+        BufferedImage img = ImageIO.read(new java.io.ByteArrayInputStream(stored));
+        assertThat(img.getWidth()).isEqualTo(3); // 4×3을 시계 방향 90도로 돌렸다
+        assertThat(img.getHeight()).isEqualTo(4);
+    }
 }

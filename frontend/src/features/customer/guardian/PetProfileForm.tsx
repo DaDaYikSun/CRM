@@ -8,6 +8,8 @@ import { TextField } from "@/components/ui/TextField";
 import fieldStyles from "@/components/ui/Field.module.css";
 import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
 import { saveFailure } from "@/lib/api/failure";
+import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
+import { VALUE_CHECK_MESSAGE } from "@/features/customer/register/registerRules";
 import {
   fetchBreeds,
   fetchCoatTypes,
@@ -27,6 +29,7 @@ import {
   insuranceFromSelect,
   insuranceToSelect,
   parseWeight,
+  photoInvalid,
   registrationNoChange,
 } from "./guardianRules";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
@@ -41,6 +44,13 @@ export interface PetProfileValues {
   registrationNo: string | null;
   hasPetInsurance: boolean | null;
   photoUrl: string | null;
+}
+
+/** 아이 상세 응답에서 폼이 쓰는 값만 뽑는다 (S-07 카드 · 응답 유실 뒤 다시 읽기가 같이 쓴다) */
+export function toProfileValues(pet: PetDetailResponse["pet"]): PetProfileValues {
+  return { petId: pet.petId, name: pet.name, birthDate: pet.birthDate, breedId: pet.breed.id,
+    coatTypeId: pet.coatType.id, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
+    hasPetInsurance: pet.hasPetInsurance, photoUrl: pet.photoUrl };
 }
 
 // S-07 아이 프로필 수정 폼 (#151, FR-CUS-008). #149의 pets/[id] 프로필 카드의 [수정] 버튼이 이 폼을 연다 (붙이는 일은 #149 머지 뒤).
@@ -71,6 +81,7 @@ export function PetProfileForm({
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const photoId = useId();
   const key = useRef<string | null>(null);
   const keyBody = useRef<string | null>(null);
@@ -119,6 +130,8 @@ export function PetProfileForm({
     }
     setSaving(true);
     setError(null);
+    setPhotoError(null);
+    let step: "profile" | "photo" = "profile";
     try {
       if (sendPatch) {
         // 응답을 잃은 뒤 내용을 고쳐 다시 보내면 옛 응답이 돌아오지 않게, 본문이 바뀌면 키를 새로 만든다
@@ -133,13 +146,24 @@ export function PetProfileForm({
         setBirthTouched(false);
       }
       if (photo) {
+        step = "photo";
         photoKey.current ??= newIdempotencyKey();
         await uploadPetPhoto(pet.petId, photo, { idempotencyKey: photoKey.current });
         photoKey.current = null;
       }
       onSaved(PET_SAVED_TOAST);
     } catch (e) {
-      setError(saveFailure(e).message);
+      const failure = saveFailure(e);
+      // 프로필은 저장되고 사진만 실패하면 사진 칸 아래에 보여 무엇이 안 됐는지 알게 한다
+      // [?] '사진만 실패' 전용 문구가 정책 4-2에 없어 저장 실패 문구를 쓴다 (정책 담당에게 물음, #322)
+      if (step === "photo") setPhotoError(failure.message);
+      else setError(failure.message);
+      // 프로필 응답을 잃으면 서버에 저장됐을 수 있다. 비교 기준을 서버 값으로 다시 읽어, 되돌린 칸이 '변경 없음'으로 빠지지 않게 한다
+      if (step === "profile" && failure.retry) {
+        fetchPetDetail(pet.petId)
+          .then((d) => { base.current = toProfileValues(d.pet); })
+          .catch(() => {}); // 다시 읽기도 실패하면 기준을 그대로 둔다. 다음 저장 실패 때 또 읽는다
+      }
     } finally {
       setSaving(false);
     }
@@ -183,8 +207,22 @@ export function PetProfileForm({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={pet.photoUrl} alt={`${pet.name} 사진`} width={120} />
         )}
-        <input id={photoId} type="file" accept={PHOTO_ACCEPT}
-          onChange={(event) => { setPhoto(event.target.files?.[0] ?? null); photoKey.current = null; }} />
+        <input id={photoId} type="file" accept={PHOTO_ACCEPT} aria-invalid={photoError ? true : undefined}
+          aria-describedby={photoError ? `${photoId}-error` : undefined}
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null;
+            photoKey.current = null;
+            // JPG · PNG · 5MB를 먼저 본다. 큰 파일이 연결 끊김(저장 실패 문구)으로 보이지 않게 (POL-REG-007, #322)
+            if (file && photoInvalid(file)) {
+              event.target.value = "";
+              setPhoto(null);
+              setPhotoError(VALUE_CHECK_MESSAGE);
+              return;
+            }
+            setPhoto(file);
+            setPhotoError(null);
+          }} />
+        {photoError && <p id={`${photoId}-error`} className={fieldStyles.error}>{photoError}</p>}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
       <Button variant="ghost" onClick={() => confirmLeave(onCancel)} disabled={saving}>취소</Button>

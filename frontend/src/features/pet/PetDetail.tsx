@@ -12,7 +12,7 @@ import { confirmPhone } from "@/lib/api/customer";
 import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
 import { useSave } from "@/lib/hooks/useSave";
 import { todayKst } from "@/lib/utils/date";
-import { PetProfileForm } from "@/features/customer/guardian/PetProfileForm";
+import { PetProfileForm, toProfileValues } from "@/features/customer/guardian/PetProfileForm";
 import { TAG_LABELS, holdLabel, insuranceLabel } from "@/features/customer/guardian/guardianRules";
 import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
@@ -88,11 +88,9 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       <section className={`${styles.card} ${rainbow ? styles.rainbow : ""}`} aria-label="프로필">
         {editing ? (
           <PetProfileForm
-            pet={{ petId: pet.petId, name: pet.name, birthDate: pet.birthDate, breedId: pet.breed.id,
-              coatTypeId: pet.coatType.id, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
-              hasPetInsurance: pet.hasPetInsurance, photoUrl: pet.photoUrl }}
+            pet={toProfileValues(pet)}
             onSaved={(message) => { setEditing(false); setToast(message); load(); }}
-            onCancel={() => setEditing(false)}
+            onCancel={() => { setEditing(false); load(); }} // 프로필만 저장되고 사진이 실패한 뒤 [취소]해도 카드가 서버 값과 같게 (#322)
           />
         ) : (
           <>

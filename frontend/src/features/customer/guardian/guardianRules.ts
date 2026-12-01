@@ -104,6 +104,13 @@ export const REGISTRATION_NO_MAX = 20;
 
 /** 사진으로 받는 형식: JPG · PNG (POL-REG-007). 서버도 확장자 · 형식 · 내용을 본다 */
 export const PHOTO_ACCEPT = "image/jpeg,image/png";
+/** POL-REG-007 고정값 5MB. 서버도 같은 값으로 막는다 (spring.servlet.multipart.max-file-size) */
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+/** 올리기 전에 화면이 먼저 막는다: JPG · PNG가 아니거나 5MB를 넘으면 true (#322). 한 변 8000px은 서버가 본다 */
+export function photoInvalid(file: { type: string; size: number }): boolean {
+  return !PHOTO_ACCEPT.split(",").includes(file.type) || file.size > PHOTO_MAX_BYTES;
+}
 
 /** 펫보험 칸. Select의 빈 값("")이 모름(null, DB 설계 4-3) */
 export const INSURANCE_UNKNOWN_LABEL = "모름";
