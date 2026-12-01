@@ -22,9 +22,15 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,6 +40,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import com.dadayiksun.crm.auth.domain.CurrentStaff;
 import com.dadayiksun.crm.auth.domain.Role;
+import com.dadayiksun.crm.CrmApplication;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.JdbcContactLogRepository;
@@ -57,8 +64,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  */
 @Tag("db")
 @EnabledIf("com.dadayiksun.crm.support.TestDatabase#available")
-@SpringBootTest
+@SpringBootTest(classes = {ContactTransactionDbTest.App.class, ContactTransactionDbTest.Config.class})
 class ContactTransactionDbTest {
+
+    /**
+     * 앱 전체를 띄우되, 테스트 폴더의 시험용 빈(다른 테스트 안의 Controller, @Configuration, {@code ProbeController})은 뺀다.
+     * 기본 스캔은 테스트 클래스도 줍는데, ProbeController가 {@code POST /api/contacts}를 겹쳐 앱이 뜨지 않았다
+     * (Ambiguous mapping, PR #309 첫 실제 실행). 그래서 CrmApplication과 같은 설정을 쓰고 스캔에서 시험용만 거른다
+     */
+    @Configuration(proxyBeanMethods = false) // @SpringBootConfiguration이면 같은 패키지 아래 슬라이스 테스트(@WebMvcTest)가 이것을 앱 설정으로 집는다
+    @EnableAutoConfiguration
+    @AutoConfigurationPackage(basePackageClasses = CrmApplication.class) // JPA 엔티티 · Repository를 앱 전체 패키지에서 찾게 (이 클래스는 contact 패키지 안에 있다)
+    @ConfigurationPropertiesScan(basePackageClasses = CrmApplication.class)
+    @ComponentScan(basePackageClasses = CrmApplication.class, excludeFilters = {
+            @ComponentScan.Filter(type = FilterType.REGEX, pattern = {".*Test\\$.*", ".*\\.ProbeController"}),
+            @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = CrmApplication.class)})
+    static class App {
+    }
 
     /** 미용 예정일. 이 날 1일차, 다음 날 2일차 '전화 안 받음' */
     private static final LocalDate DUE = LocalDate.of(2026, 12, 1);
@@ -106,8 +128,8 @@ class ContactTransactionDbTest {
 
     @BeforeEach
     void setUp() {
-        logs.failMockSms = false;
-        logs.failMarkConverted = false;
+        FailingContactLogRepository.failMockSms = false;
+        FailingContactLogRepository.failMarkConverted = false;
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         // 비밀번호 해시 자리는 로그인하지 않는 테스트용 값 (실제 비밀번호 아님)
         staffId = insert("INSERT INTO staff (login_id, password_hash, name, role) VALUES (?, 'not-a-hash', '테스트직원', 'DESK')",
@@ -130,8 +152,8 @@ class ContactTransactionDbTest {
 
     @AfterEach
     void resetFailures() {
-        logs.failMockSms = false;
-        logs.failMarkConverted = false;
+        FailingContactLogRepository.failMockSms = false;
+        FailingContactLogRepository.failMarkConverted = false;
     }
 
     // ---------------------------------------------------------------- 연락 저장 + 2일차 모의 발송 (K21)
@@ -154,7 +176,8 @@ class ContactTransactionDbTest {
                         tuple("SMS", null, true));
         Map<String, Object> sms = rows.get(2);
         assertThat(sms.get("sms_template")).isEqualTo("GROOMING");
-        assertThat((String) sms.get("sms_body")).contains("보리").contains(DUE.toString()).doesNotContain("{");
+        // {예정일}은 정책 4-3 형식 'M월 D일' (#227, #180 MessageRenderer). 지난 예정일이라 '(지남)'이 붙는다
+        assertThat((String) sms.get("sms_body")).contains("보리").contains(DUE.getMonthValue() + "월 " + DUE.getDayOfMonth() + "일").doesNotContain("{");
         // 모의 발송 행은 2일차 연락 행과 같은 묶음 · 같은 시각 (MockSmsWriter)
         assertThat(sms.get("contact_group_id")).isEqualTo(rows.get(1).get("contact_group_id"));
         assertThat(sms.get("contacted_at")).isEqualTo(rows.get(1).get("contacted_at"));
@@ -164,7 +187,7 @@ class ContactTransactionDbTest {
     void 모의_발송_INSERT가_실패하면_그날_연락_결과와_주기_연락_상태가_모두_되돌아간다() {
         noAnswerOn(DUE);
         Map<String, Object> before = schedule();
-        logs.failMockSms = true;
+        FailingContactLogRepository.failMockSms = true;
 
         clock.set(DUE.plusDays(1).atTime(10, 0));
         assertThatThrownBy(() -> contacts.save(noAnswer(), staffId))
@@ -180,7 +203,7 @@ class ContactTransactionDbTest {
         assertThat(after.get("next_contact_date")).isEqualTo(before.get("next_contact_date"));
 
         // 되돌린 뒤 다시 저장하면 정상으로 끝난다 (POL-ERR-002: 실패 뒤 다시 저장 가능)
-        logs.failMockSms = false;
+        FailingContactLogRepository.failMockSms = false;
         contacts.save(noAnswer(), staffId);
         assertThat(schedule().get("contact_state")).isEqualTo("CLOSED");
         assertThat(contactRows()).hasSize(3);
@@ -224,7 +247,7 @@ class ContactTransactionDbTest {
     @Test
     void 전환_표시가_실패하면_방문_저장과_주기_완료도_되돌아간다() {
         noAnswerOn(DUE);
-        logs.failMarkConverted = true;
+        FailingContactLogRepository.failMarkConverted = true;
 
         clock.set(DUE.plusDays(3).atTime(15, 0));
         assertThatThrownBy(() -> visits.record(petId, groomingVisit(DUE.plusDays(3)), new CurrentStaff(staffId, Role.DESK)))
@@ -303,8 +326,9 @@ class ContactTransactionDbTest {
      */
     static class FailingContactLogRepository extends JdbcContactLogRepository {
 
-        volatile boolean failMockSms;
-        volatile boolean failMarkConverted;
+        // static: @Repository 예외 변환 프록시(CGLIB)가 이 빈을 감싸, 인스턴스 필드를 켜면 프록시 쪽만 바뀌고 원본은 그대로였다 (PR #309 첫 실제 실행)
+        static volatile boolean failMockSms;
+        static volatile boolean failMarkConverted;
 
         FailingContactLogRepository(JdbcTemplate jdbc) {
             super(jdbc);
