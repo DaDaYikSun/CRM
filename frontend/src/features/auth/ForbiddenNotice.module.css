@@ -11,7 +11,7 @@
   align-items: center;
   gap: var(--spacing-14);
   max-width: 460px;
-  padding: 36px var(--spacing-32);
+  padding: var(--spacing-32); /* 캔버스 36px → 가까운 간격 토큰 (TKN-P01) */
   background: var(--bg-surface);
   border-radius: var(--radius-20);
   box-shadow: var(--shadow-card);
