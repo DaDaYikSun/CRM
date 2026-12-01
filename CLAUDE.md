@@ -47,7 +47,7 @@
 
 ## 문서를 쓸 때
 
-- 파일 이름 `문서 이름(YYYY-MM-DD).md`. 기획은 `docs/planning/`, 설계는 `docs/design/`, 이슈 초안은 `docs/issues/`.
+- 파일 이름 `문서 이름(YYYY-MM-DD).md`. 기획은 `docs/planning/`, 설계는 `docs/design/`, 이슈 초안은 `docs/issues/`, 테스트 기록(사용성 테스트 · 시연 대본)은 `docs/test/`.
 - 문서 머리 표의 '수정' 칸에 날짜와 고친 내용을 한 줄 더한다.
 - 문장은 짧은 한국어 평서문.
 - **문서는 담당자만 고친다** (담당 표: CONTRIBUTING.md 6-1). 사용자가 담당이 아닌 문서를 고쳐야 하면 직접 고치지 말고, 고칠 곳 · 근거를 적고 담당자를 @멘션 · Assignee로 넣은 이슈를 만든다. 한 이슈에는 한 담당자 문서만.
