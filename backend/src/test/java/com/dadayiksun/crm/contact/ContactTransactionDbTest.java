@@ -389,10 +389,6 @@ class ContactTransactionDbTest {
         }
     }
 
-    /**
-     * 수정 트랜잭션이 주기 잠금(FOR UPDATE OF s)에서 실제로 멈출 때까지 기다린다. 10초 안에 안 되면 실패.
-     * 아직 시작하지 않은 작업을 '기다리는 중'으로 착각하지 않게 sleep 대신 InnoDB 상태를 본다 (PROCESS 권한 필요)
-     */
     /** 수정 작업을 돌리는 스레드의 호출 스택 (어디서 멈췄는지 보려고) */
     private static String editThreads() {
         StringBuilder b = new StringBuilder();
@@ -406,6 +402,11 @@ class ContactTransactionDbTest {
         return b.length() == 0 ? "(수정 작업 스레드 없음)" : b.toString();
     }
 
+    /**
+     * 수정 트랜잭션이 주기 잠금 쿼리(FOR UPDATE OF s)를 서버에서 실행하며 멈출 때까지 기다린다. 10초 안에 안 되면 실패.
+     * 아직 시작하지 않은 작업을 '기다리는 중'으로 착각하지 않게 sleep 대신 서버의 실행 중 쿼리(processlist)를 본다
+     * (PROCESS 권한 필요). innodb_trx의 LOCK WAIT는 CI MySQL 8.0에서 이 대기를 보이지 않아 processlist를 쓴다
+     */
     private void awaitScheduleLockWait(CompletableFuture<?> edit) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
@@ -418,16 +419,17 @@ class ContactTransactionDbTest {
                 }
             }
             Integer waiting = jdbc.queryForObject("""
-                    SELECT COUNT(*) FROM information_schema.innodb_trx
-                     WHERE trx_state = 'LOCK WAIT' AND trx_query LIKE '%FOR UPDATE OF s%'
+                    SELECT COUNT(*) FROM information_schema.processlist
+                     WHERE command = 'Query' AND info LIKE '%FOR UPDATE OF s%' AND info NOT LIKE '%processlist%'
                     """, Integer.class);
             if (waiting != null && waiting > 0) {
                 return;
             }
             Thread.sleep(50);
         }
-        throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다. innodb_trx: "
-                + jdbc.queryForList("SELECT trx_state, trx_query FROM information_schema.innodb_trx") + "\n" + editThreads());
+        throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다. processlist: "
+                + jdbc.queryForList("SELECT id, command, state, info FROM information_schema.processlist")
+                + "\n" + editThreads());
     }
 
     // ---------------------------------------------------------------- 도움 함수
