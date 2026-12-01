@@ -106,6 +106,8 @@ export const REGISTRATION_NO_MAX = 20;
 export const PHOTO_ACCEPT = "image/jpeg,image/png";
 /** POL-REG-007 고정값 5MB. 서버도 같은 값으로 막는다 (spring.servlet.multipart.max-file-size) */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+/** 정책 4-2 '사진 올리기 실패 (프로필은 저장했을 때, S-07)'. 네트워크 · 서버 오류일 때만 (#347) */
+export const PHOTO_UPLOAD_FAILED = "아이 정보는 저장했습니다. 사진은 올리지 못했습니다. 사진을 다시 골라 저장해 주세요.";
 
 /** 올리기 전에 화면이 먼저 막는다: JPG · PNG가 아니거나 5MB를 넘으면 true (#322). 한 변 8000px은 서버가 본다 */
 export function photoInvalid(file: { type: string; size: number }): boolean {

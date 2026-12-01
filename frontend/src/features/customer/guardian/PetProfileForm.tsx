@@ -25,6 +25,7 @@ import {
   INSURANCE_UNKNOWN_LABEL,
   PET_SAVED_TOAST,
   PHOTO_ACCEPT,
+  PHOTO_UPLOAD_FAILED,
   REGISTRATION_NO_MAX,
   insuranceFromSelect,
   insuranceToSelect,
@@ -178,9 +179,12 @@ export function PetProfileForm({
       onSaved(PET_SAVED_TOAST);
     } catch (e) {
       const failure = saveFailure(e);
-      // 프로필은 저장되고 사진만 실패하면 사진 칸 아래에 보여 무엇이 안 됐는지 알게 한다
-      // [?] '사진만 실패' 전용 문구가 정책 4-2에 없어 저장 실패 문구를 쓴다 (정책 담당에게 물음, #322)
-      if (step === "photo") setPhotoError(failure.message);
+      // 프로필은 저장되고 사진만 실패하면 사진 칸 아래에 (정책 4-2, #347): 네트워크 · 서버 오류는 '사진 올리기 실패',
+      // 서버가 형식 · 5MB · 한 변 8000px로 거절하면 '입력 값 오류', 그 밖(권한 없음 등)은 서버 문구
+      if (step === "photo") {
+        const rejected = e instanceof ApiError && e.code === "VALIDATION_FAILED";
+        setPhotoError(failure.retry ? PHOTO_UPLOAD_FAILED : rejected ? VALUE_CHECK_MESSAGE : failure.message);
+      }
       else setError(failure.message);
       // 프로필 응답을 잃으면 서버에 저장됐을 수 있다. 비교 기준을 서버 값으로 다시 읽어, 되돌린 칸이 '변경 없음'으로 빠지지 않게 한다
       // 끝날 때까지 saving을 유지해 다음 저장을 막는다
