@@ -55,15 +55,6 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      # 러너의 Docker Engine 29+는 API 1.44 미만을 거절한다. Spring Boot 3.4.5가 고르는 Testcontainers 1.20.6은
-      # 낮은 API로 붙어 도커를 '없음'으로 보고 DB 테스트를 건너뛴다. 러너 도커만 낮은 API도 받게 한다
-      - name: 도커 API 하한 낮추기 (Testcontainers 1.20.x)
-        run: |
-          sudo mkdir -p /etc/systemd/system/docker.service.d
-          printf '[Service]\nEnvironment=DOCKER_MIN_API_VERSION=1.24\n' | sudo tee /etc/systemd/system/docker.service.d/min-api.conf
-          sudo systemctl daemon-reload
-          sudo systemctl restart docker
-          docker version
       - name: ./gradlew test
         run: ./gradlew test
       # 도커를 못 찾으면 DB 테스트가 조용히 skipped로 끝난다. CI에서는 실제로 돌았는지 확인한다 (#234)
