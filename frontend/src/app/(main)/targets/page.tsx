@@ -120,9 +120,10 @@ function Targets() {
           </div>
         </>
       )}
-      {(data ? data.total > 0 : prev !== null) && (
+      {/* 범위 밖 쪽 · 조회 실패 · 전체 0건이어도 2쪽 이상이면 [이전]을 남긴다 (#326) */}
+      {(prev !== null || (data !== null && data.total > 0)) && (
         <nav className={styles.pager} aria-label="페이지">
-          {data && <span>{pagerSummary(data)}</span>}
+          {data && data.total > 0 && <span>{pagerSummary(data)}</span>}
           {prev !== null && <Link href={href(tab, prev)}>이전</Link>}
           {data && hasRows && data.page * data.size < data.total && <Link href={href(tab, data.page + 1)}>다음</Link>}
         </nav>
