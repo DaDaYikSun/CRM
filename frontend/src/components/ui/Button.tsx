@@ -9,6 +9,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
+/** 버튼 모양을 링크(<Link>)에 입힐 때 (권한 없음 [대시보드로 가기], #381) */
+export function buttonClassName(variant: ButtonProps["variant"] = "primary", size: ButtonProps["size"] = "md"): string {
+  return `${styles.button} ${styles[variant]} ${styles[size]}`;
+}
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -19,7 +24,7 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const classes = [styles.button, styles[variant], styles[size], className].filter(Boolean).join(" ");
+  const classes = [buttonClassName(variant, size), className].filter(Boolean).join(" ");
   return (
     <button {...rest} type={type} className={classes} disabled={disabled || loading} aria-busy={loading || undefined}>
       {children}

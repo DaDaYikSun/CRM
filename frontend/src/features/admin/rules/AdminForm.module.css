@@ -32,7 +32,6 @@
 .card {
   overflow-x: auto;
   background: var(--bg-surface);
-  border: 1px solid var(--border-default);
   border-radius: var(--radius-18);
   box-shadow: var(--shadow-card);
 }

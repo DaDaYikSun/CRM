@@ -22,6 +22,14 @@ body {
   line-height: var(--line-height);
 }
 
+/* 화면 제목 (디자인 캔버스 h1). 여백은 화면마다 그대로 둔다 */
+h1 {
+  font-size: var(--font-size-28);
+  font-weight: var(--font-bold);
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
 a {
   color: var(--text-link);
 }
