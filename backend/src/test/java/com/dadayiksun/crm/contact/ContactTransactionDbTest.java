@@ -46,6 +46,8 @@ import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.JdbcContactLogRepository;
 import com.dadayiksun.crm.contact.service.ContactSaveService;
 import com.dadayiksun.crm.support.TestDatabase;
+import com.dadayiksun.crm.target.domain.TargetCandidate;
+import com.dadayiksun.crm.target.repository.TargetCandidateQuery;
 import com.dadayiksun.crm.visit.dto.RecordVisitRequest;
 import com.dadayiksun.crm.visit.service.VisitService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,6 +59,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * <ul>
  *   <li>K21: 연락 결과 저장 + 2일차 모의 발송 기록은 한 트랜잭션. 모의 발송 INSERT가 실패하면 연락 결과 행 · 주기 연락 상태도 남지 않는다</li>
  *   <li>K13: '방문 기록됨' → cycle 주기 완료(DONE) → contact 전환 표시가 한 트랜잭션에서 순서대로 돈다. 전환 표시가 실패하면 방문 저장도 되돌아간다</li>
+ *   <li>#326: S-03 '처리됨' 줄은 같은 시각의 모의 발송 행보다 결과 행을 보인다 (FR-TGT-004)</li>
  * </ul>
  *
  * 실패는 가짜 예외가 아니라 DB가 낸 오류로 만든다: 없는 schedule · visit ID를 넣어 외래 키 위반을 일으킨다 ({@link FailingContactLogRepository}).
@@ -120,6 +123,8 @@ class ContactTransactionDbTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private TargetCandidateQuery targets;
 
     private long staffId;
     private long guardianId;
@@ -260,6 +265,19 @@ class ContactTransactionDbTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM schedule WHERE pet_id = ?", Integer.class, petId))
                 .isEqualTo(1);
         assertThat(contactRows()).noneMatch(r -> bool(r.get("is_converted")));
+    }
+
+    // ---------------------------------------------------------------- '처리됨' 줄 (FR-TGT-004, #326)
+
+    @Test
+    void 같은_시각에_결과_행과_모의_발송_행이_있으면_처리됨에는_결과_행이_보인다() {
+        noAnswerOn(DUE);
+        noAnswerOn(DUE.plusDays(1)); // 2일차 전화 행과 모의 발송 행(result NULL)이 같은 시각, 문자 행 ID가 더 크다
+
+        TargetCandidate line = targets.findOpenCandidates(DUE.plusDays(1), DUE.plusDays(7)).stream()
+                .filter(c -> c.scheduleId() == scheduleId).findFirst().orElseThrow();
+        assertThat(line.lastToday().method()).isEqualTo("PHONE");
+        assertThat(line.lastToday().result()).isEqualTo("NO_ANSWER");
     }
 
     // ---------------------------------------------------------------- 도움 함수
