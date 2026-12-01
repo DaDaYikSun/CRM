@@ -30,7 +30,7 @@ export function LogoutButton() {
           {error}
         </span>
       )}
-      <Button variant="ghost" size="sm" loading={loading} onClick={onClick}>
+      <Button variant="ghost" loading={loading} onClick={onClick}>
         로그아웃
       </Button>
     </>

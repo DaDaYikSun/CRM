@@ -1,6 +1,7 @@
 .shell {
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  /* 사이드바 카드 바깥 왼쪽 여백 16px만큼 넓힌다 (Sidebar.module.css) */
+  grid-template-columns: calc(var(--sidebar-width) + var(--spacing-16)) minmax(0, 1fr);
   min-height: 100vh;
 }
 

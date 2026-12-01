@@ -10,7 +10,8 @@ import { SESSION_COOKIE } from "@/features/auth/returnTo";
 // - 새 비밀번호를 정해야 하면 /login의 새 비밀번호 카드로 (#150)
 // - 역할이 못 여는 주소면 권한 없음 안내 화면(/forbidden)을 같은 주소로 보여 준다
 // 안내용이다. API는 서버가 따로 막는다 (NFR-SEC-002).
-export const config = { matcher: ["/((?!api|_next|login|favicon.ico).*)"] };
+// brand/는 로그인 화면에서도 보이는 마크 이미지(public/brand, #381)라 로그인 없이 연다
+export const config = { matcher: ["/((?!api|_next|login|favicon.ico|brand/).*)"] };
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8080";
 
