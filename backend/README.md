@@ -55,6 +55,7 @@ TEST_DB_URL="jdbc:mysql://localhost:3306/vet_crm_test" TEST_DB_USERNAME=crm TEST
 - 둘 다 없으면 이 테스트는 건너뛴다(skipped). 그래서 `./gradlew test`는 도커 없는 PC에서도 통과한다. 결과에 skipped로 보이면 실제로 돈 것이 아니다.
 - 테스트는 행을 지우지 않고, 테스트마다 새 보호자 · 아이 · 주기를 만들어 그 ID로만 확인한다. 로컬 스키마에는 테스트 행이 쌓이니 가끔 지우고 다시 만든다.
 - `--rerun`: 환경 변수만 바꾸면 Gradle이 지난 결과를 다시 쓰므로 붙인다.
+- `*DbTest` 조회 테스트(#325)는 `support/RealDbTest`를 상속해 같은 앱 설정 · 행 만들기 도움 함수를 쓴다: 번호 오류 모음(`WrongNumberQueryDbTest`), 대상 후보의 오늘 처리(`TargetCandidateQueryDbTest`), 전환 지우기 · 같은 집 주기 · 연락 수정 잠금(`ContactRepositoryDbTest`), 문자 문구 잠금 읽기(`MessageTemplateServiceDbTest`). 잠금은 다른 연결에서 `FOR UPDATE NOWAIT`로 잠가 보아 확인한다.
 
 ## 규칙
 
