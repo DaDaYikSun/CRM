@@ -12,6 +12,7 @@ public enum ErrorCode {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, null),
     PASSWORD_RULE(HttpStatus.BAD_REQUEST, "비밀번호는 8자 이상, 영문과 숫자를 섞어 주세요."),
     RULE_VALUE_INVALID(HttpStatus.BAD_REQUEST, "값이 비었거나 0 이하라 저장하지 못했습니다. 1 이상의 숫자를 입력해 주세요."),
+    RULE_AGE_RANGE_INVALID(HttpStatus.BAD_REQUEST, "끝 나이가 시작 나이보다 커야 저장할 수 있습니다. 끝 나이를 다시 입력해 주세요."),
     TEMPLATE_PLACEHOLDER_MISSING(HttpStatus.BAD_REQUEST, "필수 칸이 빠져 저장하지 못했습니다. 문구에 '{아이 이름}'과 '{예정일}'을 넣어 주세요."),
     REPORT_SECTION_REQUIRED(HttpStatus.BAD_REQUEST, "고른 항목이 없어 저장하지 못했습니다. 리포트에 담을 항목을 하나 이상 골라 주세요."),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 맞지 않습니다."),
