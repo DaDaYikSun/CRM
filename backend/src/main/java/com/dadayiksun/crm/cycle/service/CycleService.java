@@ -30,7 +30,7 @@ import com.dadayiksun.crm.cycle.repository.ScheduleRepository;
  *
  * <ul>
  *   <li>새 주기를 만들 때 그때의 누락 기준(MISS_THRESHOLD_DAYS)을 행에 복사한다. 설정을 바꿔도 이미 열린 주기는 그대로 (POL-MISS-001)</li>
- *   <li>다시 계산은 예정일이 오늘 이후 · 당일인 OPEN 행만 고친다. 지난 행 · 누락 판정 · 완료 행은 그대로 (POL-CYC-005).
+ *   <li>다시 계산은 예정일이 오늘보다 뒤인 OPEN 행만 고친다 (오늘은 이미 온 것, POL-CYC-005, #338). 지난 행 · 누락 판정 · 완료 행은 그대로 (POL-CYC-005).
  *       다시 계산한 예정일이 지난 날짜면 오늘로 올린다 (PR #202 리뷰 결정)</li>
  *   <li>규칙이 없어진 접종 종류 · 무지개다리 아이의 아직 오지 않은 OPEN 행은 VOID (DB 설계 5-1)</li>
  * </ul>
@@ -51,7 +51,7 @@ public class CycleService {
         this.clock = clock;
     }
 
-    /** '아이 등록됨' 뒤 첫 예정 일정 (접종 종류마다 + 미용) */
+    /** '아이 등록됨' 뒤 첫 예정 일정 (접종 종류마다. 미용은 미용 기록이 있을 때만, POL-CYC-002) */
     public void createInitialSchedules(long petId) {
         source.petProfile(petId).filter(PetProfile::active).ifPresent(pet -> plan(pet, false, null));
     }
