@@ -21,6 +21,7 @@ backend/
 │     (업무 패키지 안은 controller / service / repository / domain / dto)
 ├─ src/main/resources/
 │  ├─ application.yml              공통 설정 (비밀값 없음)
+│  ├─ application-prod.yml         배포(Railway) 프로필: PHOTO_DIR 필수 (#316, 아래 '배포 체크리스트')
 │  ├─ application-local.yml        각자 PC용, 커밋 금지 (.gitignore)
 │  └─ db/migration/                V1__init.sql(= docs/design/DDL), V2__seed_base.sql(기본 데이터)
 ├─ src/test/java/...               업무 패키지와 같은 구조
@@ -55,6 +56,30 @@ TEST_DB_URL="jdbc:mysql://localhost:3306/vet_crm_test" TEST_DB_USERNAME=crm TEST
 - 둘 다 없으면 이 테스트는 건너뛴다(skipped). 그래서 `./gradlew test`는 도커 없는 PC에서도 통과한다. 결과에 skipped로 보이면 실제로 돈 것이 아니다.
 - 테스트는 행을 지우지 않고, 테스트마다 새 보호자 · 아이 · 주기를 만들어 그 ID로만 확인한다. 로컬 스키마에는 테스트 행이 쌓이니 가끔 지우고 다시 만든다.
 - `--rerun`: 환경 변수만 바꾸면 Gradle이 지난 결과를 다시 쓰므로 붙인다.
+
+## 배포 체크리스트 (Railway, #316 · K1 · K11)
+
+배포는 `prod` 프로필로 켠다. 시연이면 `prod,demo`다 (더미 적재, #147). Railway 서비스 구성 · 배포 순서는 배포 이슈(#334)에서 이 절에 더한다.
+**비밀값은 Railway 변수에만 넣는다.** 이 파일 · 이슈 · PR에 값을 적지 않는다 (CLAUDE.md 8번).
+
+1. **사진 볼륨 (K11).** Spring 서비스에 Railway 볼륨을 붙이고, 마운트 경로(예: `/data/photos`)를 그대로 `PHOTO_DIR`에 넣는다.
+   - `prod`에서는 기본 폴더(`./data/photos`)를 쓰지 않는다 (`application-prod.yml`). 아래면 `PhotoDirGuard`가 이유를 적은 오류로 시작을 막는다: `PHOTO_DIR` 없음 · 빈 값, 절대 경로가 아님, 폴더가 없음(볼륨이 안 붙음), 쓸 수 없음.
+   - 볼륨 없이 컨테이너 안에 저장하면 다시 배포할 때 사진 파일이 사라지고, DB `pet.photo_url`에는 이름만 남아 사진이 404가 된다.
+2. **Spring 서비스 환경 변수**
+
+   | 변수 | 값 | 근거 |
+   | --- | --- | --- |
+   | `SPRING_PROFILES_ACTIVE` | `prod` (시연이면 `prod,demo`) | #316, #147 |
+   | `DB_URL` | Railway MySQL 주소 (`jdbc:mysql://…/vet_crm?characterEncoding=UTF-8&serverTimezone=Asia/Seoul`) | K1 |
+   | `DB_USERNAME` · `DB_PASSWORD` | Railway MySQL 계정 (비밀값) | K1 |
+   | `SEED_ADMIN_PASSWORD` · `SEED_DESK_PASSWORD` · `SEED_GROOMER_PASSWORD` | 시드 계정 비밀번호 (비밀값). 비우면 그 계정은 만들지 않는다 | POL-ACC-009 |
+   | `COOKIE_SECURE` | `true` | K2 · K19 |
+   | `PHOTO_DIR` | 볼륨 마운트 절대 경로 | K11, #316 |
+   | `DUMMY_STAFF_PASSWORD` | 시연(`demo`)일 때만. 더미 직원 비밀번호 (비밀값) | #147 |
+
+3. **Next.js 서비스 환경 변수:** `API_BASE_URL` = Spring 서비스 내부 주소 (rewrites로 같은 출처, K2).
+4. **MySQL:** 스키마 `vet_crm`을 utf8mb4 / utf8mb4_0900_ai_ci로 만든다. 테이블은 Flyway가 만든다.
+5. **배포 뒤 확인:** 로그에 `사진 폴더 확인 완료`가 찍힌다. 사진을 한 장 올리고 다시 배포한 뒤에도 그 사진이 보인다.
 
 ## 규칙
 
