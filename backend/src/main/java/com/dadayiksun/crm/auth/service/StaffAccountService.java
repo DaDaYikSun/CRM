@@ -12,6 +12,7 @@ import com.dadayiksun.crm.auth.domain.Role;
 import com.dadayiksun.crm.auth.domain.Staff;
 import com.dadayiksun.crm.auth.domain.StaffAccount;
 import com.dadayiksun.crm.auth.repository.StaffRepository;
+import com.dadayiksun.crm.common.audit.CurrentStaffAuditor;
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.time.KstClock;
@@ -32,13 +33,27 @@ public class StaffAccountService {
     private final PasswordEncoder passwordEncoder;
     private final StaffSessionTerminator sessionTerminator;
     private final KstClock clock;
+    private final CurrentStaffAuditor currentStaff;
 
     public StaffAccountService(StaffRepository staffRepository, PasswordEncoder passwordEncoder,
-            StaffSessionTerminator sessionTerminator, KstClock clock) {
+            StaffSessionTerminator sessionTerminator, KstClock clock, CurrentStaffAuditor currentStaff) {
         this.staffRepository = staffRepository;
         this.passwordEncoder = passwordEncoder;
         this.sessionTerminator = sessionTerminator;
         this.clock = clock;
+        this.currentStaff = currentStaff;
+    }
+
+    /**
+     * 관리자 본인 비활성화 · 역할 변경 · 비밀번호 초기화는 서버도 막는다: 403 FORBIDDEN, 정책 4-2 '권한 없음' 공통 문구
+     * (FR-ADM-001, NFR-SEC-002, API 설계 7장 12번, #327). 마지막 관리자 검사는 두지 않는다: 한 번에 한 요청이면 요청한 관리자가 활성으로 남는다.
+     * shortcut: 두 관리자가 서로를 동시에 비활성화하면 0명이 될 수 있다. 관리자가 여럿이 되면 마지막 활성 관리자 검사를 잠금과 함께 더한다
+     * 본인 비밀번호는 비밀번호 바꾸기(`POST /api/auth/password`)로 바꾼다.
+     */
+    private void rejectSelf(Long staffId) {
+        if (currentStaff.getCurrentAuditor().filter(staffId::equals).isPresent()) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +85,9 @@ public class StaffAccountService {
     @Transactional
     public void update(Long staffId, Role role, Boolean active) {
         Staff staff = staffRepository.findById(staffId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (role != null || active != null) {
+            rejectSelf(staffId);
+        }
         boolean endSessions = false;
         if (role != null && role != staff.role()) {
             staffRepository.updateRole(staffId, role);
@@ -96,6 +114,7 @@ public class StaffAccountService {
     @Transactional
     public String resetPassword(Long staffId) {
         staffRepository.findById(staffId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        rejectSelf(staffId);
         String tempPassword = PasswordRule.newTemporaryPassword();
         staffRepository.updatePassword(staffId, passwordEncoder.encode(tempPassword), true);
         sessionTerminator.terminateAll(staffId);

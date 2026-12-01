@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -17,6 +19,7 @@ import java.time.ZoneId;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -24,6 +27,7 @@ import com.dadayiksun.crm.auth.domain.PasswordRule;
 import com.dadayiksun.crm.auth.domain.Role;
 import com.dadayiksun.crm.auth.domain.Staff;
 import com.dadayiksun.crm.auth.repository.StaffRepository;
+import com.dadayiksun.crm.common.audit.CurrentStaffAuditor;
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.time.KstClock;
@@ -35,7 +39,13 @@ class StaffAccountServiceTest {
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final StaffSessionTerminator terminator = mock(StaffSessionTerminator.class);
     private final KstClock clock = new KstClock(Clock.fixed(Instant.parse("2026-11-27T00:00:00Z"), ZoneId.of("UTC")));
-    private final StaffAccountService service = new StaffAccountService(repo, encoder, terminator, clock);
+    private final CurrentStaffAuditor current = mock(CurrentStaffAuditor.class);
+    private final StaffAccountService service = new StaffAccountService(repo, encoder, terminator, clock, current);
+
+    @BeforeEach
+    void 로그인한_관리자는_1번() {
+        when(current.getCurrentAuditor()).thenReturn(Optional.of(1L));
+    }
 
     private static Staff desk(boolean active) {
         return new Staff(7L, "desk02", "hash", "새 데스크", Role.DESK, active, false);
@@ -126,5 +136,31 @@ class StaffAccountServiceTest {
                 .extracting(e -> ((ApiException) e).code()).isEqualTo(ErrorCode.NOT_FOUND);
         verify(repo, never()).updatePassword(any(), anyString(), eq(true));
         verify(terminator, never()).terminateAll(99L);
+    }
+
+    @Test
+    void 관리자_본인은_비활성화_역할_변경_비밀번호_초기화를_서버가_403으로_막는다() {
+        Staff me = new Staff(1L, "admin", "hash", "관리자", Role.ADMIN, true, false);
+        when(repo.findById(1L)).thenReturn(Optional.of(me));
+
+        assertThatThrownBy(() -> service.update(1L, null, false)).isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.FORBIDDEN));
+        assertThatThrownBy(() -> service.update(1L, Role.DESK, null)).isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.FORBIDDEN));
+        assertThatThrownBy(() -> service.resetPassword(1L)).isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.FORBIDDEN));
+
+        verify(repo, never()).deactivate(anyLong(), any());
+        verify(repo, never()).updateRole(anyLong(), any());
+        verify(repo, never()).updatePassword(anyLong(), anyString(), anyBoolean());
+        verify(terminator, never()).terminateAll(anyLong());
+    }
+
+    @Test
+    void 다른_직원은_그대로_고칠_수_있다() {
+        when(repo.findById(7L)).thenReturn(Optional.of(desk(true)));
+        service.update(7L, Role.GROOMER, false);
+        assertThat(service.resetPassword(7L)).isNotBlank();
+        verify(repo).updateRole(7L, Role.GROOMER);
     }
 }
