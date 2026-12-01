@@ -20,7 +20,7 @@ public record PageQuery(int page) {
     public static final int SIZE = 20;
 
     public static PageQuery parse(String raw) {
-        if (raw == null || raw.isBlank()) {
+        if (raw == null || raw.isBlank()) { // 빈 ?page=도 1쪽 (팀 결정 K25 ③, #331)
             return new PageQuery(1);
         }
         int page;

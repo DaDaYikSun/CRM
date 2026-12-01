@@ -57,6 +57,20 @@ class IdempotencyFilterTest {
     }
 
     @Test
+    void 비밀값_응답은_기억하지_않아_같은_키로_다시_오면_새로_처리한다() throws Exception {
+        // 임시 비밀번호 응답처럼 Controller가 DO_NOT_REMEMBER를 켜면 메모리에 남기지 않는다 (#331, K25)
+        chain = (req, res) -> {
+            req.setAttribute(IdempotencyFilter.DO_NOT_REMEMBER, true);
+            handled.incrementAndGet();
+            res.getOutputStream().write("{\"data\":{\"tempPassword\":\"x\"}}".getBytes(StandardCharsets.UTF_8));
+        };
+        send("POST", "/api/admin/staff/7/reset-password", "key-secret");
+        send("POST", "/api/admin/staff/7/reset-password", "key-secret");
+
+        assertThat(handled.get()).isEqualTo(2);
+    }
+
+    @Test
     void 키가_다르면_각각_처리() throws Exception {
         send("POST", "/api/pets/1/visits", "key-1");
         send("POST", "/api/pets/1/visits", "key-2");

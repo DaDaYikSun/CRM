@@ -2,6 +2,7 @@ package com.dadayiksun.crm.admin.controller;
 
 import java.util.List;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -20,7 +21,10 @@ import com.dadayiksun.crm.admin.dto.UpdateStaffRequest;
 import com.dadayiksun.crm.auth.access.AdminOnly;
 import com.dadayiksun.crm.auth.service.StaffAccountService;
 import com.dadayiksun.crm.common.response.ApiResponse;
+import com.dadayiksun.crm.common.web.IdempotencyFilter;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 /**
@@ -45,7 +49,9 @@ public class StaffAdminController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<CreateStaffResponse> create(@Valid @RequestBody CreateStaffRequest body) {
+    public ApiResponse<CreateStaffResponse> create(@Valid @RequestBody CreateStaffRequest body, HttpServletRequest request,
+                                                HttpServletResponse response) {
+        secretResponse(request, response);
         StaffAccountService.Created created = staffAccountService.create(body.loginId(), body.name(), body.role());
         return ApiResponse.of(new CreateStaffResponse(created.staffId(), created.tempPassword()));
     }
@@ -58,7 +64,18 @@ public class StaffAdminController {
 
     /** 비밀번호 초기화 (FR-ADM-007, #183). 임시 비밀번호는 이 응답에서만 한 번 보인다. */
     @PostMapping("/{staffId}/reset-password")
-    public ApiResponse<ResetPasswordResponse> resetPassword(@PathVariable Long staffId) {
+    public ApiResponse<ResetPasswordResponse> resetPassword(@PathVariable Long staffId, HttpServletRequest request,
+                                                       HttpServletResponse response) {
+        secretResponse(request, response);
         return ApiResponse.of(new ResetPasswordResponse(staffAccountService.resetPassword(staffId)));
+    }
+
+    /**
+     * 임시 비밀번호가 담긴 응답: 저장 두 번 막기가 메모리에 기억하지 않고, 브라우저 · 프록시도 저장하지 않게 한다 (#331, 팀 결정 K25).
+     * 관리자가 같은 키로 다시 보내면 새로 처리돼 비밀번호가 한 번 더 바뀐다. 마지막에 보인 값만 쓰면 된다
+     */
+    private static void secretResponse(HttpServletRequest request, HttpServletResponse response) {
+        request.setAttribute(IdempotencyFilter.DO_NOT_REMEMBER, true);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     }
 }
