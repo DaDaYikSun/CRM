@@ -17,6 +17,10 @@ repositories {
     mavenCentral()
 }
 
+// Spring Boot 3.4.5가 고르는 Testcontainers 1.20.6은 Docker Engine 29 이상(API 1.44 미만 거절)을 '도커 없음'으로 보고
+// DB 테스트를 조용히 건너뛴다. 1.21.4부터 새 도커에 붙는다 (#376, PR #365). 2.x는 모듈 이름이 바뀌어 1.21에 둔다
+ext['testcontainers.version'] = '1.21.4'
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
