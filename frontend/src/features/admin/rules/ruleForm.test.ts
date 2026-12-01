@@ -37,6 +37,10 @@ describe("ruleForm (B-02 · B-03, POL-ERR-006)", () => {
   });
 
   it("B-02 안내 · 확인 창 문구는 정책 4-2 · 4-4 그대로", () => {
+    expect(RULE_COPY.rulesConfirm).toBe(
+      "저장하면 이 규칙을 쓰는 아이들의 아직 오지 않은 예정일을 다시 계산합니다. 연락 대상 목록도 함께 바뀝니다. 저장할까요?",
+    );
+    expect(RULE_COPY.ageRangeInvalid).toBe("끝 나이가 시작 나이보다 커야 저장할 수 있습니다. 끝 나이를 다시 입력해 주세요.");
     expect(RULE_COPY.rulesGuide).toBe(
       "규칙을 바꾸면 아직 오지 않은 예정일만 다시 계산합니다. 지난 예정일과 누락 판정·통계는 그대로 둡니다. 단, '주요 접종' 표시를 바꾸면 통계만 다시 셉니다.",
     );

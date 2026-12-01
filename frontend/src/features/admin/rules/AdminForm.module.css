@@ -155,6 +155,9 @@
   flex-direction: column;
   gap: var(--spacing-16);
   width: min(440px, calc(100vw - var(--spacing-40)));
+  /* 확대해서 화면이 낮아져도 [취소] · [저장]까지 스크롤로 닿게 */
+  max-height: calc(100vh - var(--spacing-40));
+  overflow-y: auto;
   padding: var(--spacing-24);
   background: var(--bg-surface);
   border-radius: var(--radius-18);

@@ -200,7 +200,7 @@ export function RuleSettings() {
             tabIndex={-1}
             role="alertdialog"
             aria-modal="true"
-            aria-describedby="rule-settings-confirm"
+            aria-labelledby="rule-settings-confirm"
           >
             <p id="rule-settings-confirm" className={styles.dialogText}>
               {RULE_COPY.rulesConfirm}
