@@ -66,3 +66,8 @@ export function hasTrendData(weeks: TrendWeek[], distribution: { vaccine: VisitB
 export function weekLabel(weekStart: string): string {
   return weekStart.slice(5);
 }
+
+/** 점 이름(YYYY-MM-DD). 첫 점은 기간 시작일, 나머지는 그 주 월요일 (정책 7-3, #328 · #323) */
+export function pointName(weeks: TrendWeek[], i: number, from: string): string {
+  return i === 0 ? from : weeks[i].weekStart;
+}
