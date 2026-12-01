@@ -45,6 +45,16 @@ class ConversionRuleTest {
     }
 
     @Test
+    void 시각이_늦은_연락이_id가_작아도_시각으로_고른다() {
+        // 늦게 입력한 연락: 먼저 저장된 행(id 20)이 시각은 더 늦다. id가 아니라 시각이 먼저다 (#330, PR #225 리뷰)
+        List<ConversionRule.Contact> contacts = List.of(
+                new ConversionRule.Contact(20, LocalDateTime.of(2026, 11, 22, 10, 0)),
+                new ConversionRule.Contact(21, LocalDateTime.of(2026, 11, 21, 10, 0)));
+
+        assertThat(ConversionRule.convertedContact(contacts, DUE, 14, LocalDate.of(2026, 11, 25))).contains(20L);
+    }
+
+    @Test
     void 연락이_없으면_전환_없음() {
         assertThat(ConversionRule.convertedContact(List.of(), DUE, 14, LocalDate.of(2026, 11, 25))).isEmpty();
     }

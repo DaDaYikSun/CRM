@@ -226,6 +226,31 @@ class ContactTransactionDbTest {
         assertThat(contactRows()).hasSize(3);
     }
 
+    @Test
+    void 이미_저장된_긴_문구로_채운_문자가_1000자를_넘어도_2일차_연락_저장이_커밋된다() {
+        // #321: 검사 전에 저장된 채우기 전 1000자 문구 + 병원 이름 100자. 자르지 않으면 sms_body VARCHAR(1000) INSERT가 실패한다
+        String beforeBody = jdbc.queryForObject("SELECT body FROM message_template WHERE template_code = 'GROOMING'", String.class);
+        String beforeName = jdbc.queryForObject("SELECT setting_value FROM setting WHERE setting_key = 'HOSPITAL_NAME'", String.class);
+        try {
+            jdbc.update("UPDATE message_template SET body = ? WHERE template_code = 'GROOMING'",
+                    "{병원 이름}{아이 이름}{예정일}" + "나".repeat(981));
+            jdbc.update("UPDATE setting SET setting_value = ? WHERE setting_key = 'HOSPITAL_NAME'", "가".repeat(100));
+
+            noAnswerOn(DUE);
+            noAnswerOn(DUE.plusDays(1));
+
+            assertThat(schedule().get("contact_state")).isEqualTo("CLOSED");
+            List<Map<String, Object>> rows = contactRows();
+            assertThat(rows).hasSize(3);
+            String body = (String) rows.get(2).get("sms_body");
+            assertThat(body.codePointCount(0, body.length())).isEqualTo(1000);
+            assertThat(body).startsWith("가".repeat(100) + "보리");
+        } finally {
+            jdbc.update("UPDATE message_template SET body = ? WHERE template_code = 'GROOMING'", beforeBody);
+            jdbc.update("UPDATE setting SET setting_value = ? WHERE setting_key = 'HOSPITAL_NAME'", beforeName);
+        }
+    }
+
     // ---------------------------------------------------------------- 방문 → 주기 완료 → 전환 표시 (K13)
 
     @Test

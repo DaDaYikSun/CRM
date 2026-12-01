@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -82,8 +84,10 @@ class RoleAccessFilterTest {
 
     @Test
     void 인코딩한_주소로_관리자_규칙을_피할_수_없다() throws Exception {
-        mvc.perform(get("/api/%61dmin/ping").session(AuthTestSupport.session(Role.DESK)))
-                .andExpect(status().is4xxClientError());
+        // 문자열 주소는 MockMvc가 %를 다시 인코딩해(%2561) 없는 주소가 된다. URI로 보내야 %61 그대로 간다 (#330, PR #198 리뷰)
+        mvc.perform(get(URI.create("/api/%61dmin/ping")).session(AuthTestSupport.session(Role.DESK)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
     }
 
     @Test

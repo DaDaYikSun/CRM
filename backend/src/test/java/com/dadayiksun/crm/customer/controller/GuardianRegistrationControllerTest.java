@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -179,5 +180,26 @@ class GuardianRegistrationControllerTest {
         mvc.perform(get("/api/guardians/phone-check").session(session))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    /** 등록 API 3개는 미용사 세션으로 실제로 불러도 403 (POL-ACC-011, NFR-SEC-002, #330 · PR #191 리뷰) */
+    @Test
+    void 미용사는_번호_확인과_등록_두_가지가_모두_403() throws Exception {
+        session = AuthTestSupport.session(SEED_STAFF_ID, Role.GROOMER);
+        String addPet = """
+                { "pet": { "name": "콩이", "approxAge": { "months": 3 }, "breedId": 1, "coatTypeId": 3 } }
+                """;
+
+        mvc.perform(get("/api/guardians/phone-check").param("phone", "010-0000-0000").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        save("/api/guardians", VALID_BODY, "groomer-reg")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        save("/api/guardians/7/pets", addPet, "groomer-add")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        verifyNoInteractions(phoneCheck, registration);
     }
 }

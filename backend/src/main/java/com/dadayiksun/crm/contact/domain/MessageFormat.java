@@ -26,6 +26,21 @@ public final class MessageFormat {
     public static final String VACCINE = "VACCINE";
     public static final String GROOMING = "GROOMING";
 
+    /** 채운 문자의 최대 글자 수 (DB 4-11 contact_log.sms_body VARCHAR(1000)). 넘으면 모의 발송 INSERT가 실패한다 (#321) */
+    public static final int SMS_BODY_MAX = 1000;
+
+    // 칸마다 들어갈 수 있는 가장 긴 값의 글자 수 (#321). 문구를 저장할 때 이 값으로 채워 SMS_BODY_MAX를 넘는지 본다
+    /** {병원 이름}: DB 4-8 setting_value VARCHAR(100) (HospitalInfoService.VALUE_MAX) */
+    static final int HOSPITAL_NAME_MAX = 100;
+    /** {아이 이름}: DB pet.name VARCHAR(30) */
+    static final int PET_NAME_MAX = 30;
+    /** {접종 종류}: DB vaccine_type.name VARCHAR(50). 미용 문구는 빈 값 */
+    static final int VACCINE_TYPE_NAME_MAX = 50;
+    /** {병원 전화번호}: DB 4-8 setting_value VARCHAR(100). 하이픈 규칙에 안 맞으면 저장된 숫자 그대로 들어간다 */
+    static final int HOSPITAL_PHONE_MAX = 100;
+    /** {예정일}: 연도가 붙고 '(지남)'까지 붙은 가장 긴 형식 ('2025년 12월 31일(지남)', 연도 네 자리) */
+    static final String LONGEST_DUE_DATE = dueDate(LocalDate.of(9998, 12, 31), LocalDate.of(9999, 1, 1));
+
     // 02는 02-000-0000 · 02-0000-0000, 그 밖의 지역번호 · 010은 031-000-0000 · 010-0000-0000, 8자리 대표번호는 1588-0000 (정책 4-3)
     private static final Pattern SEOUL = Pattern.compile("^(02)(\\d{3,4})(\\d{4})$");
     private static final Pattern AREA_OR_MOBILE = Pattern.compile("^(0\\d{2})(\\d{3,4})(\\d{4})$");
@@ -96,5 +111,29 @@ public final class MessageFormat {
             i++;
         }
         return out.toString();
+    }
+
+    /**
+     * 문구를 칸마다 가장 긴 값으로 채웠을 때의 글자 수 (#321). 문구 저장 때 {@link #SMS_BODY_MAX}를 넘으면 막는다.
+     * 글자 수는 MySQL VARCHAR와 같게 코드 포인트로 센다
+     *
+     * @param code VACCINE · GROOMING. 미용 문구의 {접종 종류}는 빈 값으로 채워진다
+     */
+    public static int longestFilledLength(String code, String body) {
+        String filled = fill(body, new Values("가".repeat(HOSPITAL_NAME_MAX), "가".repeat(PET_NAME_MAX),
+                VACCINE.equals(code) ? "가".repeat(VACCINE_TYPE_NAME_MAX) : null, LONGEST_DUE_DATE,
+                "0".repeat(HOSPITAL_PHONE_MAX)));
+        return filled.codePointCount(0, filled.length());
+    }
+
+    /**
+     * 채운 문자를 {@link #SMS_BODY_MAX}자에서 자른다 (#321). 이번 검사 전에 저장된 긴 문구로도 모의 발송 INSERT가 실패해
+     * 2일차 연락 저장까지 되돌아가지 않게 한다 (K21). 새로 저장하는 문구는 {@link #longestFilledLength}로 막으므로 잘리지 않는다
+     */
+    public static String fitSmsBody(String body) {
+        if (body.codePointCount(0, body.length()) <= SMS_BODY_MAX) {
+            return body;
+        }
+        return body.substring(0, body.offsetByCodePoints(0, SMS_BODY_MAX));
     }
 }

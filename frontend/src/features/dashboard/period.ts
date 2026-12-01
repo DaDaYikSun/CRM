@@ -49,13 +49,32 @@ export interface PeriodError {
   message: string;
 }
 
-/** 직접 선택 입력이 틀렸으면 그 칸과 문구, 맞으면 null. 비었거나 · 시작 > 끝 · 오늘 뒤면 틀림 */
+/**
+ * 추이가 받는 주(월~일) 수 상한. 서버 DashboardTrendService.MAX_WEEKS와 같다.
+ * '1년 전 오늘 ~ 오늘'이 54주까지 걸친다. 정책 숫자가 아니라 설계 상한 (정책 7-3, #328 · #323)
+ */
+export const TREND_MAX_WEEKS = 54;
+
+/** 'YYYY-MM-DD'가 든 주(월~일)의 번호. 1970-01-01(목)이 0주 */
+function weekIndex(day: string): number {
+  const days = Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+  return Math.floor((days + 3) / 7);
+}
+
+/** from이 든 주부터 to가 든 주까지 주 수 */
+export function weekSpan(from: string, to: string): number {
+  return weekIndex(to) - weekIndex(from) + 1;
+}
+
+/** 직접 선택 입력이 틀렸으면 그 칸과 문구, 맞으면 null. 비었거나 · 시작 > 끝 · 오늘 뒤 · 추이 상한을 넘으면 틀림 */
 export function customPeriodError(period: Period, today: string): PeriodError | null {
   const { from, to } = period;
   // 'YYYY-MM-DD'는 글자 비교가 날짜 비교와 같다
   if (!from || from > today) return { field: "from", message: PERIOD_INVALID };
   if (!to || to > today) return { field: "to", message: PERIOD_INVALID };
   if (from > to) return { field: "from", message: PERIOD_INVALID };
+  // 지표는 상한이 없지만 같은 기간으로 추이도 그리므로 시작일 칸에서 먼저 막는다 (#328)
+  if (weekSpan(from, to) > TREND_MAX_WEEKS) return { field: "from", message: PERIOD_INVALID };
   return null;
 }
 

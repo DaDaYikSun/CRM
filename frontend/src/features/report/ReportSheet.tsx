@@ -7,16 +7,18 @@ import styles from "./report.module.css";
 
 // S-10 리포트의 A4 종이 한 장 (FR-RPT-001, POL-RPT-001~003). 데이터만 받아 그린다:
 // S-10(ReportView)은 서버 응답을, B-05 리포트 양식 미리보기(#181, FR-ADM-009)는 예시 아이로 만든 값을 넘긴다.
-export function ReportSheet({ data }: { data: ReportResponse }) {
+// B-05 미리보기는 페이지에 이미 h1이 있어 제목을 h2로 낮춘다 (preview). S-10 인쇄는 h1 그대로.
+export function ReportSheet({ data, preview = false }: { data: ReportResponse; preview?: boolean }) {
   const { petInfo, nextSchedules, history, contactSummary } = data.sections;
   const today = data.issuedOn;
   const hospitalPhone = formatHospitalPhone(data.hospital.phone);
+  const Title = preview ? "h2" : "h1";
 
   return (
     <article className={styles.sheet}>
       <header className={styles.header}>
         <p className={styles.hospital}>{data.hospital.name}</p>
-        <h1 className={styles.title}>{data.title}</h1>
+        <Title className={styles.title}>{data.title}</Title>
         <p className={styles.meta}>
           발행일 {data.issuedOn} · 보호자 {data.guardianName}
         </p>

@@ -40,7 +40,7 @@ export function formatPhone(digits) {
  * 접종 규칙(vaccine_rule) 행을 마이그레이션 순서대로 읽는다 (V2 · V4 …). 앱의 예정일 계산과 같은 값을 쓰기 위해서다.
  * INSERT … SELECT vaccine_type_id, 'PHASE', from, to, interval, count … WHERE code = 'X' 와
  * UPDATE … SET r.칸 = 값, … WHERE t.code = 'X' AND r.phase = 'P' 두 꼴만 안다. 다른 꼴이 생기면 여기를 고친다.
- * 돌려주는 값: { code: [{ phase, from, to, interval, count }] } (나이 순)
+ * 돌려주는 값: { code: [{ phase, from, to, interval, count, complete }] } (나이 순). complete = complete_from_age_days (V6, #266)
  */
 export function seedVaccineRules() {
   const files = readdirSync(MIGRATION).filter((f) => /^V\d+__.*\.sql$/.test(f))
@@ -52,7 +52,7 @@ export function seedVaccineRules() {
     for (const stmt of sql.split(';')) {
       const ins = stmt.match(/INSERT INTO vaccine_rule[\s\S]*?SELECT\s+vaccine_type_id,\s*'(\w+)',\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),[\s\S]*?WHERE code = '(\w+)'/);
       if (ins) {
-        (rules[ins[6]] ??= []).push({ phase: ins[1], from: num(ins[2]), to: num(ins[3]), interval: num(ins[4]), count: num(ins[5]) });
+        (rules[ins[6]] ??= []).push({ phase: ins[1], from: num(ins[2]), to: num(ins[3]), interval: num(ins[4]), count: num(ins[5]), complete: null });
         continue;
       }
       const upd = stmt.match(/UPDATE vaccine_rule[\s\S]*?SET\s+([\s\S]*?)\s+WHERE t\.code = '(\w+)' AND r\.phase = '(\w+)'/);
@@ -70,7 +70,7 @@ export function seedVaccineRules() {
 }
 
 // UPDATE의 SET 칸 → 규칙 행 이름. note는 계산에 안 써서 넘긴다. 그 밖의 칸이 오면 멈춘다 (DB와 더미 계산이 어긋나지 않게, PR #226 리뷰)
-const RULE_SET_COLUMNS = { age_from_days: 'from', age_to_days: 'to', interval_days: 'interval', dose_count: 'count', note: null };
+const RULE_SET_COLUMNS = { age_from_days: 'from', age_to_days: 'to', interval_days: 'interval', dose_count: 'count', complete_from_age_days: 'complete', note: null };
 
 /** "r.age_from_days = 112, r.note = '…'"를 규칙 행에 반영한다. 모르는 칸 · 읽지 못한 꼴이면 오류 */
 export function applyRuleSet(row, setClause, where = 'SQL') {
@@ -84,4 +84,22 @@ export function applyRuleSet(row, setClause, where = 'SQL') {
     const key = RULE_SET_COLUMNS[col];
     if (key) row[key] = val === 'NULL' ? null : Number.parseInt(val, 10);
   }
+}
+
+/**
+ * 더미 데이터 마지막 날 (#320). 환경 변수 DUMMY_END_DATE(YYYY-MM-DD), 비우면 실행한 날의 어제(한국 시간).
+ * 오늘 이후는 막는다: 미래 기록은 없다 (매뉴얼 4장). 생성 · 점검 스크립트가 같이 쓴다.
+ */
+export function dummyEndDate(env = process.env, now = new Date()) {
+  const todayKst = new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const yesterday = new Date(Date.parse(todayKst) - 86400000).toISOString().slice(0, 10);
+  const value = (env.DUMMY_END_DATE ?? '').trim();
+  if (!value) return yesterday;
+  // 2026-02-30처럼 달력에 없는 날은 Date.parse가 다음 달로 넘기므로, 되돌린 날짜가 입력과 같은지도 본다
+  const parsed = Date.parse(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(parsed) || new Date(parsed).toISOString().slice(0, 10) !== value) {
+    throw new Error(`DUMMY_END_DATE는 YYYY-MM-DD 형식이어야 한다: ${value}`);
+  }
+  if (value >= todayKst) throw new Error(`DUMMY_END_DATE는 오늘(${todayKst}, 한국 시간)보다 앞이어야 한다: ${value}`);
+  return value;
 }

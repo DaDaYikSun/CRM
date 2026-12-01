@@ -140,6 +140,28 @@ class ContactFollowUpServiceTest {
     }
 
     @Test
+    void 이미_저장된_긴_문구로_채운_문자가_1000자를_넘으면_1000자에서_잘라_기록하고_보낸다() {
+        // #321 검사 전에 저장된 문구 (채우기 전 1000자) + 병원 이름 100자. 채우면 1000자를 넘는다
+        SettingService settings = mock(SettingService.class);
+        when(settings.getString("HOSPITAL_NAME")).thenReturn("가".repeat(100));
+        when(settings.getString("HOSPITAL_PHONE")).thenReturn("0200000000");
+        String saved = "{병원 이름}{아이 이름}{예정일}" + "나".repeat(981);
+        assertThat(saved).hasSize(1000);
+        query.templates.put("VACCINE", saved);
+        ContactFollowUpService longService = new ContactFollowUpService(query, schedules, guardians,
+                new MockSmsWriter(logs, new MessageRenderer(query, settings, ContactFakes.clock())));
+        query.groupItems.add(item(101, "NO_ANSWER", 1, "VACCINE", "종합백신", LocalDate.of(2026, 11, 20), true));
+
+        ContactFollowUpService.Outcome out = longService.apply("g1");
+
+        verify(schedules).update(101, "CLOSED", 2, null);
+        String body = logs.mockSms.get(0).body();
+        assertThat(body.codePointCount(0, body.length())).isEqualTo(1000);
+        assertThat(body).startsWith("가".repeat(100) + "보리11월 20일(지남)나");
+        assertThat(out.pendingSms().body()).isEqualTo(body); // 보내는 문구 = 기록한 문구
+    }
+
+    @Test
     void 번호_오류면_보호자_번호_상태를_한_번만_WRONG() {
         query.groupItems.add(item(101, "WRONG_NUMBER", 0, "VACCINE", "종합백신", LocalDate.of(2026, 11, 20), true));
         query.groupItems.add(item(103, "WRONG_NUMBER", 0, "GROOMING", null, LocalDate.of(2026, 11, 18), true));

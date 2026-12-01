@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrendWeek } from "@/lib/api/dashboard";
-import { hasTrendData, linePath, xOf, yOf } from "./trendChart";
+import { hasTrendData, linePath, pointName, xOf, yOf } from "./trendChart";
 
 const box = { width: 100, height: 100, pad: 10 };
 const empty = { early: 0, late0to7: 0, late8plus: 0, missed: 0 };
@@ -27,6 +27,15 @@ describe("재방문율 추이 좌표 (FR-DASH-007, #185)", () => {
   it("대상이 없는 주(null)에서 선을 끊는다", () => {
     expect(linePath([1, 0.5, null, 0], box)).toBe("M10.0,10.0 L36.7,50.0 M90.0,90.0");
     expect(linePath([null, null], box)).toBe("");
+  });
+
+  it("첫 점 이름은 기간 시작일, 나머지는 그 주 월요일 (#323)", () => {
+    const weeks = [
+      { ...week(0), weekStart: "2026-10-26" },
+      { ...week(0), weekStart: "2026-11-02" },
+    ];
+    expect(pointName(weeks, 0, "2026-11-01")).toBe("2026-11-01");
+    expect(pointName(weeks, 1, "2026-11-01")).toBe("2026-11-02");
   });
 
   it("기록이 하나도 없으면 빈 상태", () => {

@@ -50,17 +50,15 @@ public class GlobalExceptionHandler {
         return respond(ErrorCode.VALIDATION_FAILED, message, fields);
     }
 
+    /**
+     * 어느 칸인지 알 수 없는 입력 오류: {@code fields} 없이 문구만 (API 설계 1-5).
+     * 파일 올리기(#169)의 크기 초과 · multipart가 아닌 요청({@link MultipartException})도 여기다.
+     * 컨트롤러에 닿기 전에 나서 어느 업로드 칸인지 모른다 (#330).
+     */
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class})
+            MissingServletRequestParameterException.class, MultipartException.class})
     public ResponseEntity<ErrorResponse> handleBadInput(Exception e) {
         return respond(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FALLBACK_MESSAGE, List.of());
-    }
-
-    /** 파일 올리기(#169 아이 사진): 크기 초과 · multipart가 아닌 요청은 입력 오류 (500이 아니라 400). */
-    @ExceptionHandler(MultipartException.class)
-    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException e) {
-        return respond(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FALLBACK_MESSAGE,
-                List.of(new ErrorResponse.FieldError("file", ErrorCode.VALIDATION_FALLBACK_MESSAGE)));
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class,
