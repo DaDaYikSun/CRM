@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.dadayiksun.crm.cycle.domain.GroomInterval;
 import com.dadayiksun.crm.cycle.domain.GroomIntervalBasis;
 import com.dadayiksun.crm.cycle.domain.PetProfile;
 import com.dadayiksun.crm.cycle.domain.Schedule;
@@ -59,7 +60,8 @@ class CycleServiceTest {
 
             assertThat(open(1, ServiceType.VACCINE, RABIES).dueDate()).isEqualTo(LocalDate.of(2026, 12, 30)); // +90일
             assertThat(schedules.findOpen(1, ServiceType.GROOMING, null)).isEmpty();
-            assertThat(schedules.groomIntervals.get(1L).basis()).isEqualTo(GroomIntervalBasis.DEFAULT);
+            // 미용 기록이 없으면 개인 미용 주기도 비운다 (정책 7-3, #363)
+            assertThat(schedules.groomIntervals).containsEntry(1L, null);
         }
 
         @Test
@@ -72,6 +74,16 @@ class CycleServiceTest {
             // 기록 1회: 털 유형 기본 간격 (단모 70일)
             assertThat(open(1, ServiceType.GROOMING, null).dueDate()).isEqualTo(TODAY.plusDays(70));
             assertThat(open(1, ServiceType.GROOMING, null).openedByVisitId()).isEqualTo(50L);
+            assertThat(schedules.groomIntervals.get(1L).basis()).isEqualTo(GroomIntervalBasis.DEFAULT);
+            assertThat(schedules.groomIntervals.get(1L).days()).isEqualTo(70);
+        }
+
+        @Test
+        void 규칙으로_다시_계산해도_미용_기록_없는_아이의_개인_미용_주기는_비어_있다() {
+            source.pets.put(1L, new PetProfile(1, LocalDate.of(2026, 10, 1), true, 70, TODAY));
+            schedules.saveGroomInterval(1L, new GroomInterval(70, GroomIntervalBasis.DEFAULT)); // 예전에 저장된 값 (#363 전)
+            service.recalculateByRule();
+            assertThat(schedules.groomIntervals).containsEntry(1L, null);
         }
 
         @Test

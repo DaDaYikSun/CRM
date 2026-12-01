@@ -127,7 +127,7 @@ public class JdbcScheduleRepository implements ScheduleRepository {
     @Override
     public void saveGroomInterval(long petId, GroomInterval interval) {
         jdbc.update("UPDATE pet SET groom_interval_days = ?, groom_interval_basis = ? WHERE pet_id = ?",
-                interval.days(), interval.basis().name(), petId);
+                interval == null ? null : interval.days(), interval == null ? null : interval.basis().name(), petId);
     }
 
     private static Schedule map(ResultSet rs) throws SQLException {
