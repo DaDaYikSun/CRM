@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildGuardianPatch,
   formatPhone,
+  patchLanded,
+  photoInvalid,
+  PHOTO_UPLOAD_FAILED,
   guardianFormErrors,
   holdLabel,
   insuranceFromSelect,
@@ -86,5 +89,28 @@ describe("S-07 아이 선택 항목 (#169)", () => {
     expect(registrationNoChange(null, "  ")).toBeUndefined();
     expect(registrationNoChange("D-1", " D-2 ")).toBe("D-2");
     expect(registrationNoChange("D-1", "   ")).toBeNull();
+  });
+});
+
+describe("사진 먼저 막기 (#322, POL-REG-007)", () => {
+  it("사진만 실패 문구는 정책 4-2 그대로 (#347)", () => {
+    expect(PHOTO_UPLOAD_FAILED).toBe("아이 정보는 저장했습니다. 사진은 올리지 못했습니다. 사진을 다시 골라 저장해 주세요.");
+  });
+
+  it("JPG · PNG 5MB까지만 통과", () => {
+    const MB = 1024 * 1024;
+    expect(photoInvalid({ type: "image/jpeg", size: 5 * MB })).toBe(false);
+    expect(photoInvalid({ type: "image/png", size: 1 })).toBe(false);
+    expect(photoInvalid({ type: "image/png", size: 5 * MB + 1 })).toBe(true);
+    expect(photoInvalid({ type: "image/gif", size: 1 })).toBe(true);
+    expect(photoInvalid({ type: "image/svg+xml", size: 1 })).toBe(true);
+  });
+
+  it("응답을 잃은 저장이 들어갔는지는 다시 읽은 값으로 본다", () => {
+    const before = { name: "A", birthDate: "2020-01-01" };
+    expect(patchLanded(before, { name: "B" }, { name: "B", birthDate: "2020-01-01" })).toBe(true);
+    expect(patchLanded(before, { name: "B" }, before)).toBe(false);
+    // 같은 날짜를 직접 입력만 했으면 들어갔는지 알 수 없다
+    expect(patchLanded(before, { birthDate: "2020-01-01" }, before)).toBe(false);
   });
 });
