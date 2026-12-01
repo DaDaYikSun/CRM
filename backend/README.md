@@ -38,6 +38,24 @@ cp .env.example .env          # DB 접속 · 시드 계정 비밀번호를 채�
 - MySQL 8.0, 스키마 `vet_crm`을 utf8mb4 / utf8mb4_0900_ai_ci로 먼저 만든다. 테이블은 Flyway가 만든다.
 - 시드 계정: `admin`(관리자) · `desk`(데스크) · `groomer`(미용사). 비밀번호는 `SEED_*_PASSWORD` 환경 변수에서 읽어 BCrypt로 저장한다. 비우면 그 계정은 만들지 않는다.
 
+### 실제 DB 통합 테스트 (#234)
+
+다른 테스트는 메모리 Fake라 SQL · 트랜잭션 경계를 보지 못한다. `@Tag("db")` 테스트(`ContactTransactionDbTest`)는 실제 MySQL 8.0에 Flyway V1부터 마지막 파일까지 넣고 연락 저장 · 모의 발송 · 방문 전환의 되돌림을 확인한다 (K13 · K21). DB는 둘 중 하나다 (`src/test/.../support/TestDatabase`).
+
+```bash
+# 1) 도커가 있으면: Testcontainers가 mysql:8.0 컨테이너를 띄우고 끝나면 지운다
+./gradlew test --tests "*DbTest" --rerun
+
+# 2) 도커가 없으면: 로컬 MySQL에 테스트 전용 스키마를 먼저 만든다 (이름은 _test로 끝나야 한다. vet_crm은 거부)
+#    CREATE DATABASE vet_crm_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+TEST_DB_URL="jdbc:mysql://localhost:3306/vet_crm_test" TEST_DB_USERNAME=crm TEST_DB_PASSWORD=비밀번호 \
+  ./gradlew test --tests "*DbTest" --rerun
+```
+
+- 둘 다 없으면 이 테스트는 건너뛴다(skipped). 그래서 `./gradlew test`는 도커 없는 PC에서도 통과한다. 결과에 skipped로 보이면 실제로 돈 것이 아니다.
+- 테스트는 행을 지우지 않고, 테스트마다 새 보호자 · 아이 · 주기를 만들어 그 ID로만 확인한다. 로컬 스키마에는 테스트 행이 쌓이니 가끔 지우고 다시 만든다.
+- `--rerun`: 환경 변수만 바꾸면 Gradle이 지난 결과를 다시 쓰므로 붙인다.
+
 ## 규칙
 
 - 테이블 · 컬럼 이름은 [DB 설계](../docs/design/)의 이름을 그대로 쓴다.
