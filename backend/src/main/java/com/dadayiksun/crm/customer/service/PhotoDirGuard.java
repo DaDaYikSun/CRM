@@ -45,24 +45,24 @@ public class PhotoDirGuard {
         }
         Path path;
         try {
-            path = Paths.get(dir.strip());
+            path = Paths.get(dir); // 다듬지 않는다: PetPhotoService가 원문 그대로 Path.of(dir)로 저장하므로 같은 경로를 본다 (PR #371 리뷰)
         } catch (RuntimeException e) {
-            throw new IllegalStateException("PHOTO_DIR 값이 올바른 경로가 아닙니다: " + dir + "." + HINT, e);
+            throw new IllegalStateException("PHOTO_DIR 값이 올바른 경로가 아닙니다: '" + dir + "'." + HINT, e);
         }
         if (!path.isAbsolute()) {
-            throw new IllegalStateException("PHOTO_DIR은 Railway 볼륨 마운트 절대 경로여야 합니다: " + dir
+            throw new IllegalStateException("PHOTO_DIR은 Railway 볼륨 마운트 절대 경로여야 합니다: '" + dir + "'"
                     + ". 상대 경로면 컨테이너 안에 저장돼 다시 배포할 때 사진이 사라집니다." + HINT);
         }
         path = path.normalize();
         if (!Files.isDirectory(path)) {
-            throw new IllegalStateException("PHOTO_DIR 폴더가 없습니다: " + path
+            throw new IllegalStateException("PHOTO_DIR 폴더가 없습니다: '" + path + "'"
                     + ". Railway 볼륨이 이 경로에 붙어 있는지 확인해 주세요." + HINT);
         }
         try {
             Path probe = Files.createTempFile(path, ".photo-dir-check-", ".tmp");
             Files.deleteIfExists(probe);
         } catch (IOException | SecurityException e) {
-            throw new IllegalStateException("PHOTO_DIR 폴더에 파일을 쓸 수 없습니다: " + path
+            throw new IllegalStateException("PHOTO_DIR 폴더에 파일을 쓸 수 없습니다: '" + path + "'"
                     + ". 볼륨 권한을 확인해 주세요." + HINT, e);
         }
         return path;

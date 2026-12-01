@@ -97,8 +97,8 @@ class PhotoDirGuardTest {
 
     @Test
     void prod에서_PHOTO_DIR_없이_켜면_시작이_멈춘다() {
-        assumeTrue(System.getenv("PHOTO_DIR") == null, "이 PC에 PHOTO_DIR 환경 변수가 있으면 건너뛴다");
-        assertThatThrownBy(() -> start("prod").close()).hasRootCauseInstanceOf(IllegalStateException.class)
+        // 빈 값을 명령줄 인자로 준다: 환경 변수 · backend/.env보다 앞서서 PC 설정과 상관없이 돈다 (PR #371 리뷰)
+        assertThatThrownBy(() -> start("prod", "--PHOTO_DIR=").close()).hasRootCauseInstanceOf(IllegalStateException.class)
                 .rootCause().hasMessageContaining("PHOTO_DIR이 필요합니다");
     }
 
@@ -121,12 +121,30 @@ class PhotoDirGuardTest {
 
     @Test
     void 기본_local_demo_프로필은_확인하지_않고_기본_폴더로_뜬다() {
-        assumeTrue(System.getenv("PHOTO_DIR") == null, "이 PC에 PHOTO_DIR 환경 변수가 있으면 건너뛴다");
+        assumeTrue(System.getenv("PHOTO_DIR") == null && !dotenvHasPhotoDir(), "이 PC의 환경 변수나 backend/.env에 PHOTO_DIR이 있으면 건너뛴다");
         for (String profile : new String[] {null, "local", "demo"}) {
             try (ConfigurableApplicationContext ctx = start(profile)) {
                 assertThat(ctx.getBeanNamesForType(PhotoDirGuard.class)).isEmpty();
                 assertThat(ctx.getEnvironment().getProperty("crm.photo.dir")).isEqualTo("./data/photos");
             }
+        }
+    }
+
+    @Test
+    void 앞뒤_공백이_붙은_경로는_다듬지_않고_원문으로_본다() throws Exception {
+        Path volume = Files.createDirectory(tmp.resolve("volume2"));
+        // PetPhotoService는 원문 경로에 저장하므로 공백이 붙은 경로는 볼륨이 아니다 (리눅스: 폴더 없음, Windows: 올바른 경로 아님)
+        assertThatThrownBy(() -> PhotoDirGuard.check(volume + " ")).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'" + volume + " ");
+    }
+
+    /** 앱이 읽는 backend/.env(spring.config.import)에 PHOTO_DIR이 있는지 */
+    private static boolean dotenvHasPhotoDir() {
+        try {
+            Path env = Path.of(".env");
+            return Files.exists(env) && Files.readAllLines(env).stream().anyMatch(l -> l.strip().startsWith("PHOTO_DIR="));
+        } catch (java.io.IOException e) {
+            return false;
         }
     }
 }
