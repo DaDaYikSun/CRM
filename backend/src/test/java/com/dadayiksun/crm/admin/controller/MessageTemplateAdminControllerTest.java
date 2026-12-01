@@ -147,6 +147,36 @@ class MessageTemplateAdminControllerTest {
     }
 
     @Test
+    void 가장_긴_값으로_채운_문자가_1000자면_저장하고_넘으면_400() throws Exception {
+        // #321. {아이 이름} 30자 + {예정일} 가장 긴 17자 + 953자 = 1000자 (채우기 전 965자)
+        String exact = "{아이 이름}{예정일}" + "가".repeat(953);
+        send(put("/api/admin/message-templates"), Role.ADMIN, "{\"code\":\"VACCINE\",\"body\":\"" + exact + "\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.body").value(exact));
+        verify(jdbc).update(startsWith("UPDATE message_template"), eq(exact), eq(1L), eq("VACCINE"));
+
+        String over = exact + "가";
+        send(put("/api/admin/message-templates"), Role.ADMIN, "{\"code\":\"VACCINE\",\"body\":\"" + over + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.message").value("입력한 값을 확인해 주세요."))
+                .andExpect(jsonPath("$.error.fields[0].field").value("body"))
+                .andExpect(jsonPath("$.error.fields[0].message").value("입력한 값을 확인해 주세요."));
+        verify(jdbc, never()).update(startsWith("UPDATE message_template"), eq(over), anyLong(), anyString());
+    }
+
+    @Test
+    void 병원_이름_100자로_채우면_1000자를_넘는_문구는_채우기_전_1000자_안이어도_400() throws Exception {
+        // 채우기 전 19 + 900 = 919자. 채우면 {병원 이름} 100 + {아이 이름} 30 + {예정일} 17 + 900 = 1047자
+        String body = "{병원 이름}{아이 이름}{예정일}" + "가".repeat(900);
+        send(put("/api/admin/message-templates"), Role.ADMIN, "{\"code\":\"GROOMING\",\"body\":\"" + body + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields[0].field").value("body"));
+        verify(jdbc, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test
     void 문구를_고치면_전_후_문구를_이력에_남기고_저장한다() throws Exception {
         send(put("/api/admin/message-templates"), Role.ADMIN,
                 "{\"code\":\"VACCINE\",\"body\":\"  {아이 이름}의 {예정일} 안내  \"}")

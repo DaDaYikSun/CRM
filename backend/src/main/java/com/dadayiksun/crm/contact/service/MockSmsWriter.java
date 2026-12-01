@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dadayiksun.crm.contact.domain.MessageFormat;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
 
@@ -58,7 +59,9 @@ public class MockSmsWriter {
                 .orElseThrow();
     }
 
+    /** sms_body 1000자에서 자른 문구. 기록 · 발송 · 미리보기가 같은 문구를 쓴다 (#321, {@link MessageFormat#fitSmsBody}) */
     private String render(ContactQuery.SmsTarget target) {
-        return renderer.render(target.serviceType(), target.petName(), target.vaccineTypeName(), target.dueDate());
+        return MessageFormat.fitSmsBody(
+                renderer.render(target.serviceType(), target.petName(), target.vaccineTypeName(), target.dueDate()));
     }
 }

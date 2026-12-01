@@ -20,6 +20,7 @@ import com.dadayiksun.crm.contact.dto.MessageTemplateItem;
  *
  * <ul>
  *   <li>{아이 이름}이나 {예정일}이 빠지면 400 TEMPLATE_PLACEHOLDER_MISSING (POL-CNT-005, DB 4-12 CHECK)</li>
+ *   <li>칸마다 가장 긴 값으로 채운 문자가 sms_body 1000자를 넘으면 400 VALIDATION_FAILED (#321). 넘는 문구로는 모의 발송 기록이 실패한다</li>
  *   <li>저장 · 되돌리기는 body가 바뀐 때만 {@code change_log}에 RULE_CHANGE(MESSAGE_TEMPLATE / 코드)로 전 · 후 body를 남긴다
  *       (FR-ADM-006, DB 4-14). 같은 요청을 두 번 보내도 이력은 한 번</li>
  *   <li>message_template은 묶음 대표가 아니라 Repository 없이 JDBC로 쓴다 (K16 ④, ReportTemplateService와 같음)</li>
@@ -56,7 +57,9 @@ public class MessageTemplateService {
         if (!MessageFormat.hasRequiredPlaceholders(body)) {
             throw new ApiException(ErrorCode.TEMPLATE_PLACEHOLDER_MISSING);
         }
-        if (body.codePointCount(0, body.length()) > BODY_MAX) {
+        // 채우기 전 길이 (DB 4-12)와, 칸마다 가장 긴 값으로 채운 문자 길이 (DB 4-11 sms_body, #321). 둘 다 공통 문구 (정책 4-2 '입력 값 오류')
+        if (body.codePointCount(0, body.length()) > BODY_MAX
+                || MessageFormat.longestFilledLength(req.code(), body) > MessageFormat.SMS_BODY_MAX) {
             throw invalid("body");
         }
         return change(req.code(), body);
