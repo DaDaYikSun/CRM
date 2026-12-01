@@ -112,19 +112,35 @@ export function PetProfileForm({
     weight: weightValue === null ? "입력한 값을 확인해 주세요." : undefined,
   };
 
-  /** 비교 기준을 서버 값으로 다시 읽는다. 실패하면 기준을 모르는 채로 둔다 */
+  /** 비교 기준을 서버 값으로 다시 읽는다. 실패하면 기준을 모르는 채로 둔다. 손대지 않은 칸을 새 값으로 맞췄으면 rebased */
   // shortcut: 응답을 잃은 저장이 서버에서 다시 읽기보다 늦게 끝나면 기준이 옛 값일 수 있다 (CodeRabbit, 아주 좁은 틈). 실제로 생기면 저장 응답에 버전을 실어 확인한다
-  async function refreshBase(): Promise<boolean> {
+  async function refreshBase(): Promise<{ ok: boolean; rebased: boolean }> {
     try {
-      base.current = toProfileValues((await fetchPetDetail(pet.petId)).pet);
+      const old = base.current;
+      const next = toProfileValues((await fetchPetDetail(pet.petId)).pet);
+      base.current = next;
       baseUnsure.current = false;
+      // 손대지 않은 칸(이전 기준과 같은 칸)은 새 서버 값으로 맞춘다. 그 사이 다른 직원이 고친 칸을 옛 값으로 덮지 않게 (CodeRabbit, #322)
+      let rebased = false;
+      // 지금 화면 값(이 렌더의 값)이 이전 기준과 같고 서버 값이 달라졌으면 맞춘다
+      const follow = (draft: string, from: string, to: string) => {
+        if (draft === from && from !== to) rebased = true;
+        return (cur: string) => (cur === from ? to : cur);
+      };
+      setName(follow(name, old.name, next.name));
+      setBirthDate(follow(birthDate, old.birthDate, next.birthDate));
+      setBreedId(follow(breedId, String(old.breedId), String(next.breedId)));
+      setCoatTypeId(follow(coatTypeId, String(old.coatTypeId), String(next.coatTypeId)));
+      setWeight(follow(weight, old.weightKg === null ? "" : String(old.weightKg), next.weightKg === null ? "" : String(next.weightKg)));
+      setRegistrationNo(follow(registrationNo, old.registrationNo ?? "", next.registrationNo ?? ""));
+      setInsurance(follow(insurance, insuranceToSelect(old.hasPetInsurance), insuranceToSelect(next.hasPetInsurance)));
       const lost = lostSave.current;
       if (lost && patchLanded(lost.before, lost.patch, base.current)) savedOnce.current = true;
       lostSave.current = null;
-      return true;
+      return { ok: true, rebased };
     } catch {
       baseUnsure.current = true;
-      return false;
+      return { ok: false, rebased: false };
     }
   }
 
@@ -134,12 +150,14 @@ export function PetProfileForm({
     // 지난번 다시 읽기가 실패했으면 지금 다시 읽는다. 모르는 기준으로 '변경 없음'이라 닫지 않는다
     if (baseUnsure.current) {
       setSaving(true);
-      const ok = await refreshBase();
+      const { ok, rebased } = await refreshBase();
       setSaving(false);
       if (!ok) {
         setError(LOAD_FAILED_MESSAGE);
         return;
       }
+      // 칸을 새 서버 값으로 맞췄으면 이번 저장은 멈춘다. 아래 '바뀐 칸' 계산은 아직 이 렌더의 옛 값을 보므로, 바뀐 화면을 보고 다시 저장한다
+      if (rebased) return;
     }
     const patch: PetProfilePatch = {};
     const b = base.current;
