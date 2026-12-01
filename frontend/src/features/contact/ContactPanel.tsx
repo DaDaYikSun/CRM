@@ -27,6 +27,7 @@ import {
   COPY,
   defaultNextContactDate,
   formatPhone,
+  historyPager,
   householdResult,
   isContactDirty,
   isNightKst,
@@ -126,6 +127,7 @@ export function ContactPanel({
       stale = true;
     };
   }, [guardianId, historyPage, reload]);
+  const pager = historyPager(historyPage, history);
 
   const items = panel?.pets.flatMap((p) => p.items) ?? [];
 
@@ -445,14 +447,14 @@ export function ContactPanel({
                 ))}
               </ul>
             )}
-            {history && history.total > history.size && (
+            {(pager.prev || pager.next) && (
               <nav className={styles.pager} aria-label="지난 연락 페이지">
-                {historyPage > 1 && (
+                {pager.prev && (
                   <Button variant="ghost" size="sm" onClick={() => setHistoryPage(historyPage - 1)}>
                     이전
                   </Button>
                 )}
-                {historyPage * history.size < history.total && (
+                {pager.next && (
                   <Button variant="ghost" size="sm" onClick={() => setHistoryPage(historyPage + 1)}>
                     다음
                   </Button>

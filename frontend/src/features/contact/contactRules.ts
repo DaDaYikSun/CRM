@@ -2,6 +2,7 @@
 // 문구는 정책 4-2 · 4-4 글자 그대로.
 import type { ContactResult, PanelItem, SaveContactFollowUp } from "@/lib/api/contact";
 import { addDays, KST_TIME_ZONE } from "@/lib/utils/date";
+import type { PageData } from "@/types/common";
 
 export const RESULT_LABEL: Record<ContactResult, string> = {
   BOOKED: "예약함",
@@ -119,4 +120,9 @@ export function formatPhone(digits: string): string {
  */
 export function isContactDirty(results: Results, memo: string, nextDateTouched: boolean): boolean {
   return Object.values(results).some(Boolean) || memo.trim() !== "" || nextDateTouched;
+}
+
+/** 지난 연락 [이전] · [다음]. 조회가 실패해도(history 없음) 1쪽이 아니면 [이전]은 남겨 돌아갈 수 있게 한다 (#326) */
+export function historyPager(page: number, history: PageData<unknown> | null): { prev: boolean; next: boolean } {
+  return { prev: page > 1, next: !!history && page * history.size < history.total };
 }
