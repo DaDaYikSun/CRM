@@ -94,7 +94,10 @@ Railway 프로젝트 하나에 서비스 3개를 둔다 (K1). 아래 순서대�
 3. **Next.js 서비스.** 같은 저장소, Root Directory `frontend`. 빌드 `npm ci && npm run build`, 시작 `npm run start` (`next start`는 Railway가 주는 `PORT`로 뜬다).
    - `API_BASE_URL` = Spring 서비스 **내부 주소** (예: `http://<spring 서비스 이름>.railway.internal:8080`). `next.config.ts`의 rewrites가 빌드 때 이 값을 읽으므로 **빌드 전에** 넣는다. 바꾸면 다시 빌드한다.
    - 공개 도메인은 Next.js 서비스에만 준다. 브라우저는 Next.js 주소 하나만 보고 `/api/*`는 rewrites로 Spring에 간다 (같은 출처, K2 · K10). Spring에는 공개 도메인을 주지 않는다 [확인: 내부 주소가 IPv6여도 Spring이 받는지].
-4. **시연 데이터.** 시연이면 Spring을 `prod,demo`로 켜고 `DUMMY_STAFF_PASSWORD`를 넣는다. 시연 전에는 [더미 README](src/main/resources/db/dummy/README.md) '시연 전 다시 넣기' 순서대로 다시 넣는다 (#359, V7 포함).
+4. **시연 데이터.** 시연이면 Spring을 `prod,demo`로 켜고 `DUMMY_STAFF_PASSWORD`를 넣는다. 적재기는 보호자가 한 명도 없을 때만 넣고, CSV는 jar 안(`classpath:db/dummy/`)에서 읽는다. 시연 전에 Railway DB를 다시 넣을 때는 [더미 README](src/main/resources/db/dummy/README.md) '시연 전 다시 넣기'를 아래처럼 바꿔 한다 (#359, V7 포함). 접속 값은 문서에 적지 않고 Railway 변수 이름만 쓴다 (CLAUDE.md 8번).
+   - **CSV 다시 만들기는 로컬에서.** 생성 · 점검 스크립트를 돌린 뒤 바뀐 CSV를 PR로 main에 머지해야 Railway가 그 CSV로 빌드한다. 다시 넣는 날보다 앞서 머지해 둔다.
+   - **Railway DB 접속.** MySQL 서비스는 내부 주소(`*.railway.internal`)라 로컬에서 바로 붙지 않는다. 둘 중 하나를 쓴다 [확인]: (가) Railway CLI `railway connect <MySQL 서비스>`로 로컬 `mysql`을 붙인다, (나) MySQL 서비스의 공개 TCP 주소(변수 `MYSQL_PUBLIC_URL`)로 붙고 다 쓰면 공개 주소를 끈다.
+   - **순서.** Spring 서비스를 멈춘다 → 위 접속으로 `mysqldump --single-transaction --no-tablespaces <DB 이름> > 백업.sql` (저장소 밖, `Dump completed` 확인) → 같은 접속으로 그 DB의 테이블을 모두 지운다 → Spring을 다시 켠다(새 CSV가 들어간 배포). 로그 '더미 데이터를 넣었습니다'에서 '열린 예정 없음' 0을 본다.
 5. **배포 뒤 확인 (#334 완료 조건).**
    - 공개 주소에서 로그인 → 대시보드가 열린다. 새로 고쳐도 로그인이 유지된다 (서버 세션 8시간, K19).
    - 저장 한 번(예: 연락 결과)이 된다 (CSRF, K10).
