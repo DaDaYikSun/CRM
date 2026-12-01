@@ -398,12 +398,9 @@ class ContactTransactionDbTest {
         StringBuilder b = new StringBuilder();
         Thread.getAllStackTraces().forEach((t, stack) -> {
             String s = java.util.Arrays.stream(stack).map(StackTraceElement::toString)
-                    .collect(java.util.stream.Collectors.joining("
-    at "));
+                    .collect(java.util.stream.Collectors.joining("\n    at "));
             if (s.contains("ContactEditService")) {
-                b.append(t.getName()).append(" ").append(t.getState()).append("
-    at ").append(s).append("
-");
+                b.append(t.getName()).append(" ").append(t.getState()).append("\n    at ").append(s).append("\n");
             }
         });
         return b.length() == 0 ? "(수정 작업 스레드 없음)" : b.toString();
@@ -430,8 +427,7 @@ class ContactTransactionDbTest {
             Thread.sleep(50);
         }
         throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다. innodb_trx: "
-                + jdbc.queryForList("SELECT trx_state, trx_query FROM information_schema.innodb_trx") + "
-" + editThreads());
+                + jdbc.queryForList("SELECT trx_state, trx_query FROM information_schema.innodb_trx") + "\n" + editThreads());
     }
 
     // ---------------------------------------------------------------- 도움 함수
