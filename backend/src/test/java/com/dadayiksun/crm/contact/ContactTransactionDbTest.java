@@ -405,7 +405,7 @@ class ContactTransactionDbTest {
     /**
      * 수정 트랜잭션이 주기 잠금 쿼리(FOR UPDATE OF s)를 서버에서 실행하며 멈출 때까지 기다린다. 10초 안에 안 되면 실패.
      * 아직 시작하지 않은 작업을 '기다리는 중'으로 착각하지 않게 sleep 대신 서버의 실행 중 쿼리(processlist)를 본다
-     * (PROCESS 권한 필요). innodb_trx의 LOCK WAIT는 CI MySQL 8.0에서 이 대기를 보이지 않아 processlist를 쓴다
+     * (두 연결이 같은 계정이라 PROCESS 권한 없이 보인다). innodb_trx의 LOCK WAIT는 CI MySQL 8.0에서 이 대기를 보이지 않아 processlist를 쓴다
      */
     private void awaitScheduleLockWait(CompletableFuture<?> edit) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
