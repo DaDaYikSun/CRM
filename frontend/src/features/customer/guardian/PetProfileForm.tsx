@@ -89,6 +89,8 @@ export function PetProfileForm({
   // 이미 저장한 칸은 또 보내지 않고, 되돌린 칸은 마지막 저장값과 비교해 보낸다 (PR #283 리뷰)
   const base = useRef(pet);
   const savedOnce = useRef(false);
+  // 프로필 응답을 잃어 서버 값을 모르는 동안 true. 다시 읽어야 다음 저장의 '바뀐 칸'을 고를 수 있다 (#322)
+  const baseUnsure = useRef(false);
   const photoKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -106,9 +108,31 @@ export function PetProfileForm({
     weight: weightValue === null ? "입력한 값을 확인해 주세요." : undefined,
   };
 
+  /** 비교 기준을 서버 값으로 다시 읽는다. 실패하면 기준을 모르는 채로 둔다 */
+  async function refreshBase(): Promise<boolean> {
+    try {
+      base.current = toProfileValues((await fetchPetDetail(pet.petId)).pet);
+      baseUnsure.current = false;
+      return true;
+    } catch {
+      baseUnsure.current = true;
+      return false;
+    }
+  }
+
   async function save() {
     setShowErrors(true);
-    if (errors.name || errors.weight) return;
+    if (errors.name || errors.weight || saving) return;
+    // 지난번 다시 읽기가 실패했으면 지금 다시 읽는다. 모르는 기준으로 '변경 없음'이라 닫지 않는다
+    if (baseUnsure.current) {
+      setSaving(true);
+      const ok = await refreshBase();
+      setSaving(false);
+      if (!ok) {
+        setError(LOAD_FAILED_MESSAGE);
+        return;
+      }
+    }
     const patch: PetProfilePatch = {};
     const b = base.current;
     if (name.trim() !== b.name) patch.name = name.trim();
@@ -159,11 +183,8 @@ export function PetProfileForm({
       if (step === "photo") setPhotoError(failure.message);
       else setError(failure.message);
       // 프로필 응답을 잃으면 서버에 저장됐을 수 있다. 비교 기준을 서버 값으로 다시 읽어, 되돌린 칸이 '변경 없음'으로 빠지지 않게 한다
-      if (step === "profile" && failure.retry) {
-        fetchPetDetail(pet.petId)
-          .then((d) => { base.current = toProfileValues(d.pet); })
-          .catch(() => {}); // 다시 읽기도 실패하면 기준을 그대로 둔다. 다음 저장 실패 때 또 읽는다
-      }
+      // 끝날 때까지 saving을 유지해 다음 저장을 막는다
+      if (step === "profile" && failure.retry) await refreshBase();
     } finally {
       setSaving(false);
     }

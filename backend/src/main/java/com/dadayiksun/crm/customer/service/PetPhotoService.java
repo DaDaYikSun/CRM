@@ -195,7 +195,7 @@ public class PetPhotoService {
                 ImageIO.write(img, "png", out);
                 return out.toByteArray();
             }
-            img = rotate(img, jpegOrientation(bytes));
+            img = orient(img, jpegOrientation(bytes));
             ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
             try (ImageOutputStream ios = ImageIO.createImageOutputStream(out)) {
                 writer.setOutput(ios);
@@ -226,10 +226,11 @@ public class PetPhotoService {
                     && b[seg + 3] == 'f') {
                 int tiff = seg + 6;
                 boolean le = b[tiff] == 'I';
-                int ifd = tiff + (int) u32(b, tiff + 4, le);
-                if (ifd < tiff || ifd + 2 > b.length) {
+                long ifdAt = tiff + u32(b, tiff + 4, le); // long: 큰 오프셋이 int로 넘치지 않게
+                if (ifdAt + 2 > Math.min(b.length, (long) i + 2 + len)) {
                     return 1;
                 }
+                int ifd = (int) ifdAt;
                 int count = u16(b, ifd, le);
                 for (int k = 0; k < count; k++) {
                     int entry = ifd + 2 + k * 12;
@@ -247,30 +248,25 @@ public class PetPhotoService {
         return 1;
     }
 
-    // shortcut: 거울 뒤집힘(2 · 4 · 5 · 7)은 휴대폰 사진에 거의 없어 돌리기(3 · 6 · 8)만 반영한다
-    private static BufferedImage rotate(BufferedImage img, int orientation) {
-        int quarter = switch (orientation) {
-            case 3 -> 2;
-            case 6 -> 1;
-            case 8 -> 3;
-            default -> 0;
-        };
-        if (quarter == 0) {
-            return img;
-        }
+    /** EXIF 방향값(1~8)대로 픽셀을 돌리거나 뒤집는다. x' = m00·x + m01·y + m02, y' = m10·x + m11·y + m12 */
+    static BufferedImage orient(BufferedImage img, int orientation) {
         int w = img.getWidth();
         int h = img.getHeight();
-        AffineTransform t = new AffineTransform();
-        if (quarter == 1) {
-            t.translate(h, 0);
-        } else if (quarter == 2) {
-            t.translate(w, h);
-        } else {
-            t.translate(0, w);
+        AffineTransform t = switch (orientation) {
+            case 2 -> new AffineTransform(-1, 0, 0, 1, w, 0); // 좌우 뒤집기
+            case 3 -> new AffineTransform(-1, 0, 0, -1, w, h); // 180도
+            case 4 -> new AffineTransform(1, 0, 0, -1, 0, h); // 위아래 뒤집기
+            case 5 -> new AffineTransform(0, 1, 1, 0, 0, 0); // 대각선 뒤집기
+            case 6 -> new AffineTransform(0, 1, -1, 0, h, 0); // 시계 방향 90도
+            case 7 -> new AffineTransform(0, -1, -1, 0, h, w); // 반대 대각선 뒤집기
+            case 8 -> new AffineTransform(0, -1, 1, 0, 0, w); // 시계 방향 270도
+            default -> null;
+        };
+        if (t == null) {
+            return img;
         }
-        t.quadrantRotate(quarter);
-        BufferedImage dst = quarter == 2 ? new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
-                : new BufferedImage(h, w, BufferedImage.TYPE_INT_RGB);
+        boolean swap = orientation >= 5;
+        BufferedImage dst = new BufferedImage(swap ? h : w, swap ? w : h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = dst.createGraphics();
         try {
             g.drawImage(img, t, null);

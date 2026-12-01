@@ -234,4 +234,30 @@ class PetPhotoServiceTest {
         assertThat(img.getWidth()).isEqualTo(3); // 4×3을 시계 방향 90도로 돌렸다
         assertThat(img.getHeight()).isEqualTo(4);
     }
+
+    @Test
+    void 방향값_1부터_8까지_왼쪽_위_점이_제자리로_간다() {
+        int red = 0xFF0000;
+        BufferedImage src = new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB);
+        src.setRGB(0, 0, red); // 저장된 픽셀의 왼쪽 위
+        // 방향값마다 보이는 그림에서 그 점이 가야 할 곳 (EXIF 2.32 방향 정의)
+        int[][] expected = {{0, 0}, {0, 0}, {3, 0}, {3, 2}, {0, 2}, {0, 0}, {2, 0}, {2, 3}, {0, 3}};
+        for (int o = 1; o <= 8; o++) {
+            BufferedImage out = PetPhotoService.orient(src, o);
+            assertThat(out.getWidth()).as("방향 %d 가로", o).isEqualTo(o >= 5 ? 3 : 4);
+            assertThat(out.getRGB(expected[o][0], expected[o][1]) & 0xFFFFFF).as("방향 %d", o).isEqualTo(red);
+        }
+    }
+
+    @Test
+    void EXIF_오프셋이_넘치거나_APP1_밖을_가리키면_방향값은_1() throws IOException {
+        byte[] bad = withExif(image("jpg"), 6);
+        // TIFF 머리 뒤 IFD 오프셋(빅 엔디안 4바이트)을 아주 큰 값으로 바꾼다
+        int at = 2 + 4 + 6 + 4;
+        bad[at] = 0x7F;
+        bad[at + 1] = (byte) 0xFF;
+        bad[at + 2] = (byte) 0xFF;
+        bad[at + 3] = (byte) 0xF3;
+        assertThat(PetPhotoService.jpegOrientation(bad)).isEqualTo(1);
+    }
 }
