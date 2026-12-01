@@ -52,7 +52,7 @@ export function LoginForm({ onMustChangePassword, onSubmitStart, next = null, ex
 
   return (
     <form className={styles.card} onSubmit={submit} noValidate>
-      <h1 className={styles.title}>돌아올개</h1>
+      <h1 className={styles.title}>로그인</h1>
       {expired && !error && <Notice tone="info">{SESSION_EXPIRED_NOTICE}</Notice>}
       {error && (
         <p id={ERROR_ID} role="alert" className={styles.error}>

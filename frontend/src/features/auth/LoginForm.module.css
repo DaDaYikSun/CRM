@@ -1,44 +1,85 @@
+/* S-01 로그인 화면 (디자인 캔버스 Login, #381) */
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--spacing-40) var(--spacing-16);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-20);
+  width: 100%;
+  max-width: 440px;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-10);
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--action-primary);
+}
+
+.brandName {
+  font-size: var(--font-size-32);
+  font-weight: var(--font-bold);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-16);
-  width: 400px;
-  padding: var(--spacing-32);
+  padding: 28px;
   background: var(--bg-surface);
-  border-radius: var(--radius-18);
+  border-radius: var(--radius-20);
   box-shadow: var(--shadow-card);
 }
 
 .title {
   margin: 0;
-  font-size: var(--font-size-28);
+  font-size: var(--font-size-20);
   font-weight: var(--font-bold);
-  text-align: center;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-6);
-  font-size: var(--font-size-14);
-  font-weight: var(--font-medium);
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
 }
 
 .input {
-  height: var(--control-height-md);
-  padding: 0 var(--spacing-12);
+  height: var(--control-height-lg);
+  padding: 0 var(--spacing-14);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-10);
   font: inherit;
+  font-size: var(--font-size-15);
+  font-weight: var(--font-regular);
 }
 
 .input[aria-invalid="true"] {
-  border-color: var(--border-error);
+  border: 2px solid var(--border-error);
 }
 
 .error {
   margin: 0;
-  padding: var(--spacing-10) var(--spacing-12);
+  padding: var(--spacing-12) var(--spacing-14);
   border-radius: var(--radius-10);
   background: var(--status-danger-bg);
   color: var(--status-danger-text);
