@@ -442,16 +442,31 @@ class CycleServiceTest {
             source.rules.put(RABIES, List.of(new VaccineRule(PRIMARY, 112, 365, 365, 1), new VaccineRule(BOOSTER, 365, null, 365, null)));
             source.rules.put(dhppl, List.of(new VaccineRule(PRIMARY, 42, 365, 14, 5), new VaccineRule(BOOSTER, 365, null, 365, null)));
 
-            new RuleRecalculationOnStartup(service).run(null);
+            new RuleRecalculationOnStartup(service, new MissJudgementJob(schedules, CycleFakes.clockAt(TODAY))).run(null);
 
             assertThat(schedules.findById(1).orElseThrow().dueDate()).isEqualTo(LocalDate.of(2027, 1, 21));
             // 기록 없는 새 종류: 첫 예정(생후 42일 = 11-12)이 등록일(오늘)보다 이르면 등록일
             assertThat(open(1, ServiceType.VACCINE, dhppl).dueDate()).isEqualTo(TODAY);
 
             int rows = schedules.rows.size();
-            new RuleRecalculationOnStartup(service).run(null); // 다시 켜도 바뀌는 것이 없다
+            new RuleRecalculationOnStartup(service, new MissJudgementJob(schedules, CycleFakes.clockAt(TODAY))).run(null); // 다시 켜도 바뀌는 것이 없다
             assertThat(schedules.rows).hasSize(rows);
             assertThat(schedules.findById(1).orElseThrow().dueDate()).isEqualTo(LocalDate.of(2027, 1, 21));
+        }
+
+        @Test
+        void 앱을_켤_때_꺼져_있던_날의_누락_판정을_원래_판정일로_보충한다() {
+            // #319: 0시에 꺼져 있어 판정이 빠진 주기. 예정 TODAY-20, 기준 14 → 원래 판정일 TODAY-5
+            schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, TODAY.minusDays(20), Schedule.Status.OPEN,
+                    14, null, null, null, null, "NONE", 0, null));
+            RuleRecalculationOnStartup startup = new RuleRecalculationOnStartup(service,
+                    new MissJudgementJob(schedules, CycleFakes.clockAt(TODAY)));
+
+            startup.run(null);
+            assertThat(schedules.findById(1).orElseThrow().missedAt()).isEqualTo(TODAY.minusDays(5));
+
+            startup.run(null); // 다시 켜도 같은 값
+            assertThat(schedules.findById(1).orElseThrow().missedAt()).isEqualTo(TODAY.minusDays(5));
         }
 
         @Test
