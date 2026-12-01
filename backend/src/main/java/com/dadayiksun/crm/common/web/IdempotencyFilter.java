@@ -33,11 +33,16 @@ import jakarta.servlet.http.HttpSession;
  * <p>같은 요청의 기준: 같은 세션 + 같은 메서드 · 주소 + 같은 키. 키는 {@link IdempotencyStore#TTL} 동안 기억한다.
  * 오류 응답(4xx · 5xx)은 기억하지 않는다. 4xx는 저장이 일어나지 않았으니, 입력을 고쳐 같은 키로 다시 보내면 새로 처리한다.
  * 5xx는 다시 저장할 수 있게. 헤더가 없는 요청은 그대로 처리한다.
+ *
+ * <p>응답에 비밀값(임시 비밀번호 등)이 있으면 Controller가 요청 속성 {@link #DO_NOT_REMEMBER}를 켠다.
+ * 그 응답은 기억하지 않는다: 같은 키로 다시 오면 새로 처리한다 (#331, 팀 결정 K25)
  */
 @Component
 public class IdempotencyFilter extends OncePerRequestFilter {
 
     public static final String HEADER = "Idempotency-Key";
+    /** 이 요청 속성이 true면 응답을 기억하지 않는다 (비밀값이 담긴 응답, #331 · K25) */
+    public static final String DO_NOT_REMEMBER = IdempotencyFilter.class.getName() + ".DO_NOT_REMEMBER";
     private static final Set<String> SAVE_METHODS = Set.of("POST", "PUT", "PATCH");
     private static final Duration WAIT = Duration.ofSeconds(10);
     /** 오류 본문만 쓰는 용도 (날짜 칸 없음). 형식은 공통 {@link ErrorResponse}, 문구는 {@link ErrorCode} 한 곳 (K16 ②). */
@@ -96,7 +101,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         boolean stored = false;
         try {
             chain.doFilter(request, wrapper);
-            if (wrapper.getStatus() < 400) {
+            if (wrapper.getStatus() < 400 && !Boolean.TRUE.equals(request.getAttribute(DO_NOT_REMEMBER))) {
                 store.complete(storeKey, new IdempotencyStore.StoredResponse(
                         wrapper.getStatus(), wrapper.getContentType(), wrapper.getContentAsByteArray()));
                 stored = true;
