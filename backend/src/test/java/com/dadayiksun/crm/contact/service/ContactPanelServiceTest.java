@@ -127,6 +127,17 @@ class ContactPanelServiceTest {
     }
 
     @Test
+    void 문자_행에_통화한_사람이_남아_있어도_null로_주고_요약에_넣지_않는다() {
+        query.history.add(history(1, LocalDateTime.of(2026, 11, 24, 15, 0), "SMS", "BOOKED", "SELF", ME, false));
+        query.petHistory.add(history(1, LocalDateTime.of(2026, 11, 24, 15, 0), "SMS", "BOOKED", "SELF", ME, false));
+
+        ContactHistoryItem item = service.history(7, PageQuery.parse("1"), ME).items().get(0);
+        assertThat(item.talkedWith()).isNull();
+        assertThat(item.summary()).isEqualTo("문자 · 예약함");
+        assertThat(service.petHistory(12)).extracting(ContactHistoryItem::talkedWith).containsOnlyNulls();
+    }
+
+    @Test
     void 마지막보다_큰_페이지는_빈_목록과_total() {
         query.history.add(history(1, LocalDateTime.of(2026, 11, 24, 15, 0), "PHONE", "BOOKED", "SELF", ME, false));
 

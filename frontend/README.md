@@ -57,3 +57,7 @@ frontend/
 - 색 · 간격은 피그마 변수 이름을 CSS 변수로 옮겨 쓴다 (`--navy-900`, `--peri-500`, `--spacing-16`). hex를 직접 쓰지 않는다.
 - 화면 문구는 정책 정의서 4장 문구를 그대로 쓴다.
 - `components/ui`와 `components/layout`은 공용 파일이라 추가만 하고, 기존 컴포넌트를 바꾸려면 PR에 이유를 적는다.
+
+## 테스트
+
+`npm test`(vitest)가 `src/**/*.test.ts` · `*.test.tsx`를 돈다. 규칙 함수(`*Rules.ts` 등)는 `이름.test.ts`로 node 환경에서 확인한다. 확인 창 · 버튼 꺼짐처럼 화면 동작은 렌더 테스트로 확인한다: 도구는 `@testing-library/react` + `@testing-library/user-event` + `jsdom` (vitest와 같이 쓰는 가장 흔한 조합이고, 사람이 누르는 순서대로 역할 · 이름으로 찾아 눌러 볼 수 있다, #368). 렌더 테스트는 컴포넌트 옆에 `컴포넌트이름.test.tsx`로 두고, 파일 첫 줄에 `// @vitest-environment jsdom`을 적어 그 파일만 jsdom에서 돈다. 백엔드 호출은 `vi.mock("@/lib/api/업무")`로, 라우터는 `vi.mock("next/navigation")`으로 바꾸고, `afterEach(cleanup)`으로 테스트마다 화면을 지운다 (vitest `globals`를 켜지 않아 저절로 지워지지 않는다). 예: `features/admin/rules/RuleSettings.test.tsx`.

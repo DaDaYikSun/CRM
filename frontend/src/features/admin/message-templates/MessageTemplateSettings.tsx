@@ -215,6 +215,9 @@ export function MessageTemplateSettings() {
         {data.templates.map((t) => {
           const body = bodies[t.code];
           const missing = placeholderError(body);
+          // 서버가 문구 칸으로 거절한 오류 (가장 긴 값으로 채우면 1000자를 넘음, #321). 정책 4-2 '입력 값 오류'를 칸에 붙인다
+          const serverError = templateSave[t.code].failure?.fields.find((f) => f.field === "body")?.message;
+          const bodyError = missing ?? serverError;
           const preview = previewMessage(body, hospital, today);
           return (
             <div key={t.code} className={adminStyles.section}>
@@ -237,9 +240,9 @@ export function MessageTemplateSettings() {
                     value={body}
                     onChange={(e) => updateBody(t.code, e.target.value)}
                     disabled={busy}
-                    aria-invalid={missing ? true : undefined}
+                    aria-invalid={bodyError ? true : undefined}
                   />
-                  {missing && <span className={fieldStyles.error}>{missing}</span>}
+                  {bodyError && <span className={fieldStyles.error}>{bodyError}</span>}
                 </label>
                 <div className={styles.tokens}>
                   {PLACEHOLDERS.map((token) => (

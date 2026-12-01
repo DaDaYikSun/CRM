@@ -1,0 +1,93 @@
+# PR · main push 때 프론트 · 백엔드 빌드와 테스트를 돌린다 (#335, K6 · K16).
+# 백엔드 @Tag("db") 테스트는 러너의 도커로 Testcontainers mysql:8.0을 띄워 실제로 돈다 (#234).
+# 비밀값은 쓰지 않는다. 프론트 빌드에 필요한 값은 .env.example과 같은 가짜 값만 넣는다.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 같은 PR · 브랜치에 새 push가 오면 앞의 실행은 취소한다
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }} # PR은 번호로 묶어 앞 실행을 취소하고, main push는 실행마다 따로 둔다
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # PR만 앞 실행 취소. main push는 커밋마다 결과를 남긴다
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      # frontend/.env.example과 같은 값. 빌드 때 rewrites 주소로만 쓰고 실제로 부르지 않는다
+      API_BASE_URL: http://localhost:8080
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      # 러너의 Docker Engine 29+는 API 1.44 미만을 거절한다. Spring Boot 3.4.5가 고르는 Testcontainers 1.20.6은
+      # 낮은 API로 붙어 도커를 '없음'으로 보고 DB 테스트를 건너뛴다. 러너 도커만 낮은 API도 받게 한다
+      - name: 도커 API 하한 낮추기 (Testcontainers 1.20.x)
+        run: |
+          sudo mkdir -p /etc/systemd/system/docker.service.d
+          printf '[Service]\nEnvironment=DOCKER_MIN_API_VERSION=1.24\n' | sudo tee /etc/systemd/system/docker.service.d/min-api.conf
+          sudo systemctl daemon-reload
+          sudo systemctl restart docker
+          docker version
+      - name: ./gradlew test
+        run: ./gradlew test
+      # 도커를 못 찾으면 DB 테스트가 조용히 skipped로 끝난다. CI에서는 실제로 돌았는지 확인한다 (#234)
+      - name: DB 테스트가 건너뛰지 않았는지 확인
+        run: |
+          shopt -s nullglob
+          files=(build/test-results/test/TEST-*DbTest.xml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::DB 테스트(*DbTest) 결과가 없다"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            tests=$(grep -o -m1 'tests="[0-9]*"' "$f" | grep -o '[0-9]*')
+            skipped=$(grep -o -m1 'skipped="[0-9]*"' "$f" | grep -o '[0-9]*')
+            echo "$f: tests=$tests skipped=$skipped"
+            if [ "$tests" -eq 0 ] || [ "$skipped" -ne 0 ]; then
+              echo "::error::$f 의 DB 테스트가 건너뛰어졌다 (도커 · Testcontainers 확인)"
+              exit 1
+            fi
+          done
+      - name: 테스트 리포트 올리기 (실패 때)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests/test
+          retention-days: 7

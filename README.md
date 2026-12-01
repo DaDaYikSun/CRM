@@ -6,6 +6,7 @@
 - 일정: 스프린트 1 마감 11/27 · 배포 12/4 · 시연 12/11
 - 작업 규칙: [CONTRIBUTING.md](CONTRIBUTING.md) (이슈 · 브랜치 · 커밋 · PR)
 - Claude Code 규칙: [CLAUDE.md](CLAUDE.md), [.claude/skills/](.claude/skills/)
+- CI: [![CI](https://github.com/DaDaYikSun/CRM/actions/workflows/ci.yml/badge.svg)](https://github.com/DaDaYikSun/CRM/actions/workflows/ci.yml) PR · main push마다 [.github/workflows/ci.yml](.github/workflows/ci.yml)이 프론트(lint · 타입 검사 · 테스트 · 빌드)와 백엔드(`./gradlew test`, 실제 MySQL DB 테스트 포함)를 돌린다
 
 ## 폴더 구조
 
@@ -16,6 +17,7 @@ CRM/
 ├─ CLAUDE.md               Claude Code가 읽는 프로젝트 규칙
 ├─ .github/
 │  ├─ ISSUE_TEMPLATE/      이슈 템플릿 (기능 · 버그 · 문서·설정)
+│  ├─ workflows/ci.yml     CI (빌드 · 테스트)
 │  └─ pull_request_template.md
 ├─ .claude/skills/         팀 공용 Claude 스킬 (이슈 쪼개기, 이슈 구현)
 ├─ docs/
