@@ -62,6 +62,23 @@ export function hasTrendData(weeks: TrendWeek[], distribution: { vaccine: VisitB
   return anyWeek || total(distribution.vaccine) + total(distribution.grooming) > 0;
 }
 
+/** 축 글자를 몇 개까지 찍을지. 폭 640에서 'MM-DD'가 겹치지 않는 수 (#380, 요구사항 근거 없음(설계 결정)) */
+export const MAX_AXIS_LABELS = 12;
+
+/**
+ * x축 글자를 찍을 점 번호. 많지 않으면 모두, 많으면 같은 간격으로 건너뛰되 첫 점과 마지막 점은 늘 넣는다.
+ * 마지막 점이 바로 앞 글자와 너무 붙으면 그 앞 글자를 뺀다 (#380)
+ */
+export function axisLabelIndexes(count: number, max = MAX_AXIS_LABELS): number[] {
+  if (count <= max) return Array.from({ length: count }, (_, i) => i);
+  const step = Math.ceil((count - 1) / (max - 1));
+  const out: number[] = [];
+  for (let i = 0; i < count - 1; i += step) out.push(i);
+  if (count - 1 - out[out.length - 1] < step / 2) out.pop();
+  out.push(count - 1);
+  return out;
+}
+
 /** 'MM-DD' 축 글자 */
 export function weekLabel(weekStart: string): string {
   return weekStart.slice(5);

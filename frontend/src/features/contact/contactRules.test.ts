@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelItem } from "@/lib/api/contact";
-import { canSave, defaultNextContactDate, formatPhone, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, savedToast, secondDayCopy } from "./contactRules";
+import { canSave, defaultNextContactDate, formatPhone, historyPager, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, savedToast, secondDayCopy } from "./contactRules";
 
 const TODAY = "2026-11-25";
 
@@ -112,5 +112,17 @@ describe("isContactDirty (나가기 경고, #243)", () => {
     expect(isContactDirty({ 101: "BOOKED" }, "", false)).toBe(true);
     expect(isContactDirty({}, "오후에 다시", false)).toBe(true);
     expect(isContactDirty({}, "", true)).toBe(true);
+  });
+});
+
+describe("지난 연락 쪽 버튼 (#326)", () => {
+  const page = (total: number) => ({ items: [], page: 1, size: 20, total });
+  it("받은 쪽 뒤에 더 있으면 [다음], 1쪽이 아니면 [이전]", () => {
+    expect(historyPager(1, page(45))).toEqual({ prev: false, next: true });
+    expect(historyPager(3, page(45))).toEqual({ prev: true, next: false });
+  });
+  it("조회가 실패해도 1쪽이 아니면 [이전]은 남는다", () => {
+    expect(historyPager(2, null)).toEqual({ prev: true, next: false });
+    expect(historyPager(1, null)).toEqual({ prev: false, next: false });
   });
 });

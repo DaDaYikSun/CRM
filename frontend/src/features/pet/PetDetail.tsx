@@ -18,7 +18,7 @@ import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
-import { PET_COPY, SEVERE_TAG, phoneBannerMessage, scheduleBadge } from "./petRules";
+import { PET_COPY, SEVERE_TAG, phoneBannerMessage, scheduleBadge, showsPhoneBanner } from "./petRules";
 import { Timeline } from "./Timeline";
 import { VisitRecordModal } from "@/features/visit/VisitRecordModal";
 import type { VisitServiceType } from "@/lib/api/visit";
@@ -83,7 +83,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       )}
 
       {/* 번호 확인 배너 (SCR-S07-02 · 03, FR-CUS-006). 미용사에게는 없다 (8-1 7번, 서버도 403) */}
-      {!groomer && <PhoneCheckBanner guardian={guardian} onConfirmed={load} />}
+      {showsPhoneBanner(role) && <PhoneCheckBanner guardian={guardian} onConfirmed={load} />}
 
       <section className={`${styles.card} ${rainbow ? styles.rainbow : ""}`} aria-label="프로필">
         {editing ? (

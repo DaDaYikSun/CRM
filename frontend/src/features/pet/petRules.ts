@@ -1,5 +1,6 @@
 // S-07 아이 상세의 문구와 표시 규칙 (FR-VIS-003, FR-CUS-003). 문구는 정책 정의서 4-2 · 4-4 · 상태 배지 표 그대로다.
 import type { TimelineLine, TimelineType } from "@/lib/api/pet";
+import type { Role } from "@/types/common";
 
 export const PET_COPY = {
   active: "재방문 관리 중",
@@ -50,4 +51,9 @@ export function phoneBannerMessage(guardian: { phoneStatus: "OK" | "WRONG"; phon
   if (guardian.phoneStatus === "WRONG") return "번호 오류로 표시된 보호자입니다. 새 번호를 확인해 주세요.";
   if (guardian.phoneCheckNeeded) return `번호를 확인해 주세요 (마지막 확인: ${guardian.phoneCheckedAt})`;
   return null;
+}
+
+/** 번호 확인 배너를 띄울 역할 (FR-CUS-006). 미용사에게는 없다 (8-1 7번, [확인함]은 서버도 403) */
+export function showsPhoneBanner(role: Role): boolean {
+  return role !== "GROOMER";
 }

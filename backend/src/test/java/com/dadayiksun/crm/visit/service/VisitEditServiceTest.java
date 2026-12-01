@@ -82,7 +82,18 @@ class VisitEditServiceTest {
         assertThat(visits.updates.get(15L)).isEqualTo(Arrays.asList("기침, 다음 접종 때 확인", "01000000001", 3L));
         verify(jdbc).update(contains("'RECORD_EDIT'"), eq("VISIT"), eq("15"),
                 eq("{\"memo\":\"기침\",\"broughtByPhone\":null}"),
-                eq("{\"memo\":\"기침, 다음 접종 때 확인\",\"broughtByPhone\":\"01000000001\"}"), eq(3L));
+                eq("{\"memo\":\"기침, 다음 접종 때 확인\",\"broughtByPhone\":\"0001\"}"), eq(3L));
+    }
+
+    @Test
+    void 데려온_사람_번호는_기록에는_전체로_이력에는_뒤_4자리만_남긴다() {
+        visits.editTargets.put(18L, new VisitRepository.EditTarget(18, "GROOMING", null, "01000000001", 3L,
+                TODAY_0001, false));
+        service.edit(18, body("{ \"broughtByPhone\": \"010-0000-0002\" }"), DESK);
+
+        assertThat(visits.updates.get(18L)).isEqualTo(Arrays.asList(null, "01000000002", 3L));
+        verify(jdbc).update(contains("'RECORD_EDIT'"), eq("VISIT"), eq("18"), eq("{\"broughtByPhone\":\"0001\"}"),
+                eq("{\"broughtByPhone\":\"0002\"}"), eq(3L)); // POL-DATA-007, NFR-SEC-003 (#326)
     }
 
     @Test
@@ -91,7 +102,7 @@ class VisitEditServiceTest {
 
         assertThat(visits.updates.get(15L)).isEqualTo(Arrays.asList("기침", "01000000001", 3L));
         verify(jdbc).update(contains("'RECORD_EDIT'"), eq("VISIT"), eq("15"), eq("{\"broughtByPhone\":null}"),
-                eq("{\"broughtByPhone\":\"01000000001\"}"), eq(3L));
+                eq("{\"broughtByPhone\":\"0001\"}"), eq(3L));
     }
 
     @Test

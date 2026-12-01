@@ -36,4 +36,6 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 앱은 CrmApplication.main에서 Asia/Seoul로 고정한다. 테스트는 main을 거치지 않으므로 같게 맞춘다 (CLAUDE.md 7번, PR #375 리뷰: CI 러너는 UTC)
+    systemProperty 'user.timezone', 'Asia/Seoul'
 }
