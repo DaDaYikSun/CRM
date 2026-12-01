@@ -163,10 +163,22 @@ public abstract class RealDbTest {
      * 스프링 트랜잭션에 묶이지 않게 DataSource에서 연결을 따로 받는다 (같은 스레드에서 불러도 다른 연결).
      */
     protected boolean lockedElsewhere(String table, String idColumn, Object id) {
+        return tryLock(table, idColumn, id, "FOR UPDATE NOWAIT");
+    }
+
+    /**
+     * 다른 연결에서 {@code FOR SHARE NOWAIT}로 읽어 본다. 누가 배타 잠금(FOR UPDATE · 쓰기)을 걸었을 때만 true.
+     * 공유 잠금(FOR SHARE)끼리는 막히지 않으므로 '다른 쓰기를 막는 잠금이 있는지'만 본다.
+     */
+    protected boolean writeLockedElsewhere(String table, String idColumn, Object id) {
+        return tryLock(table, idColumn, id, "FOR SHARE NOWAIT");
+    }
+
+    private boolean tryLock(String table, String idColumn, Object id, String lockClause) {
         try (Connection c = dataSource.getConnection()) {
             c.setAutoCommit(false);
             try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT 1 FROM " + table + " WHERE " + idColumn + " = ? FOR UPDATE NOWAIT")) {
+                    "SELECT 1 FROM " + table + " WHERE " + idColumn + " = ? " + lockClause)) {
                 ps.setObject(1, id);
                 ps.executeQuery().close();
                 return false;

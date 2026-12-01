@@ -165,7 +165,7 @@ class ContactRepositoryDbTest extends RealDbTest {
     }
 
     @Test
-    void 주기_상태를_읽으면_주기_행만_잠그고_연락_행은_잠그지_않는다() {
+    void 주기_상태를_읽으면_주기_행만_배타_잠금하고_연락_행은_배타_잠금하지_않는다() {
         long desk = staff("데스크가");
         long schedule = groomingSchedule(pet(guardian(desk, "OK"), "보리", desk), DUE);
         long me = phoneContact(schedule, "NO_ANSWER", DUE.atTime(10, 0), desk);
@@ -175,8 +175,9 @@ class ContactRepositoryDbTest extends RealDbTest {
             assertThat(edits.scheduleState(schedule, me).orElseThrow().latestResult()).isFalse();
             return new Boolean[] {
                     lockedElsewhere("schedule", "schedule_id", schedule),
-                    lockedElsewhere("contact_log", "contact_log_id", me),
-                    lockedElsewhere("contact_log", "contact_log_id", later)};
+                    // 연락 행은 공유 잠금(PR #356의 FOR SHARE)은 걸려도 되고, 배타 잠금만 없으면 된다 (#356 전후 모두 통과)
+                    writeLockedElsewhere("contact_log", "contact_log_id", me),
+                    writeLockedElsewhere("contact_log", "contact_log_id", later)};
         });
 
         assertThat(locks).containsExactly(true, false, false);
