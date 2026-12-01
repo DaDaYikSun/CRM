@@ -10,7 +10,7 @@ import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
-import { pagerSummary } from "@/features/target/lineInfo";
+import { pagerSummary, prevPage } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -75,6 +75,8 @@ function Targets() {
   const href = (t: TargetTab, p = 1) => `/targets?tab=${t}${p > 1 ? `&page=${p}` : ""}`;
   // 마지막보다 큰 페이지는 items가 비고 total만 온다 (K16 ⑥). 그때도 전체 수와 [이전]은 남긴다 (#326)
   const hasRows = !!data && data.items.length > 0;
+  // 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 [이전]은 남긴다. 전체 수는 data가 있을 때만 (#326)
+  const prev = prevPage(page, data);
 
   const list = (
     <section>
@@ -118,11 +120,11 @@ function Targets() {
           </div>
         </>
       )}
-      {data && data.total > 0 && (
+      {(data ? data.total > 0 : prev !== null) && (
         <nav className={styles.pager} aria-label="페이지">
-          <span>{pagerSummary(data)}</span>
-          {data.page > 1 && <Link href={href(tab, Math.min(data.page - 1, Math.ceil(data.total / data.size)))}>이전</Link>}
-          {hasRows && data.page * data.size < data.total && <Link href={href(tab, data.page + 1)}>다음</Link>}
+          {data && <span>{pagerSummary(data)}</span>}
+          {prev !== null && <Link href={href(tab, prev)}>이전</Link>}
+          {data && hasRows && data.page * data.size < data.total && <Link href={href(tab, data.page + 1)}>다음</Link>}
         </nav>
       )}
     </section>

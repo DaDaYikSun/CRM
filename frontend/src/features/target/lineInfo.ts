@@ -28,3 +28,9 @@ export function pagerSummary(data: PageData<unknown>): string {
   const from = (data.page - 1) * data.size + 1;
   return `${from}–${from + data.items.length - 1} / ${total}`;
 }
+
+/** [이전]이 갈 쪽. 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 남기고, 마지막보다 큰 쪽이면 마지막 쪽으로 (#326) */
+export function prevPage(page: number, data: PageData<unknown> | null): number | null {
+  if (page <= 1) return null;
+  return data ? Math.max(1, Math.min(page - 1, Math.ceil(data.total / data.size))) : page - 1;
+}
