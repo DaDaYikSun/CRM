@@ -52,14 +52,26 @@ class CycleServiceTest {
     class Initial {
 
         @Test
-        void 어린_강아지는_종류마다_첫_예정과_미용_예정이_생긴다() {
-            // 2026-10-01생, 단모(70일), 오늘 등록
+        void 어린_강아지는_종류마다_첫_예정이_생기고_미용_기록이_없으면_미용_예정은_없다() {
+            // 2026-10-01생, 단모(70일), 오늘 등록. 미용은 이 병원 미용 기록이 1회 이상인 아이만 (POL-CYC-002, #338)
             source.pets.put(1L, new PetProfile(1, LocalDate.of(2026, 10, 1), true, 70, TODAY));
             service.createInitialSchedules(1);
 
             assertThat(open(1, ServiceType.VACCINE, RABIES).dueDate()).isEqualTo(LocalDate.of(2026, 12, 30)); // +90일
-            assertThat(open(1, ServiceType.GROOMING, null).dueDate()).isEqualTo(TODAY.plusDays(70));
+            assertThat(schedules.findOpen(1, ServiceType.GROOMING, null)).isEmpty();
             assertThat(schedules.groomIntervals.get(1L).basis()).isEqualTo(GroomIntervalBasis.DEFAULT);
+        }
+
+        @Test
+        void 첫_미용을_기록하면_그때부터_다음_미용_예정이_생긴다() {
+            source.pets.put(1L, new PetProfile(1, LocalDate.of(2026, 10, 1), true, 70, TODAY));
+            service.createInitialSchedules(1);
+            source.visits.add(new VisitInfo(50, 1, ServiceType.GROOMING, null, TODAY));
+            service.onVisitRecorded(50);
+
+            // 기록 1회: 털 유형 기본 간격 (단모 70일)
+            assertThat(open(1, ServiceType.GROOMING, null).dueDate()).isEqualTo(TODAY.plusDays(70));
+            assertThat(open(1, ServiceType.GROOMING, null).openedByVisitId()).isEqualTo(50L);
         }
 
         @Test
@@ -103,7 +115,7 @@ class CycleServiceTest {
             source.pets.put(1L, new PetProfile(1, LocalDate.of(2026, 10, 1), true, 70, TODAY));
             service.createInitialSchedules(1);
             service.createInitialSchedules(1);
-            assertThat(schedules.findOpenByPet(1)).hasSize(2);
+            assertThat(schedules.findOpenByPet(1)).hasSize(1); // 광견병 하나 (미용 기록 없음)
         }
     }
 
@@ -220,6 +232,7 @@ class CycleServiceTest {
         @Test
         void 방문으로_연_주기에만_그_방문을_남긴다() {
             openWith(LocalDate.of(2026, 11, 1), null);
+            source.visits.add(new VisitInfo(9, 1, ServiceType.GROOMING, null, LocalDate.of(2026, 10, 1))); // 미용 다니는 아이
             visit(10, LocalDate.of(2026, 11, 10));
             assertThat(open(1, ServiceType.VACCINE, RABIES).openedByVisitId()).isEqualTo(10L);
             // 방문과 다른 서비스(미용)로 같이 연 주기는 그 방문이 연 것이 아니다
@@ -427,8 +440,8 @@ class CycleServiceTest {
             source.pets.put(2L, new PetProfile(2, LocalDate.of(2026, 10, 1), true, 70, TODAY));
             source.pets.put(3L, new PetProfile(3, LocalDate.of(2026, 10, 1), false, 70, TODAY));
             service.recalculateByRule();
-            assertThat(schedules.findOpenByPet(1)).hasSize(2);
-            assertThat(schedules.findOpenByPet(2)).hasSize(2);
+            assertThat(schedules.findOpenByPet(1)).hasSize(1); // 광견병 (미용 기록 없음)
+            assertThat(schedules.findOpenByPet(2)).hasSize(1);
             assertThat(schedules.findOpenByPet(3)).isEmpty();
         }
 
@@ -463,9 +476,35 @@ class CycleServiceTest {
         }
 
         @Test
+        void 미용_기록_없는_아이의_아직_오지_않은_열린_미용_주기는_다시_계산때_VOID() {
+            // #338: 예전 규칙으로 기록 없이 열린 미용 주기. 지난 주기(판정 · 통계)는 그대로
+            schedules.put(new Schedule(1, 1, ServiceType.GROOMING, null, TODAY.plusDays(20), Schedule.Status.OPEN,
+                    14, null, null, null, null, "NONE", 0, null));
+            service.recalculatePet(1);
+            assertThat(schedules.findById(1).orElseThrow().status()).isEqualTo(Schedule.Status.VOID);
+
+            schedules.put(new Schedule(2, 2, ServiceType.GROOMING, null, TODAY.minusDays(20), Schedule.Status.OPEN,
+                    14, null, null, null, LocalDate.of(2026, 11, 20), "NONE", 0, null));
+            source.pets.put(2L, new PetProfile(2, LocalDate.of(2026, 10, 1), true, 70, TODAY));
+            service.recalculatePet(2);
+            assertThat(schedules.findById(2).orElseThrow().status()).isEqualTo(Schedule.Status.OPEN);
+        }
+
+        @Test
+        void 예정일이_오늘인_주기는_규칙을_바꿔도_다시_계산하지_않는다() {
+            // POL-CYC-005 '오늘은 이미 온 것' (#328 · #338): 오늘 탭 대상이 바뀌지 않게
+            schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, TODAY, Schedule.Status.OPEN,
+                    14, null, null, null, null, "NONE", 0, null));
+            service.recalculatePet(1);
+            assertThat(schedules.findById(1).orElseThrow().dueDate()).isEqualTo(TODAY);
+            assertThat(schedules.findById(1).orElseThrow().status()).isEqualTo(Schedule.Status.OPEN);
+        }
+
+        @Test
         void 설정을_바꿔도_이미_열린_주기의_기준은_그대로() {
             schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, LocalDate.of(2027, 1, 1), Schedule.Status.OPEN,
                     14, null, null, null, null, "NONE", 0, null));
+            source.visits.add(new VisitInfo(90, 1, ServiceType.GROOMING, null, TODAY.minusDays(10))); // 미용 다니는 아이
             new CycleService(schedules, source, CycleFakes.settings(21), CycleFakes.clockAt(TODAY)).recalculatePet(1);
             assertThat(schedules.findById(1).orElseThrow().missThresholdDays()).isEqualTo(14);
             assertThat(open(1, ServiceType.GROOMING, null).missThresholdDays()).isEqualTo(21); // 새로 연 주기만 새 기준
@@ -497,8 +536,8 @@ class CycleServiceTest {
             service.createInitialSchedules(1);
             assertThat(schedules.findOpen(1, ServiceType.VACCINE, CORONA)).isEmpty();
             assertThat(schedules.findOpen(1, ServiceType.VACCINE, RABIES)).isPresent();
-            assertThat(schedules.findOpen(1, ServiceType.VACCINE, HEARTWORM)).isPresent();
-            assertThat(schedules.findOpen(1, ServiceType.GROOMING, null)).isPresent();
+            assertThat(schedules.findOpen(1, ServiceType.VACCINE, HEARTWORM)).isPresent(); // 예방은 모든 아이
+            assertThat(schedules.findOpen(1, ServiceType.GROOMING, null)).isEmpty(); // 미용은 기록 있는 아이만 (#338)
         }
 
         @Test

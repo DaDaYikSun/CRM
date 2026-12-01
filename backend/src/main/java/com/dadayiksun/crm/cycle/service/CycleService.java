@@ -180,15 +180,17 @@ public class CycleService {
             // 규칙이 없어진(또는 쓰지 않는) 접종 종류의 아직 오지 않은 주기
             schedules.findOpenByPet(pet.petId()).stream()
                     .filter(s -> s.serviceType() == ServiceType.VACCINE && !rulesByType.containsKey(s.vaccineTypeId()))
-                    .filter(s -> !s.dueDate().isBefore(today))
+                    .filter(s -> s.dueDate().isAfter(today)) // 예정일이 오늘이면 이미 온 것 (POL-CYC-005, #338)
                     .forEach(s -> schedules.voidSchedule(s.scheduleId()));
         }
 
-        SchedulePlanner.GroomPlan groom = SchedulePlanner.nextGroom(pet,
-                source.visitDates(pet.petId(), ServiceType.GROOMING, null));
+        List<LocalDate> grooms = source.visitDates(pet.petId(), ServiceType.GROOMING, null);
+        SchedulePlanner.GroomPlan groom = SchedulePlanner.nextGroom(pet, grooms);
         schedules.saveGroomInterval(pet.petId(), groom.interval());
-        apply(pet.petId(), ServiceType.GROOMING, null, Optional.of(groom.dueDate()), threshold, today, recalc,
-                openerOf(visit, ServiceType.GROOMING, null));
+        // 미용 예정은 이 병원 미용 기록이 1회 이상인 아이만 (POL-CYC-002, #328 · #338). 기록이 없으면 새로 열지 않고,
+        // 다시 계산이면 아직 오지 않은 열린 미용 주기를 VOID한다 (선택 접종 #204와 같음)
+        apply(pet.petId(), ServiceType.GROOMING, null, grooms.isEmpty() ? Optional.empty() : Optional.of(groom.dueDate()),
+                threshold, today, recalc, openerOf(visit, ServiceType.GROOMING, null));
     }
 
     private static Long openerOf(VisitInfo visit, ServiceType service, Long typeId) {
@@ -206,8 +208,8 @@ public class CycleService {
             return;
         }
         Schedule s = open.get();
-        if (!recalc || s.dueDate().isBefore(today)) {
-            return; // 지난 예정일 · 누락 판정은 그대로 (POL-CYC-005)
+        if (!recalc || !s.dueDate().isAfter(today)) {
+            return; // 지난 예정일 · 누락 판정 · 오늘 예정일은 그대로 (POL-CYC-005, 오늘은 이미 온 것 #328 · #338)
         }
         if (due.isEmpty()) {
             schedules.voidSchedule(s.scheduleId());
