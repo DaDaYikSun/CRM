@@ -31,10 +31,10 @@ import com.dadayiksun.crm.dashboard.repository.DashboardTrendQuery;
 public class DashboardTrendService {
 
     /**
-     * 추이에 그릴 수 있는 주 수 상한 (1년). 아주 먼 과거를 고르면 주가 수만 개라 응답 · 그래프가 너무 커진다 (PR #257 리뷰).
-     * 정책 숫자가 아니라 설계 상한이다 [제안, API 설계 3-8]. 지표(metrics)는 합계 하나라 이 상한이 없다
+     * 추이에 그릴 수 있는 주 수 상한. '1년 전 오늘 ~ 오늘'이 월요일 기준 54주가 될 수 있어 54주 (정책 7-3 #328 4번, #323).
+     * 정책 숫자가 아닌 설계 상한이다. 화면이 시작일 칸에서 먼저 막는다(period.ts MAX_TREND_WEEKS). 지표(metrics)는 합계 하나라 상한이 없다
      */
-    static final int MAX_WEEKS = 53;
+    static final int MAX_WEEKS = 54;
 
     private final DashboardTrendQuery query;
     private final KstClock clock;

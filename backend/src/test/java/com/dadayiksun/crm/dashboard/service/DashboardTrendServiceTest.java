@@ -50,10 +50,10 @@ class DashboardTrendServiceTest {
     }
 
     @Test
-    void 주는_53주까지이고_넘으면_400() {
-        // 2025-11-24(월) ~ 2026-11-29(일) = 53주, 하루 더(11-30 월)면 54주 (PR #257 리뷰: 먼 과거를 고르면 주가 수만 개)
-        assertThat(service(List.of(), List.of()).trends("2025-11-24", "2026-11-29").weeks()).hasSize(53);
-        assertThatThrownBy(() -> service(List.of(), List.of()).trends("2025-11-24", "2026-11-30"))
+    void 주는_54주까지이고_넘으면_400() {
+        // 2025-11-24(월) ~ 2026-12-06(일) = 54주, 하루 더(12-07 월)면 55주 (정책 7-3 #328 4번, #323)
+        assertThat(service(List.of(), List.of()).trends("2025-11-24", "2026-12-06").weeks()).hasSize(54);
+        assertThatThrownBy(() -> service(List.of(), List.of()).trends("2025-11-24", "2026-12-07"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
         assertThatThrownBy(() -> service(List.of(), List.of()).trends("0001-01-01", "2026-11-27"))
                 .isInstanceOf(ApiException.class);

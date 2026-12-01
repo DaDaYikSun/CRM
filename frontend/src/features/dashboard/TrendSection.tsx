@@ -104,7 +104,8 @@ export function TrendSection({ period }: { period: Period }) {
           ))}
           {weeks.map((w, i) => (
             <text key={w.weekStart} x={xOf(i, weeks.length, LINE)} y={LINE.height - 6} textAnchor="middle" className={styles.axisText}>
-              {weekLabel(w.weekStart)}
+              {/* 첫 점 이름은 기간 시작일: 기간 밖 월요일이 이름으로 나오지 않게 (정책 7-3 #328 4번) */}
+              {weekLabel(i === 0 ? period.from : w.weekStart)}
             </text>
           ))}
           {TREND_SERIES.map((s) => {
@@ -137,9 +138,9 @@ export function TrendSection({ period }: { period: Period }) {
             </tr>
           </thead>
           <tbody>
-            {weeks.map((w) => (
+            {weeks.map((w, i) => (
               <tr key={w.weekStart}>
-                <th scope="row">{w.weekStart}</th>
+                <th scope="row">{i === 0 ? period.from : w.weekStart}</th>
                 {TREND_SERIES.map((s) => (
                   <td key={s.key}>{pct(w[s.key].rate)}</td>
                 ))}

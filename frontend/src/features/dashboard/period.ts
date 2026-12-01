@@ -2,7 +2,8 @@
 // - 이번 달: 이번 달 1일 ~ 말일
 // - 지난 3개월: 이번 달을 넣어 3개월. 두 달 전 1일 ~ 이번 달 말일 (#176 결정: 이번 달 포함)
 //   끝을 말일로 보내는 것은 예정일이 오늘 뒤라도 일찍 방문해 완료된 주기를 세려고다 (PR #255 정책 담당 결정)
-// - 직접 선택: 오늘까지만 고른다 (화면만 막는다. 서버는 자르지 않는다)
+// - 직접 선택: 오늘까지만 고른다 (화면만 막는다. 서버는 자르지 않는다). 추이가 그릴 수 있는 54주를 넘는 기간도 시작일 칸에서 막는다
+//   ('1년 전 오늘 ~ 오늘'이 월요일 기준 54주가 될 수 있어 54주, 정책 7-3 #328 4번. 서버 DashboardTrendService와 같은 값)
 
 export type PeriodKind = "month" | "quarter" | "custom";
 
@@ -15,8 +16,11 @@ export const PERIOD_OPTIONS: { value: PeriodKind; label: string }[] = [
 /** 정책 4-4 S-02 '기간 선택' */
 export const PERIOD_GUIDE = "페이지를 옮기지 않고 다시 계산합니다";
 
-/** 칸 이름으로 만들 수 없는 입력 오류의 공통 문구 (API 설계 7장 18번, 정해지기 전 임시) */
+/** 정책 4-2 '입력 값 오류' 공통 문구 (API 설계 7장 18번, #285) */
 export const PERIOD_INVALID = "입력한 값을 확인해 주세요.";
+
+/** 추이 주 수 상한. 정책 숫자가 아닌 설계 상한 (정책 7-3 #328 4번, API 설계 3-8) */
+export const MAX_TREND_WEEKS = 54;
 
 export interface Period {
   from: string;
@@ -49,13 +53,24 @@ export interface PeriodError {
   message: string;
 }
 
-/** 직접 선택 입력이 틀렸으면 그 칸과 문구, 맞으면 null. 비었거나 · 시작 > 끝 · 오늘 뒤면 틀림 */
+/** from이 든 주(월요일)부터 to가 든 주까지 몇 주인지 (서버 DashboardTrendService와 같은 셈) */
+export function weekSpan(from: string, to: string): number {
+  const monday = (date: string) => {
+    const [y, m, d] = date.split("-").map(Number);
+    const ms = Date.UTC(y, m - 1, d);
+    return ms - ((new Date(ms).getUTCDay() + 6) % 7) * 86_400_000; // 월요일 0 · 일요일 6
+  };
+  return Math.round((monday(to) - monday(from)) / (7 * 86_400_000)) + 1;
+}
+
+/** 직접 선택 입력이 틀렸으면 그 칸과 문구, 맞으면 null. 비었거나 · 시작 > 끝 · 오늘 뒤 · 54주 넘음이면 틀림 */
 export function customPeriodError(period: Period, today: string): PeriodError | null {
   const { from, to } = period;
   // 'YYYY-MM-DD'는 글자 비교가 날짜 비교와 같다
   if (!from || from > today) return { field: "from", message: PERIOD_INVALID };
   if (!to || to > today) return { field: "to", message: PERIOD_INVALID };
   if (from > to) return { field: "from", message: PERIOD_INVALID };
+  if (weekSpan(from, to) > MAX_TREND_WEEKS) return { field: "from", message: PERIOD_INVALID };
   return null;
 }
 
