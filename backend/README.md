@@ -97,8 +97,9 @@ Railway 프로젝트 하나에 서비스 3개를 둔다 (K1). 아래 순서대�
    - 공개 도메인은 Next.js 서비스에만 준다. 브라우저는 Next.js 주소 하나만 보고 `/api/*`는 rewrites로 Spring에 간다 (같은 출처, K2 · K10). Spring에는 공개 도메인을 주지 않는다 [확인: 내부 주소가 IPv6여도 Spring이 받는지].
 4. **시연 데이터.** 시연이면 Spring을 `prod,demo`로 켜고 `DUMMY_STAFF_PASSWORD`를 넣는다. 적재기는 보호자가 한 명도 없을 때만 넣고, CSV는 jar 안(`classpath:db/dummy/`)에서 읽는다. 시연 전에 Railway DB를 다시 넣을 때는 [더미 README](src/main/resources/db/dummy/README.md) '시연 전 다시 넣기'를 아래처럼 바꿔 한다 (#359, V7 포함). 접속 값은 문서에 적지 않고 Railway 변수 이름만 쓴다 (CLAUDE.md 8번).
    - **CSV 다시 만들기는 로컬에서.** 생성 · 점검 스크립트를 돌린 뒤 바뀐 CSV를 PR로 main에 머지해야 Railway가 그 CSV로 빌드한다. 다시 넣는 날보다 앞서 머지해 둔다.
-   - **Railway DB 접속: Railway CLI로 한다 (정함, #334).** MySQL 서비스는 내부 주소(`*.railway.internal`)라 로컬에서 바로 붙지 않는다. Railway CLI로 로그인(`railway login`)하고 프로젝트를 고른 뒤(`railway link`) `railway connect <MySQL 서비스 이름>`으로 로컬 `mysql` 클라이언트를 붙인다. 로컬에 `mysql` 클라이언트가 있어야 한다. MySQL 공개 TCP 주소(`MYSQL_PUBLIC_URL`)는 열지 않는다: DB를 인터넷에 내놓지 않으려고. 백업 `mysqldump`를 어떻게 붙일지(`railway run`으로 Railway 변수를 받아 돌리는지)는 처음 할 때 확인한다 [확인].
-   - **순서.** Spring 서비스를 멈춘다 → 위 접속으로 `mysqldump --single-transaction --no-tablespaces <DB 이름> > 백업.sql` (저장소 밖, `Dump completed` 확인) → 같은 접속으로 그 DB의 테이블을 모두 지운다 → Spring을 다시 켠다(새 CSV가 들어간 배포). 로그 '더미 데이터를 넣었습니다'에서 '열린 예정 없음' 0을 본다.
+   - **Railway DB 접속: Railway CLI로 한다 (정함, #334).** MySQL 서비스는 내부 주소(`*.railway.internal`)라 로컬에서 바로 붙지 않는다. Railway CLI로 로그인(`railway login`)하고 프로젝트를 고른 뒤(`railway link`) `railway connect <MySQL 서비스 이름>`으로 로컬 `mysql` 클라이언트를 붙인다. 로컬에 `mysql` 클라이언트가 있어야 한다. MySQL 공개 TCP 주소(`MYSQL_PUBLIC_URL`)는 열지 않는다: DB를 인터넷에 내놓지 않으려고. 공개 주소가 없으면 `railway connect`는 SSH 터널로 붙는다 (Railway 문서 `cli/connect`).
+   - **백업 · 지우기에 쓸 터널.** `mysqldump`는 대화형 `mysql`이 아니라 터널로 붙는다 (Railway CLI 5.27 이상). 터미널 1에서 `railway connect <MySQL 서비스 이름> --tunnel-only`로 터널을 열어 둔다(Ctrl+C까지 유지). 터미널 2에서 출력된 로컬 호스트 · 포트 · 계정으로 `mysqldump -h 127.0.0.1 -P <출력된 포트> -u <출력된 계정> -p --single-transaction --no-tablespaces <DB 이름> > 백업.sql`. 출력된 비밀번호 · 접속 값은 문서 · 채팅에 붙여 넣지 않는다 (CLAUDE.md 8번).
+   - **순서.** Spring 서비스를 멈춘다 → 위 터널로 백업 (저장소 밖, `Dump completed` 확인) → 같은 터널(또는 `railway connect`)로 그 DB의 테이블을 모두 지운다 → Spring을 다시 켠다(새 CSV가 들어간 배포). 로그 '더미 데이터를 넣었습니다'에서 '열린 예정 없음' 0을 본다.
 5. **배포 뒤 확인 (#334 완료 조건).**
    - 공개 주소에서 로그인 → 대시보드가 열린다. 새로 고쳐도 로그인이 유지된다 (서버 세션 8시간, K19).
    - 저장 한 번(예: 연락 결과)이 된다 (CSRF, K10).
