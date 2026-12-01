@@ -57,6 +57,8 @@ public final class TestDatabase {
     private static synchronized MySQLContainer<?> container() {
         if (container == null) {
             container = new MySQLContainer<>(DockerImageName.parse("mysql:8.0"))
+                    // 잠금 대기 확인(information_schema.innodb_trx)은 PROCESS 권한이 필요해 기본 'test' 계정 대신 root (#326)
+                    .withUsername("root")
                     // README 실행 조건과 같은 문자 집합 · 정렬 (utf8mb4 / utf8mb4_0900_ai_ci)
                     .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci");
             container.start();

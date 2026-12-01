@@ -19,6 +19,11 @@ public final class BroughtByPhone {
         return PhoneNumber.normalize(raw.strip());
     }
 
+    /** 수정 이력에 남길 뒤 4자리 (POL-DATA-007, NFR-SEC-003). 보호자 {@code phone_last4}와 같은 모양. 4자리 이하면 그대로 */
+    public static String last4(String normalized) {
+        return normalized.length() <= 4 ? normalized : normalized.substring(normalized.length() - 4);
+    }
+
     /** normalize한 값이 저장할 수 있는 모양인지. null(번호 없음)도 된다 */
     public static boolean isValid(String normalized) {
         return normalized == null || PhoneNumber.isStorable(normalized);
