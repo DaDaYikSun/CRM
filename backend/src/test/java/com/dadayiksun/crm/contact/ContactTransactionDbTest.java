@@ -393,6 +393,22 @@ class ContactTransactionDbTest {
      * 수정 트랜잭션이 주기 잠금(FOR UPDATE OF s)에서 실제로 멈출 때까지 기다린다. 10초 안에 안 되면 실패.
      * 아직 시작하지 않은 작업을 '기다리는 중'으로 착각하지 않게 sleep 대신 InnoDB 상태를 본다 (PROCESS 권한 필요)
      */
+    /** 수정 작업을 돌리는 스레드의 호출 스택 (어디서 멈췄는지 보려고) */
+    private static String editThreads() {
+        StringBuilder b = new StringBuilder();
+        Thread.getAllStackTraces().forEach((t, stack) -> {
+            String s = java.util.Arrays.stream(stack).map(StackTraceElement::toString)
+                    .collect(java.util.stream.Collectors.joining("
+    at "));
+            if (s.contains("ContactEditService")) {
+                b.append(t.getName()).append(" ").append(t.getState()).append("
+    at ").append(s).append("
+");
+            }
+        });
+        return b.length() == 0 ? "(수정 작업 스레드 없음)" : b.toString();
+    }
+
     private void awaitScheduleLockWait(CompletableFuture<?> edit) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
@@ -414,7 +430,8 @@ class ContactTransactionDbTest {
             Thread.sleep(50);
         }
         throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다. innodb_trx: "
-                + jdbc.queryForList("SELECT trx_state, trx_query FROM information_schema.innodb_trx"));
+                + jdbc.queryForList("SELECT trx_state, trx_query FROM information_schema.innodb_trx") + "
+" + editThreads());
     }
 
     // ---------------------------------------------------------------- 도움 함수
