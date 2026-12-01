@@ -97,7 +97,8 @@ public class ContactPanelService {
         String result = r.result() == null ? (r.mockSms() ? "모의 발송" : null)
                 : ContactResult.valueOf(r.result()).label();
         // Map.of().get(null)은 예외라 비어 있을 수 있는 칸은 먼저 거른다
-        String talkedWith = talkedWith(r) == null ? null : TALKED_WITH.get(talkedWith(r));
+        String code = talkedWith(r);
+        String talkedWith = code == null ? null : TALKED_WITH.get(code);
         return String.join(" · ", Stream.of(METHOD.get(r.method()), talkedWith, result)
                 .filter(Objects::nonNull).toList());
     }
