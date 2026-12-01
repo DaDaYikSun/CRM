@@ -56,6 +56,7 @@ public class JdbcContactEditRepository implements ContactEditRepository {
     @Override
     public Optional<ScheduleState> scheduleState(long scheduleId, long contactLogId) {
         // 마지막 결과 행: 연락 시각, 같으면 ID가 더 큰 행이 뒤 (지난 연락 정렬과 같음)
+        // 하위 쿼리도 잠금 읽기(FOR SHARE): forEdit 첫 읽기 때 정해진 옛 스냅샷이 아니라, 주기 잠금을 기다리는 동안 커밋된 결과까지 본다 (C12, #326)
         return jdbc.query("""
                 SELECT s.status, s.contact_state, s.no_answer_count,
                        NOT EXISTS (SELECT 1 FROM contact_log later, contact_log me
@@ -63,7 +64,8 @@ public class JdbcContactEditRepository implements ContactEditRepository {
                                       AND later.result IS NOT NULL AND later.contact_log_id <> me.contact_log_id
                                       AND (later.contacted_at > me.contacted_at
                                            OR (later.contacted_at = me.contacted_at
-                                               AND later.contact_log_id > me.contact_log_id))) AS latest_result
+                                               AND later.contact_log_id > me.contact_log_id))
+                                    FOR SHARE) AS latest_result
                   FROM schedule s
                  WHERE s.schedule_id = :scheduleId
                  FOR UPDATE OF s

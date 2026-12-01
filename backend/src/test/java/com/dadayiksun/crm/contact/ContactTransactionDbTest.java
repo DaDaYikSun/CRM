@@ -67,6 +67,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   <li>K13: '방문 기록됨' → cycle 주기 완료(DONE) → contact 전환 표시가 한 트랜잭션에서 순서대로 돈다. 전환 표시가 실패하면 방문 저장도 되돌아간다</li>
  *   <li>#326: S-03 '처리됨' 줄은 같은 시각의 모의 발송 행보다 결과 행을 보인다 (FR-TGT-004)</li>
  *   <li>#326: 연락 기록 수정도 방문 저장의 전환 표시처럼 schedule → contact_log 순서로 잠근다 (교착 방지, FR-COM-004)</li>
+ *   <li>#326: 수정의 '마지막 결과' 판정은 주기 잠금을 기다리는 동안 커밋된 결과까지 본다 (C12)</li>
  * </ul>
  *
  * 실패는 가짜 예외가 아니라 DB가 낸 오류로 만든다: 없는 schedule · visit ID를 넣어 외래 키 위반을 일으킨다 ({@link FailingContactLogRepository}).
@@ -316,6 +317,44 @@ class ContactTransactionDbTest {
             assertThat(edit.get(10, TimeUnit.SECONDS).edited()).isTrue();
         }
         assertThat(schedule().get("next_contact_date").toString()).isEqualTo(moved.toString());
+    }
+
+    @Test
+    void 수정이_주기_잠금을_기다리는_동안_새_결과가_커밋되면_주기_다음_연락일을_덮어쓰지_않는다() throws Exception {
+        noAnswerOn(DUE);
+        long logId = ((Number) contactRows().get(0).get("contact_log_id")).longValue();
+        LocalDate newer = DUE.plusDays(5);
+
+        try (Connection other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            // 다른 직원의 연락 저장처럼 주기를 먼저 잠근다
+            lock(other, "SELECT schedule_id FROM schedule WHERE schedule_id = ? FOR UPDATE", scheduleId);
+            CompletableFuture<ContactEditService.Response> edit = CompletableFuture.supplyAsync(() -> edits.edit(
+                    logId, json.valueToTree(Map.of("nextContactDate", DUE.plusDays(2).toString())), staffId));
+            awaitScheduleLockWait();
+
+            // 수정이 기다리는 동안 같은 주기에 더 늦은 '전화 안 받음'이 저장되고 주기 다음 연락일이 바뀐다
+            update(other, """
+                    INSERT INTO contact_log (contact_group_id, guardian_id, pet_id, schedule_id, method, result,
+                                             next_contact_date, contacted_at, created_by)
+                    VALUES (?, ?, ?, ?, 'PHONE', 'NO_ANSWER', ?, ?, ?)
+                    """, UUID.randomUUID().toString(), guardianId, petId, scheduleId, newer, DUE.atTime(11, 0), staffId);
+            update(other, "UPDATE schedule SET next_contact_date = ? WHERE schedule_id = ?", newer, scheduleId);
+            other.commit();
+
+            assertThat(edit.get(10, TimeUnit.SECONDS).edited()).isTrue();
+        }
+        // 고친 행은 더 이상 마지막 결과가 아니라 주기는 새 결과의 날짜를 따른다 (C12)
+        assertThat(schedule().get("next_contact_date").toString()).isEqualTo(newer.toString());
+    }
+
+    private static void update(Connection con, String sql, Object... args) throws Exception {
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) {
+                ps.setObject(i + 1, args[i]);
+            }
+            ps.executeUpdate();
+        }
     }
 
     private static void lock(Connection con, String sql, long id) throws Exception {
