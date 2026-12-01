@@ -46,7 +46,8 @@ public class StaffAccountService {
 
     /**
      * 관리자 본인 비활성화 · 역할 변경 · 비밀번호 초기화는 서버도 막는다: 403 FORBIDDEN, 정책 4-2 '권한 없음' 공통 문구
-     * (FR-ADM-001, NFR-SEC-002, API 설계 7장 12번, #327). 요청한 관리자 자신이 늘 활성 관리자로 남아 관리자가 0명이 되지 않는다.
+     * (FR-ADM-001, NFR-SEC-002, API 설계 7장 12번, #327). 마지막 관리자 검사는 두지 않는다: 한 번에 한 요청이면 요청한 관리자가 활성으로 남는다.
+     * shortcut: 두 관리자가 서로를 동시에 비활성화하면 0명이 될 수 있다. 관리자가 여럿이 되면 마지막 활성 관리자 검사를 잠금과 함께 더한다
      * 본인 비밀번호는 비밀번호 바꾸기(`POST /api/auth/password`)로 바꾼다.
      */
     private void rejectSelf(Long staffId) {
