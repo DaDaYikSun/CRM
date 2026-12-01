@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildGuardianPatch,
   formatPhone,
+  patchLanded,
   photoInvalid,
   PHOTO_UPLOAD_FAILED,
   guardianFormErrors,
@@ -103,5 +104,13 @@ describe("사진 먼저 막기 (#322, POL-REG-007)", () => {
     expect(photoInvalid({ type: "image/png", size: 5 * MB + 1 })).toBe(true);
     expect(photoInvalid({ type: "image/gif", size: 1 })).toBe(true);
     expect(photoInvalid({ type: "image/svg+xml", size: 1 })).toBe(true);
+  });
+
+  it("응답을 잃은 저장이 들어갔는지는 다시 읽은 값으로 본다", () => {
+    const before = { name: "A", birthDate: "2020-01-01" };
+    expect(patchLanded(before, { name: "B" }, { name: "B", birthDate: "2020-01-01" })).toBe(true);
+    expect(patchLanded(before, { name: "B" }, before)).toBe(false);
+    // 같은 날짜를 직접 입력만 했으면 들어갔는지 알 수 없다
+    expect(patchLanded(before, { birthDate: "2020-01-01" }, before)).toBe(false);
   });
 });

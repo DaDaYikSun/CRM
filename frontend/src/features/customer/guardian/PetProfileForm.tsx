@@ -30,6 +30,7 @@ import {
   insuranceFromSelect,
   insuranceToSelect,
   parseWeight,
+  patchLanded,
   photoInvalid,
   registrationNoChange,
 } from "./guardianRules";
@@ -92,6 +93,8 @@ export function PetProfileForm({
   const savedOnce = useRef(false);
   // 프로필 응답을 잃어 서버 값을 모르는 동안 true. 다시 읽어야 다음 저장의 '바뀐 칸'을 고를 수 있다 (#322)
   const baseUnsure = useRef(false);
+  // 응답을 잃은 프로필 저장. 다시 읽은 값으로 들어갔는지 보고 savedOnce를 정한다 (정책 4-2 '사진 올리기 실패')
+  const lostSave = useRef<{ before: PetProfileValues; patch: PetProfilePatch } | null>(null);
   const photoKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -115,6 +118,9 @@ export function PetProfileForm({
     try {
       base.current = toProfileValues((await fetchPetDetail(pet.petId)).pet);
       baseUnsure.current = false;
+      const lost = lostSave.current;
+      if (lost && patchLanded(lost.before, lost.patch, base.current)) savedOnce.current = true;
+      lostSave.current = null;
       return true;
     } catch {
       baseUnsure.current = true;
@@ -186,7 +192,10 @@ export function PetProfileForm({
       else setError(failure.message);
       // 프로필 응답을 잃으면 서버에 저장됐을 수 있다. 비교 기준을 서버 값으로 다시 읽어, 되돌린 칸이 '변경 없음'으로 빠지지 않게 한다
       // 끝날 때까지 saving을 유지해 다음 저장을 막는다
-      if (step === "profile" && failure.retry) await refreshBase();
+      if (step === "profile" && failure.retry) {
+        lostSave.current = { before: b, patch };
+        await refreshBase();
+      }
     } finally {
       setSaving(false);
     }

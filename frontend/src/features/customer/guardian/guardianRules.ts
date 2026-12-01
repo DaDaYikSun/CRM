@@ -114,6 +114,15 @@ export function photoInvalid(file: { type: string; size: number }): boolean {
   return !PHOTO_ACCEPT.split(",").includes(file.type) || file.size > PHOTO_MAX_BYTES;
 }
 
+/**
+ * 응답을 잃은 프로필 저장이 서버에 들어갔는지: 다시 읽은 값이 보낸 칸과 모두 같고, 하나는 저장 전과 달라야 한다.
+ * 들어갔으면 뒤의 사진 실패에 '사진 올리기 실패' 문구를 쓴다 (정책 4-2, #322)
+ */
+export function patchLanded<T extends object>(before: T, patch: Partial<T>, after: T): boolean {
+  const keys = Object.keys(patch) as (keyof T)[];
+  return keys.every((k) => after[k] === patch[k]) && keys.some((k) => before[k] !== patch[k]);
+}
+
 /** 펫보험 칸. Select의 빈 값("")이 모름(null, DB 설계 4-3) */
 export const INSURANCE_UNKNOWN_LABEL = "모름";
 export const INSURANCE_OPTIONS = [
