@@ -104,6 +104,24 @@ export const REGISTRATION_NO_MAX = 20;
 
 /** 사진으로 받는 형식: JPG · PNG (POL-REG-007). 서버도 확장자 · 형식 · 내용을 본다 */
 export const PHOTO_ACCEPT = "image/jpeg,image/png";
+/** POL-REG-007 고정값 5MB. 서버도 같은 값으로 막는다 (spring.servlet.multipart.max-file-size) */
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+/** 정책 4-2 '사진 올리기 실패 (프로필은 저장했을 때, S-07)'. 네트워크 · 서버 오류일 때만 (#347) */
+export const PHOTO_UPLOAD_FAILED = "아이 정보는 저장했습니다. 사진은 올리지 못했습니다. 사진을 다시 골라 저장해 주세요.";
+
+/** 올리기 전에 화면이 먼저 막는다: JPG · PNG가 아니거나 5MB를 넘으면 true (#322). 한 변 8000px은 서버가 본다 */
+export function photoInvalid(file: { type: string; size: number }): boolean {
+  return !PHOTO_ACCEPT.split(",").includes(file.type) || file.size > PHOTO_MAX_BYTES;
+}
+
+/**
+ * 응답을 잃은 프로필 저장이 서버에 들어갔는지: 다시 읽은 값이 보낸 칸과 모두 같고, 하나는 저장 전과 달라야 한다.
+ * 들어갔으면 뒤의 사진 실패에 '사진 올리기 실패' 문구를 쓴다 (정책 4-2, #322)
+ */
+export function patchLanded<T extends object>(before: T, patch: Partial<T>, after: T): boolean {
+  const keys = Object.keys(patch) as (keyof T)[];
+  return keys.every((k) => after[k] === patch[k]) && keys.some((k) => before[k] !== patch[k]);
+}
 
 /** 펫보험 칸. Select의 빈 값("")이 모름(null, DB 설계 4-3) */
 export const INSURANCE_UNKNOWN_LABEL = "모름";

@@ -8,6 +8,8 @@ import { TextField } from "@/components/ui/TextField";
 import fieldStyles from "@/components/ui/Field.module.css";
 import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
 import { saveFailure } from "@/lib/api/failure";
+import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
+import { VALUE_CHECK_MESSAGE } from "@/features/customer/register/registerRules";
 import {
   fetchBreeds,
   fetchCoatTypes,
@@ -23,10 +25,13 @@ import {
   INSURANCE_UNKNOWN_LABEL,
   PET_SAVED_TOAST,
   PHOTO_ACCEPT,
+  PHOTO_UPLOAD_FAILED,
   REGISTRATION_NO_MAX,
   insuranceFromSelect,
   insuranceToSelect,
   parseWeight,
+  patchLanded,
+  photoInvalid,
   registrationNoChange,
 } from "./guardianRules";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
@@ -41,6 +46,13 @@ export interface PetProfileValues {
   registrationNo: string | null;
   hasPetInsurance: boolean | null;
   photoUrl: string | null;
+}
+
+/** 아이 상세 응답에서 폼이 쓰는 값만 뽑는다 (S-07 카드 · 응답 유실 뒤 다시 읽기가 같이 쓴다) */
+export function toProfileValues(pet: PetDetailResponse["pet"]): PetProfileValues {
+  return { petId: pet.petId, name: pet.name, birthDate: pet.birthDate, breedId: pet.breed.id,
+    coatTypeId: pet.coatType.id, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
+    hasPetInsurance: pet.hasPetInsurance, photoUrl: pet.photoUrl };
 }
 
 // S-07 아이 프로필 수정 폼 (#151, FR-CUS-008). #149의 pets/[id] 프로필 카드의 [수정] 버튼이 이 폼을 연다 (붙이는 일은 #149 머지 뒤).
@@ -71,6 +83,7 @@ export function PetProfileForm({
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const photoId = useId();
   const key = useRef<string | null>(null);
   const keyBody = useRef<string | null>(null);
@@ -78,6 +91,10 @@ export function PetProfileForm({
   // 이미 저장한 칸은 또 보내지 않고, 되돌린 칸은 마지막 저장값과 비교해 보낸다 (PR #283 리뷰)
   const base = useRef(pet);
   const savedOnce = useRef(false);
+  // 프로필 응답을 잃어 서버 값을 모르는 동안 true. 다시 읽어야 다음 저장의 '바뀐 칸'을 고를 수 있다 (#322)
+  const baseUnsure = useRef(false);
+  // 응답을 잃은 프로필 저장. 다시 읽은 값으로 들어갔는지 보고 savedOnce를 정한다 (정책 4-2 '사진 올리기 실패')
+  const lostSave = useRef<{ before: PetProfileValues; patch: PetProfilePatch } | null>(null);
   const photoKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -95,9 +112,55 @@ export function PetProfileForm({
     weight: weightValue === null ? "입력한 값을 확인해 주세요." : undefined,
   };
 
+  /** 비교 기준을 서버 값으로 다시 읽는다. 실패하면 기준을 모르는 채로 둔다. 손대지 않은 칸을 새 값으로 맞췄으면 rebased */
+  // shortcut: 응답을 잃은 저장이 서버에서 다시 읽기보다 늦게 끝나면 기준이 옛 값일 수 있다 (CodeRabbit, 아주 좁은 틈). 실제로 생기면 저장 응답에 버전을 실어 확인한다
+  async function refreshBase(): Promise<{ ok: boolean; rebased: boolean }> {
+    try {
+      const old = base.current;
+      const next = toProfileValues((await fetchPetDetail(pet.petId)).pet);
+      base.current = next;
+      baseUnsure.current = false;
+      // 손대지 않은 칸(이전 기준과 같은 칸)은 새 서버 값으로 맞춘다. 그 사이 다른 직원이 고친 칸을 옛 값으로 덮지 않게 (CodeRabbit, #322)
+      let rebased = false;
+      // 저장할 때 값(draft, 이 렌더의 값)이 이전 기준과 같고 서버 값이 달라졌으면 맞춘다.
+      // 기다리는 동안 사용자가 고치거나 되돌린 칸(지금 값 ≠ draft)은 그대로 둔다 (CodeRabbit, #322)
+      const follow = (draft: string, from: string, to: string) => {
+        if (draft !== from || from === to) return (cur: string) => cur;
+        rebased = true;
+        return (cur: string) => (cur === draft ? to : cur);
+      };
+      setName(follow(name, old.name, next.name));
+      setBirthDate(follow(birthDate, old.birthDate, next.birthDate));
+      setBreedId(follow(breedId, String(old.breedId), String(next.breedId)));
+      setCoatTypeId(follow(coatTypeId, String(old.coatTypeId), String(next.coatTypeId)));
+      setWeight(follow(weight, old.weightKg === null ? "" : String(old.weightKg), next.weightKg === null ? "" : String(next.weightKg)));
+      setRegistrationNo(follow(registrationNo, old.registrationNo ?? "", next.registrationNo ?? ""));
+      setInsurance(follow(insurance, insuranceToSelect(old.hasPetInsurance), insuranceToSelect(next.hasPetInsurance)));
+      const lost = lostSave.current;
+      if (lost && patchLanded(lost.before, lost.patch, base.current)) savedOnce.current = true;
+      lostSave.current = null;
+      return { ok: true, rebased };
+    } catch {
+      baseUnsure.current = true;
+      return { ok: false, rebased: false };
+    }
+  }
+
   async function save() {
     setShowErrors(true);
-    if (errors.name || errors.weight) return;
+    if (errors.name || errors.weight || saving) return;
+    // 지난번 다시 읽기가 실패했으면 지금 다시 읽는다. 모르는 기준으로 '변경 없음'이라 닫지 않는다
+    if (baseUnsure.current) {
+      setSaving(true);
+      const { ok, rebased } = await refreshBase();
+      setSaving(false);
+      if (!ok) {
+        setError(LOAD_FAILED_MESSAGE);
+        return;
+      }
+      // 칸을 새 서버 값으로 맞췄으면 이번 저장은 멈춘다. 아래 '바뀐 칸' 계산은 아직 이 렌더의 옛 값을 보므로, 바뀐 화면을 보고 다시 저장한다
+      if (rebased) return;
+    }
     const patch: PetProfilePatch = {};
     const b = base.current;
     if (name.trim() !== b.name) patch.name = name.trim();
@@ -119,6 +182,8 @@ export function PetProfileForm({
     }
     setSaving(true);
     setError(null);
+    setPhotoError(null);
+    let step: "profile" | "photo" = "profile";
     try {
       if (sendPatch) {
         // 응답을 잃은 뒤 내용을 고쳐 다시 보내면 옛 응답이 돌아오지 않게, 본문이 바뀌면 키를 새로 만든다
@@ -133,13 +198,24 @@ export function PetProfileForm({
         setBirthTouched(false);
       }
       if (photo) {
+        step = "photo";
         photoKey.current ??= newIdempotencyKey();
         await uploadPetPhoto(pet.petId, photo, { idempotencyKey: photoKey.current });
         photoKey.current = null;
       }
       onSaved(PET_SAVED_TOAST);
     } catch (e) {
-      setError(saveFailure(e).message);
+      const failure = saveFailure(e);
+      // 사진 실패는 사진 칸 아래에 (정책 4-2, #347). 프로필이 저장된 뒤 네트워크 · 서버 오류면 '사진 올리기 실패'.
+      // 사진만 바꾼 저장이면 저장된 아이 정보가 없어 공통 문구. 서버가 값으로 거절하면 서버 문구('입력한 값을 확인해 주세요.')
+      if (step === "photo") setPhotoError(failure.retry && savedOnce.current ? PHOTO_UPLOAD_FAILED : failure.message);
+      else setError(failure.message);
+      // 프로필 응답을 잃으면 서버에 저장됐을 수 있다. 비교 기준을 서버 값으로 다시 읽어, 되돌린 칸이 '변경 없음'으로 빠지지 않게 한다
+      // 끝날 때까지 saving을 유지해 다음 저장을 막는다
+      if (step === "profile" && failure.retry) {
+        lostSave.current = { before: b, patch };
+        await refreshBase();
+      }
     } finally {
       setSaving(false);
     }
@@ -183,8 +259,22 @@ export function PetProfileForm({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={pet.photoUrl} alt={`${pet.name} 사진`} width={120} />
         )}
-        <input id={photoId} type="file" accept={PHOTO_ACCEPT}
-          onChange={(event) => { setPhoto(event.target.files?.[0] ?? null); photoKey.current = null; }} />
+        <input id={photoId} type="file" accept={PHOTO_ACCEPT} aria-invalid={photoError ? true : undefined}
+          aria-describedby={photoError ? `${photoId}-error` : undefined}
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null;
+            photoKey.current = null;
+            // JPG · PNG · 5MB를 먼저 본다. 큰 파일이 연결 끊김(저장 실패 문구)으로 보이지 않게 (POL-REG-007, #322)
+            if (file && photoInvalid(file)) {
+              event.target.value = "";
+              setPhoto(null);
+              setPhotoError(VALUE_CHECK_MESSAGE);
+              return;
+            }
+            setPhoto(file);
+            setPhotoError(null);
+          }} />
+        {photoError && <p id={`${photoId}-error`} className={fieldStyles.error}>{photoError}</p>}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
       <Button variant="ghost" onClick={() => confirmLeave(onCancel)} disabled={saving}>취소</Button>
