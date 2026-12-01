@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.dadayiksun.crm.common.audit.RecordEditLogWriter;
@@ -63,7 +64,10 @@ public class ContactEditService {
     public record Response(long contactLogId, boolean edited) {
     }
 
-    @Transactional
+    // READ COMMITTED: 문장마다 그때까지 커밋된 값을 본다. 주기 잠금(forEdit)을 기다리는 동안 다른 직원이 커밋한 결과를
+    // scheduleState의 '마지막 결과' 판정이 보게 한다. REPEATABLE READ(기본)는 첫 읽기 때 정한 옛 스냅샷을 봐서
+    // 주기 다음 연락일을 덮어썼다 (C12, #326, CI 실제 DB 테스트로 확인)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Response edit(long contactLogId, JsonNode body, long staffId) {
         ContactEditRepository.EditTarget target = contacts.forEdit(contactLogId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
