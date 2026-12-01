@@ -405,6 +405,17 @@ class CycleServiceTest {
         }
 
         @Test
+        void 규칙이_없어진_종류라도_예정일이_오늘인_주기는_OPEN으로_남는다() {
+            // 예정일이 오늘이면 이미 온 것 (POL-CYC-005, #338)
+            source.rules.clear();
+            schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, TODAY, Schedule.Status.OPEN,
+                    14, null, null, null, null, "NONE", 0, null));
+            service.recalculatePet(1);
+            assertThat(schedules.findById(1).orElseThrow().status()).isEqualTo(Schedule.Status.OPEN);
+            assertThat(schedules.findById(1).orElseThrow().dueDate()).isEqualTo(TODAY);
+        }
+
+        @Test
         void 무지개다리가_되면_아직_오지_않은_주기는_VOID_지난_주기는_그대로() {
             source.pets.put(1L, new PetProfile(1, LocalDate.of(2026, 10, 1), false, 70, TODAY));
             schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, LocalDate.of(2027, 1, 1), Schedule.Status.OPEN,
