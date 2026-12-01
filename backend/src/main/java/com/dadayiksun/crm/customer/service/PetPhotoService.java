@@ -182,7 +182,8 @@ public class PetPhotoService {
     /**
      * 픽셀만 다시 인코딩해 EXIF(위치 정보 등) · PNG 글 조각 같은 사진 정보를 뗀다 (POL-REG-007, #328).
      * JPEG의 EXIF 방향값은 지우기 전에 픽셀에 반영해 휴대폰 세로 사진이 눕지 않게 한다.
-     * shortcut: 한 변 8000px 사진은 풀면 200MB 가까이 쓴다. 동시에 여러 장이 몰려 메모리가 모자라면 한 번에 한 장씩 막는다
+     * shortcut: 한 변 8000px 사진 한 장이 JPEG는 약 450MB(푼 그림 192MB + 돌린 그림 256MB), 16비트 PNG는 약 512MB를 쓴다.
+     * 동시에 여러 장이 몰려 메모리가 모자라면 한 번에 한 장씩 막는다 (배포 힙 크기는 #334)
      */
     static byte[] stripMetadata(byte[] bytes, String ext) {
         try {
@@ -207,8 +208,8 @@ public class PetPhotoService {
                 writer.dispose();
             }
             return out.toByteArray();
-        } catch (IOException e) {
-            throw invalid();
+        } catch (IOException | RuntimeException e) {
+            throw invalid(); // 머리는 멀쩡하고 픽셀이 깨진 파일(잘린 데이터 · 깨진 ICC 등)도 500이 아니라 400 (isImage와 같음)
         }
     }
 

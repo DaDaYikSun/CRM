@@ -260,4 +260,22 @@ class PetPhotoServiceTest {
         bad[at + 3] = (byte) 0xF3;
         assertThat(PetPhotoService.jpegOrientation(bad)).isEqualTo(1);
     }
+
+    @Test
+    void 저장한_PNG에는_글_조각_tEXt가_없다() throws IOException {
+        byte[] png = image("png");
+        // IHDR(8 + 25바이트) 바로 뒤에 tEXt 조각을 끼운다. CRC는 ImageIO가 보지 않아 0으로 둔다
+        byte[] text = "tEXtGPSX secret".getBytes(StandardCharsets.ISO_8859_1);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(png, 0, 33);
+        out.writeBytes(new byte[] {0, 0, 0, (byte) (text.length - 4)});
+        out.writeBytes(text);
+        out.writeBytes(new byte[4]);
+        out.write(png, 33, png.length - 33);
+
+        service.upload(12L, file("a.png", "image/png", out.toByteArray()));
+
+        byte[] stored = Files.readAllBytes(photos().resolve(pets.get(12L).getPhotoUrl()));
+        assertThat(new String(stored, StandardCharsets.ISO_8859_1)).doesNotContain("tEXt").doesNotContain("secret");
+    }
 }

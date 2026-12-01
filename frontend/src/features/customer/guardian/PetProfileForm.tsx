@@ -110,6 +110,7 @@ export function PetProfileForm({
   };
 
   /** 비교 기준을 서버 값으로 다시 읽는다. 실패하면 기준을 모르는 채로 둔다 */
+  // shortcut: 응답을 잃은 저장이 서버에서 다시 읽기보다 늦게 끝나면 기준이 옛 값일 수 있다 (CodeRabbit, 아주 좁은 틈). 실제로 생기면 저장 응답에 버전을 실어 확인한다
   async function refreshBase(): Promise<boolean> {
     try {
       base.current = toProfileValues((await fetchPetDetail(pet.petId)).pet);
@@ -179,12 +180,9 @@ export function PetProfileForm({
       onSaved(PET_SAVED_TOAST);
     } catch (e) {
       const failure = saveFailure(e);
-      // 프로필은 저장되고 사진만 실패하면 사진 칸 아래에 (정책 4-2, #347): 네트워크 · 서버 오류는 '사진 올리기 실패',
-      // 서버가 형식 · 5MB · 한 변 8000px로 거절하면 '입력 값 오류', 그 밖(권한 없음 등)은 서버 문구
-      if (step === "photo") {
-        const rejected = e instanceof ApiError && e.code === "VALIDATION_FAILED";
-        setPhotoError(failure.retry ? PHOTO_UPLOAD_FAILED : rejected ? VALUE_CHECK_MESSAGE : failure.message);
-      }
+      // 사진 실패는 사진 칸 아래에 (정책 4-2, #347). 프로필이 저장된 뒤 네트워크 · 서버 오류면 '사진 올리기 실패'.
+      // 사진만 바꾼 저장이면 저장된 아이 정보가 없어 공통 문구. 서버가 값으로 거절하면 서버 문구('입력한 값을 확인해 주세요.')
+      if (step === "photo") setPhotoError(failure.retry && savedOnce.current ? PHOTO_UPLOAD_FAILED : failure.message);
       else setError(failure.message);
       // 프로필 응답을 잃으면 서버에 저장됐을 수 있다. 비교 기준을 서버 값으로 다시 읽어, 되돌린 칸이 '변경 없음'으로 빠지지 않게 한다
       // 끝날 때까지 saving을 유지해 다음 저장을 막는다
