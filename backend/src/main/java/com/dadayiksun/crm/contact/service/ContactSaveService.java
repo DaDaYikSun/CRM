@@ -21,6 +21,7 @@ import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.contact.domain.ContactEditRule;
 import com.dadayiksun.crm.contact.domain.ContactResult;
 import com.dadayiksun.crm.contact.domain.FollowUpRule;
 import com.dadayiksun.crm.contact.domain.HouseholdRule;
@@ -39,6 +40,7 @@ import com.dadayiksun.crm.contact.repository.ContactQuery;
  *   <li>같은 요청 두 번은 {@code IdempotencyFilter}(K15)가 막는다. 응답 값은 트랜잭션 안에서 다 정한다 (#193)</li>
  *   <li>같은 집 일괄 적용({@code applyToHousehold}, FR-CNT-006): 켜면 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 같은 묶음으로 남긴다.
  *       기본 꺼짐 (POL-CNT-004). 무지개다리 · 보류 아이는 빠지고, 항목 결과가 섞여 있으면 400 ({@link HouseholdRule})</li>
+ *   <li>통화한 사람({@code talkedWith})은 전화 기록에만 남긴다. 문자면 보낸 값이 있어도 null로 저장한다 (POL-CNT-003, #361)</li>
  * </ul>
  */
 @Service
@@ -79,6 +81,8 @@ public class ContactSaveService {
         if (req.talkedWith() != null && !TALKED_WITH.contains(req.talkedWith())) {
             errors.add(invalid("talkedWith"));
         }
+        // 통화한 사람은 전화 기록에만 남긴다 (POL-CNT-003, API 설계 3-6 '문자면 null', #361). 문자면 받은 값을 버린다
+        String talkedWith = ContactEditRule.talkedWithEditable(req.method()) ? req.talkedWith() : null;
         String memo = req.memo() == null || req.memo().isBlank() ? null : req.memo().strip();
         if (memo != null && memo.length() > MEMO_MAX) {
             errors.add(invalid("memo"));
@@ -143,7 +147,7 @@ public class ContactSaveService {
             ContactResult result = results.get(i);
             LocalDate next = nextContactDate(result, req.nextContactDate(), retryDefault);
             logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
-                    req.method(), result.name(), req.talkedWith(), memo, next, now, staffId));
+                    req.method(), result.name(), talkedWith, memo, next, now, staffId));
         }
         if (applyToHousehold) {
             // 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 같은 묶음으로 남긴다 (FR-CNT-006, API 설계 3-6).
@@ -155,7 +159,7 @@ public class ContactSaveService {
             for (HouseholdRule.Schedule s : HouseholdRule.extraSchedules(
                     household, requestedPets, today, result)) {
                 logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
-                        req.method(), result.name(), req.talkedWith(), memo, next, now, staffId));
+                        req.method(), result.name(), talkedWith, memo, next, now, staffId));
             }
         }
         return new Saved(groupId, followUp.apply(groupId));
