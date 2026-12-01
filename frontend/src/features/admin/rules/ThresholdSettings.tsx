@@ -57,7 +57,7 @@ export function ThresholdSettings({ onDirtyChange }: { onDirtyChange: (dirty: bo
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
       <h1 className={styles.title}>기준값 · 선택지</h1>
 
-      <form className={styles.section} onSubmit={(e) => void submit(e)} noValidate>
+      <form className={`${styles.section} ${styles.panel}`} onSubmit={(e) => void submit(e)} noValidate>
         <h2 className={styles.sectionTitle}>기준값</h2>
         {saveFailure && <Notice tone="danger">{saveFailure.message}</Notice>}
         <div className={`${styles.card} ${styles.fields}`} aria-busy={!data}>

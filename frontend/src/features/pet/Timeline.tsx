@@ -28,26 +28,29 @@ function TimelineItem({
 }) {
   return (
     <li className={styles.line}>
-      <span>{line.date}</span>
-      <span>{KIND_LABEL[line.kind]}</span>
-      <span>
-        {line.summary} {line.converted && <Badge tone="success">{PET_COPY.converted}</Badge>}{" "}
-        {line.edited && <Badge onClick={onShowHistory}>{RECORD_EDIT_COPY.edited}</Badge>}
+      <span className={styles.lineDate}>{line.date}</span>
+      {/* 캔버스 종류 점 (#394): 글자는 그대로 '접종 · 미용 · 연락' */}
+      <span className={`${styles.kind} ${styles[`kind${line.kind}`]}`}>{KIND_LABEL[line.kind]}</span>
+      <div className={styles.lineBody}>
+        <span className={styles.lineTitle}>
+          {line.summary} {line.converted && <Badge tone="success">{PET_COPY.converted}</Badge>}{" "}
+          {line.edited && <Badge onClick={onShowHistory}>{RECORD_EDIT_COPY.edited}</Badge>}
+        </span>
         {line.broughtByPhone && (
           <span className={styles.memo}>
             {VISIT_COPY.broughtByLabel} {formatHospitalPhone(line.broughtByPhone)}
           </span>
         )}
         {line.memo && <span className={styles.memo}>{line.memo}</span>}
-      </span>
-      <span className={styles.lineWho}>
-        {line.staffName} · {recordedTime(line.recordedAt)}{" "}
-        {line.editable && (
-          <Button variant="ghost" size="sm" onClick={onEdit}>
-            수정
-          </Button>
-        )}
-      </span>
+        <span className={styles.lineWho}>
+          {line.staffName} · {recordedTime(line.recordedAt)}{" "}
+          {line.editable && (
+            <Button variant="ghost" size="sm" onClick={onEdit}>
+              수정
+            </Button>
+          )}
+        </span>
+      </div>
     </li>
   );
 }
@@ -98,11 +101,15 @@ export function Timeline({
 
   return (
     <section className={styles.card} aria-label="통합 타임라인">
-      <h2 className={styles.sectionTitle}>타임라인</h2>
-      {showFilter && (
-        <SegmentedControl label="타임라인 필터" options={FILTERS} value={type}
-          onChange={(v) => { setType(v); setPage(1); }} />
-      )}
+      <div className={styles.timelineHead}>
+        <h2 className={styles.sectionTitle}>타임라인</h2>
+        {showFilter && (
+          <div className={styles.timelineFilter}>
+            <SegmentedControl label="타임라인 필터" options={FILTERS} value={type}
+              onChange={(v) => { setType(v); setPage(1); }} />
+          </div>
+        )}
+      </div>
       {error && <Notice tone="danger">{error}</Notice>}
       {data && data.items.length === 0 && (
         <p className={styles.meta}>{filtered ? PET_COPY.timelineEmptyFiltered : PET_COPY.timelineEmpty}</p>

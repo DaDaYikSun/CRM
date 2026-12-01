@@ -1,8 +1,9 @@
+/* S-04 연락 패널. 모양은 팀 디자인 캔버스 Targets 오른쪽 패널 (#394) */
+
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
-  padding: var(--spacing-20);
+  min-width: 0;
   background: var(--bg-surface);
   border-radius: var(--radius-18);
   box-shadow: var(--shadow-card);
@@ -13,10 +14,26 @@
   overflow-y: auto;
 }
 
+/* 위 칸: 보호자 이름 · 번호 · 태그 · 안내 */
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  padding: var(--spacing-16) var(--spacing-20);
+  border-bottom: 1px solid var(--bg-subtle);
+}
+
 .head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--spacing-8);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--font-size-18);
+  font-weight: var(--font-bold);
 }
 
 .info {
@@ -24,14 +41,22 @@
   grid-template-columns: max-content 1fr;
   gap: var(--spacing-4) var(--spacing-12);
   margin: 0;
+  font-size: var(--font-size-14);
 }
 
 .info dt {
   color: var(--text-muted);
+  font-size: var(--font-size-13);
 }
 
 .info dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 첫 줄 번호는 굵게 (캔버스) */
+.info dd:first-of-type {
+  font-weight: var(--font-semibold);
 }
 
 .tags {
@@ -41,10 +66,12 @@
   margin: 0;
 }
 
+/* 가운데 칸: 결과 · 방법 · 예정일 · 메모 · 저장 */
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
+  gap: var(--spacing-16);
+  padding: var(--spacing-16) var(--spacing-20);
 }
 
 .items {
@@ -56,14 +83,19 @@
   margin: 0;
 }
 
+/* 항목마다 얇은 테두리 상자 (캔버스 fieldset) */
 .item {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-6);
+  gap: var(--spacing-8);
+  padding: var(--spacing-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-10);
 }
 
 .itemName {
-  font-size: var(--font-size-14);
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
 }
 
 .results {
@@ -76,49 +108,93 @@
   min-height: var(--control-height-sm);
   padding: 0 var(--spacing-10);
   border: 1px solid var(--border-control);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-6);
   background: var(--bg-surface);
   color: var(--text-primary);
-  font-size: var(--font-size-13);
+  font: inherit;
+  font-size: var(--font-size-12);
   cursor: pointer;
+}
+
+.result:hover:not(:disabled) {
+  border-color: var(--action-primary);
 }
 
 .result[aria-pressed="true"] {
   background: var(--action-primary);
   border-color: var(--action-primary);
   color: var(--text-on-brand);
+  font-weight: var(--font-semibold);
+}
+
+.result:disabled {
+  cursor: not-allowed;
 }
 
 .result:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .memo {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
+  gap: var(--spacing-6);
+}
+
+.memo > span:first-child {
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
 }
 
 .memo textarea {
   font: inherit;
-  padding: var(--spacing-8);
+  font-size: var(--font-size-13);
+  padding: var(--spacing-10) var(--spacing-12);
   border: 1px solid var(--border-input);
-  border-radius: var(--radius-6);
+  border-radius: var(--radius-10);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   resize: vertical;
 }
 
 .hint {
   color: var(--text-muted);
-  font-size: var(--font-size-13);
+  font-size: var(--font-size-12);
   margin: 0;
 }
 
+/* [문자 보내기]와 모의 발송 안내를 한 줄에 (캔버스) */
+.smsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
 .dialog {
-  max-width: 420px;
-  padding: var(--spacing-20);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-12);
+  max-width: 440px;
+  width: calc(100% - var(--spacing-40));
+  padding: var(--spacing-24);
+  border: 0;
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.dialog::backdrop {
+  background: var(--bg-backdrop);
+}
+
+.dialog > p {
+  margin: 0 0 var(--spacing-10);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height);
+}
+
+.dialog > p.hint {
+  font-size: var(--font-size-12);
 }
 
 .dialogActions {
@@ -128,40 +204,54 @@
   margin-top: var(--spacing-16);
 }
 
+/* 아래 칸: 지난 연락 */
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  padding: var(--spacing-14) var(--spacing-20) var(--spacing-20);
+  border-top: 1px solid var(--bg-subtle);
+}
+
+.history h3 {
+  margin: 0;
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
+}
+
 .history ul {
   list-style: none;
   padding: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  gap: var(--spacing-10);
 }
 
 .historyRow {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-2);
-  padding-bottom: var(--spacing-8);
-  border-bottom: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: var(--font-size-12);
 }
 
 .pager {
   display: flex;
   gap: var(--spacing-8);
-  margin-top: var(--spacing-8);
 }
 
 /* 목록 + 패널 (S-03에 패널을 끼움) */
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
   gap: var(--spacing-20);
   align-items: start;
 }
 
 @media (max-width: 1024px) {
   .split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .panel {

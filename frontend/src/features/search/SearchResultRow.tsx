@@ -8,7 +8,7 @@ import styles from "./search.module.css";
 export function SearchResultRow({ item, compact = false }: { item: SearchItem; compact?: boolean }) {
   const rainbow = item.status === "RAINBOW";
   return (
-    <Link href={`/pets/${item.petId}`} className={styles.row}>
+    <Link href={`/pets/${item.petId}`} className={compact ? `${styles.row} ${styles.compact}` : styles.row}>
       <span className={styles.name}>{item.petName}</span>
       <span className={styles.meta}>
         {item.guardianName} · {item.phoneLast4} · {item.breedName}

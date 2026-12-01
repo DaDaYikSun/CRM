@@ -241,50 +241,59 @@ export function ContactPanel({
 
   return (
     <aside className={styles.panel} aria-label="연락 패널">
-      <div className={styles.head}>
-        <h2>{g ? g.name : "연락 패널"}</h2>
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          닫기
-        </Button>
-      </div>
+      {/* 위 칸: 보호자 · 번호 · 태그 · 오늘 안내. 그 아래 입력 칸 · 지난 연락과 선으로 나눈다 (디자인 캔버스, #394) */}
+      <div className={styles.top}>
+        <div className={styles.head}>
+          <h2>{g ? g.name : "연락 패널"}</h2>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            닫기
+          </Button>
+        </div>
 
-      {loadError && <Notice tone="danger">{loadError}</Notice>}
+        {loadError && <Notice tone="danger">{loadError}</Notice>}
+
+        {g && (
+          <>
+            <dl className={styles.info}>
+              <dt>번호</dt>
+              <dd>
+                {formatPhone(g.phone)} {g.phoneStatus === "WRONG" && <Badge tone="danger">번호 오류</Badge>}
+              </dd>
+              {g.subPhone && (
+                <>
+                  <dt>보조 연락처</dt>
+                  <dd>{formatPhone(g.subPhone)}</dd>
+                </>
+              )}
+              {g.preferredContact && (
+                <>
+                  <dt>선호 연락</dt>
+                  <dd>{METHOD_LABEL[g.preferredContact]}</dd>
+                </>
+              )}
+            </dl>
+            {g.tags.length > 0 && (
+              <p className={styles.tags}>
+                {g.tags.map((t) => (
+                  <Badge key={t} tone="warning">
+                    {t === "CONTACT_TIME" && g.contactTimeNote
+                      ? `${TAG_LABEL[t]}: ${g.contactTimeNote}`
+                      : TAG_LABEL[t] ?? t}
+                  </Badge>
+                ))}
+              </p>
+            )}
+
+            {panel.todayContact && (
+              <Notice tone="info">{todayContactMessage(panel.todayContact.staffName, panel.todayContact.time)}</Notice>
+            )}
+            {hasSecondDay && secondDay && <Notice tone="warning">{secondDay.notice}</Notice>}
+          </>
+        )}
+      </div>
 
       {g && (
         <>
-          <dl className={styles.info}>
-            <dt>번호</dt>
-            <dd>
-              {formatPhone(g.phone)} {g.phoneStatus === "WRONG" && <Badge tone="danger">번호 오류</Badge>}
-            </dd>
-            {g.subPhone && (
-              <>
-                <dt>보조 연락처</dt>
-                <dd>{formatPhone(g.subPhone)}</dd>
-              </>
-            )}
-            {g.preferredContact && (
-              <>
-                <dt>선호 연락</dt>
-                <dd>{METHOD_LABEL[g.preferredContact]}</dd>
-              </>
-            )}
-          </dl>
-          {g.tags.length > 0 && (
-            <p className={styles.tags}>
-              {g.tags.map((t) => (
-                <Badge key={t} tone="warning">
-                  {t === "CONTACT_TIME" && g.contactTimeNote ? `${TAG_LABEL[t]}: ${g.contactTimeNote}` : TAG_LABEL[t] ?? t}
-                </Badge>
-              ))}
-            </p>
-          )}
-
-          {panel.todayContact && (
-            <Notice tone="info">{todayContactMessage(panel.todayContact.staffName, panel.todayContact.time)}</Notice>
-          )}
-          {hasSecondDay && secondDay && <Notice tone="warning">{secondDay.notice}</Notice>}
-
           {items.length > 0 && (
             <form
               className={styles.form}
@@ -364,15 +373,17 @@ export function ContactPanel({
 
               {saveError && <Notice tone="danger">{saveError}</Notice>}
               {/* 결과 저장과 문자 보내기는 한쪽이 진행 중이면 다른 쪽을 끈다 (PR #245 리뷰) */}
-              <Button type="submit" loading={saving} disabled={smsSending || !canSave(items, results, memo)}>
+              <Button type="submit" size="lg" loading={saving} disabled={smsSending || !canSave(items, results, memo)}>
                 연락 결과 저장
               </Button>
 
               {/* 수신 동의가 없으면 꺼지고 안내는 위 연락 방법 아래에 있다 (SCR-S04-03). 서버도 409로 막는다 */}
-              <Button variant="secondary" loading={smsSending} disabled={saving || !g.smsAgreed} onClick={requestSms}>
-                문자 보내기
-              </Button>
-              <p className={styles.hint}>{COPY.smsNote}</p>
+              <div className={styles.smsRow}>
+                <Button variant="secondary" loading={smsSending} disabled={saving || !g.smsAgreed} onClick={requestSms}>
+                  문자 보내기
+                </Button>
+                <p className={styles.hint}>{COPY.smsNote}</p>
+              </div>
               {smsError && <Notice tone="danger">{smsError}</Notice>}
             </form>
           )}

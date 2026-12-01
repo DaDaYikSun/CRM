@@ -1,62 +1,89 @@
-.guide {
-  color: var(--text-secondary);
-  margin: var(--spacing-4) 0 var(--spacing-16);
-}
+/* S-03 연락 대상 목록. 모양은 팀 디자인 캔버스 Targets (#394) */
 
-.tabs {
-  display: flex;
-  gap: var(--spacing-16);
-  border-bottom: 1px solid var(--border-default);
-  margin-bottom: var(--spacing-12);
-}
-
-.tab {
-  padding: var(--spacing-8) var(--spacing-4);
-  color: var(--text-muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-
-.tab[aria-current="page"] {
-  color: var(--text-primary);
-  border-bottom-color: var(--action-primary);
-  font-weight: 600;
-}
-
-.sortNote {
-  color: var(--text-muted);
-  font-size: 13px;
-  margin-bottom: var(--spacing-8);
-}
-
-.list {
+.page {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-8);
 }
 
+.title {
+  margin: 0;
+}
+
+/* 탭 · 줄 · 쪽 넘김을 담는 흰 카드 (캔버스 카드 기본) */
+.card {
+  min-width: 0;
+  background: var(--bg-surface);
+  border-radius: var(--radius-18);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4);
+  padding: 0 var(--spacing-12);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-16);
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: var(--font-size-14);
+  text-decoration: none;
+}
+
+.tab:hover {
+  color: var(--text-primary);
+}
+
+.tab[aria-current="page"] {
+  color: var(--text-primary);
+  border-bottom-color: var(--action-primary);
+  font-weight: var(--font-semibold);
+}
+
+/* 탭 아래 한 줄 안내 띠 */
+.sortNote {
+  margin: 0;
+  padding: var(--spacing-10) var(--spacing-16);
+  border-bottom: 1px solid var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
 .row {
   display: flex;
   align-items: flex-start;
-  gap: var(--spacing-16);
-  padding: var(--spacing-12) var(--spacing-16);
+  gap: var(--spacing-10) var(--spacing-16);
+  padding: var(--spacing-14) var(--spacing-20);
   background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-left: 3px solid transparent;
-  border-radius: 8px;
+  border-bottom: 1px solid var(--bg-subtle);
 }
 
-.row:hover {
+.row:not(.selected):hover {
   background: var(--bg-subtle);
 }
 
 /* 줄 선택 버튼: 버튼 기본 모양을 지우고 보호자 · 아이 칸을 그대로 늘어놓는다 */
 .rowMain {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--spacing-16);
+  gap: var(--spacing-10) var(--spacing-16);
   flex: 1;
   min-width: 0;
+  min-height: var(--control-height-md);
   margin: 0;
   padding: 0;
   border: 0;
@@ -67,35 +94,44 @@
   cursor: pointer;
 }
 
+.rowMain:hover strong {
+  text-decoration: underline;
+}
+
 .rowMain:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 4px;
 }
 
+/* 고른 줄: 연한 파랑 바탕 + 왼쪽 파란 줄 */
 .selected {
-  border-left-color: var(--action-primary);
   background: var(--bg-selected);
+  box-shadow: inset 3px 0 0 var(--action-primary);
 }
 
 .guardian {
   display: flex;
   flex-direction: column;
-  min-width: 96px;
+  gap: var(--spacing-2);
+  flex: 0 0 160px;
+  min-width: 0;
+}
+
+.guardian strong {
+  font-size: var(--font-size-15);
+  font-weight: var(--font-semibold);
 }
 
 .phone {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--font-size-13);
+  font-variant-numeric: tabular-nums;
 }
 
 .pets {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
-  flex: 1;
+  gap: var(--spacing-8);
   min-width: 0;
 }
 
@@ -103,39 +139,80 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--spacing-6);
 }
 
 .petName {
-  font-weight: 600;
-  min-width: 56px;
+  min-width: 72px;
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
 }
 
+/* 예정 항목 칩: 둥근 알약 (캔버스 .it) */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-4);
-  padding: var(--spacing-2) var(--spacing-8);
-  border: 1px solid var(--border-control);
-  border-radius: 6px;
-  font-size: 13px;
+  gap: var(--spacing-6);
+  padding: var(--spacing-2) var(--spacing-4) var(--spacing-2) var(--spacing-10);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-12);
+  font-weight: var(--font-medium);
+  white-space: nowrap;
 }
 
 .due {
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 누락: 빨간 테두리 · 굵은 글자 */
+.missed {
+  border-color: var(--red-500);
+  color: var(--status-danger-text);
+  font-weight: var(--font-bold);
+}
+
+/* 예정 지남: 옅은 노랑 바탕 */
+.late {
+  background: var(--amber-50);
+  border-color: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+
+/* 오늘: 옅은 파랑 바탕 */
+.today {
+  background: var(--status-brand-bg);
+  border-color: var(--peri-200);
+  color: var(--text-link);
+  font-weight: var(--font-bold);
 }
 
 .more {
-  border: 1px solid var(--border-control);
-  background: var(--bg-surface);
-  border-radius: 6px;
-  padding: var(--spacing-2) var(--spacing-8);
+  flex: none;
+  min-width: var(--control-height-md);
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-6);
+  border: 0;
+  border-radius: var(--radius-10);
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
   cursor: pointer;
+}
+
+.more:hover {
+  background: var(--bg-selected);
 }
 
 .empty,
 .error {
-  padding: var(--spacing-16);
+  margin: 0;
+  padding: var(--spacing-20);
   color: var(--text-secondary);
 }
 
@@ -145,10 +222,37 @@
 
 .pager {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-12);
-  margin-top: var(--spacing-16);
-  color: var(--text-secondary);
+  justify-content: flex-end;
+  gap: var(--spacing-6);
+  padding: var(--spacing-12) var(--spacing-16);
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+}
+
+.pagerSummary {
+  margin-right: auto;
+}
+
+/* [이전] · [다음]: 작은 흰 버튼 모양 (터치 높이 44px, NFR-AVAIL-002) */
+.pageLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-12);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-10);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--font-size-13);
+  font-weight: var(--font-medium);
+  text-decoration: none;
+}
+
+.pageLink:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
 /* '처리됨' 줄: 초록 바탕, 서버가 목록 맨 아래에 둔다 (CMP-U05 상태, POL-TGT-010) */
@@ -159,8 +263,8 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
-  flex: 1;
+  gap: var(--spacing-6);
+  flex: 1 1 200px;
   min-width: 0;
 }
 
@@ -173,7 +277,7 @@
 
 .meta {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--font-size-12);
 }
 
 .selected.processed {

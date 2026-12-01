@@ -1,11 +1,11 @@
-/* S-07 아이 상세 (#149) */
+/* S-07 아이 상세 (#149). 모양은 디자인 캔버스 Pet에 맞춘다 (#394) */
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-20);
-  max-width: 880px;
+  gap: var(--spacing-24);
 }
 
+/* 같은 집 아이 탭: 캔버스 .ptab 알약 */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -13,25 +13,37 @@
 }
 
 .tab {
-  padding: var(--spacing-6) var(--spacing-12);
-  border: 1px solid var(--border-default);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-6);
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-16);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-pill);
-  color: var(--text-secondary);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   text-decoration: none;
   font-size: var(--font-size-14);
 }
 
-.tabCurrent {
-  background: var(--bg-selected);
+a.tab:hover {
+  background: var(--bg-subtle);
   color: var(--text-primary);
-  font-weight: var(--font-semibold);
 }
 
+.tabCurrent {
+  background: var(--action-primary);
+  border-color: var(--action-primary);
+  color: var(--text-on-brand);
+  font-weight: var(--font-bold);
+}
+
+/* 캔버스 카드: 흰 바탕 · 테두리 없음 · 모서리 18 · 그림자 */
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
-  padding: var(--spacing-20) var(--spacing-24);
+  gap: var(--spacing-14);
+  padding: var(--spacing-20);
   border-radius: var(--radius-18);
   background: var(--bg-surface);
   box-shadow: var(--shadow-card);
@@ -41,17 +53,35 @@
   background: var(--bg-subtle);
 }
 
+/* 프로필 카드: 사진 | 정보 (캔버스 section 가로 배치) */
+.profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spacing-20);
+}
+
+.profileInfo {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  min-width: 0;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--spacing-10);
 }
 
 .title {
   margin: 0;
-  font-size: var(--font-size-20);
+  font-size: var(--font-size-28);
   font-weight: var(--font-bold);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
 }
 
 .meta {
@@ -60,10 +90,23 @@
   color: var(--text-secondary);
 }
 
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-10);
+}
+
 .sectionTitle {
   margin: 0;
-  font-size: var(--font-size-16);
+  font-size: var(--font-size-15);
   font-weight: var(--font-semibold);
+}
+
+.sectionNote {
+  margin: 0;
+  font-size: var(--font-size-12);
+  color: var(--text-muted);
 }
 
 .row {
@@ -71,11 +114,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-8);
-  font-size: var(--font-size-15);
+  font-size: var(--font-size-13);
+  color: var(--text-secondary);
 }
 
-.missedDate {
-  color: var(--status-danger-text);
+.row a {
   font-weight: var(--font-semibold);
 }
 
@@ -85,29 +128,157 @@
   gap: var(--spacing-8);
 }
 
+/* 다음 예정일: 카드 없는 칸 + 예정 카드 격자 (캔버스 .nx) */
+.schedules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-10);
+}
+
+.nextGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--spacing-12);
+}
+
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: var(--spacing-16);
+  border: 1px solid transparent;
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* 예정 지남: 캔버스 .nx.late (옅은 노랑 + 파란 테두리) */
+.nextLate {
+  border-color: var(--action-primary);
+  background: var(--amber-50);
+}
+
+.nextMissed {
+  background: var(--bg-danger-soft);
+}
+
+.nextName {
+  font-size: var(--font-size-15);
+  font-weight: var(--font-semibold);
+}
+
+.nextDate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-8);
+}
+
+.dueDate {
+  font-size: var(--font-size-22);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.missedDate {
+  color: var(--status-danger-text);
+}
+
+/* 통합 타임라인 */
+.timelineHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.timelineFilter {
+  margin-left: auto;
+}
+
 .list {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* 캔버스 타임라인 줄: 날짜 84px · 종류 점 · 내용 */
 .line {
-  display: grid;
-  grid-template-columns: 96px 56px 1fr auto;
-  gap: var(--spacing-12);
-  align-items: baseline;
-  padding: var(--spacing-10) 0;
-  border-bottom: 1px solid var(--border-default);
+  display: flex;
+  gap: var(--spacing-14);
+  padding: var(--spacing-12) 0;
+  border-bottom: 1px solid var(--bg-subtle);
+}
+
+.lineDate {
+  flex: 0 0 84px;
+  padding-top: var(--spacing-4);
+  font-size: var(--font-size-13);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 캔버스 .dot: 종류마다 색 (접종 파랑 · 미용 노랑 · 연락 회색) */
+.kind {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--spacing-8);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-11);
+  font-weight: var(--font-bold);
+}
+
+.kindVACCINE {
+  background: var(--status-brand-bg);
+  color: var(--text-link);
+}
+
+.kindGROOMING {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+
+.kindCONTACT {
+  background: var(--bg-subtle);
+  color: var(--text-link);
+}
+
+.lineBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.lineTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
   font-size: var(--font-size-14);
+  font-weight: var(--font-semibold);
 }
 
 .lineWho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+  font-size: var(--font-size-12);
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .memo {
   display: block;
+  font-size: var(--font-size-13);
   color: var(--text-secondary);
 }
 
@@ -115,24 +286,26 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-12);
+  font-size: var(--font-size-14);
 }
 
 .hint {
   margin: 0;
-  font-size: var(--font-size-13);
+  font-size: var(--font-size-12);
   color: var(--text-muted);
 }
 
 /* 첫 조회 중 자리 (문구 없음) */
 .skeleton {
   min-height: 160px;
-  max-width: 880px;
-  border-radius: var(--radius-12);
-  background: var(--bg-subtle);
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 /* 프로필 카드 사진 (#377) */
 .photo {
+  flex: 0 0 168px;
   width: 168px;
   height: 168px;
   border-radius: var(--radius-18);

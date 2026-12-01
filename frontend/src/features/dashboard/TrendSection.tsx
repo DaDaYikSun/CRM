@@ -26,9 +26,12 @@ import styles from "./dashboard.module.css";
 const LINE: Box = { width: 640, height: 220, pad: 28 };
 const BAR = { width: 640, height: 200, pad: 28 };
 const SERVICES: { key: "vaccine" | "grooming"; label: string; color: string }[] = [
-  { key: "vaccine", label: "접종 (주요 접종)", color: "var(--peri-600)" },
+  { key: "vaccine", label: "접종 (주요 접종)", color: "var(--action-primary)" },
   { key: "grooming", label: "미용", color: "var(--peri-300)" },
 ];
+
+// 그래프 칸은 흰 카드 (디자인 캔버스 Main, #394)
+const PANEL = `${styles.section} ${styles.panel}`;
 
 function pct(rate: number | null): string {
   return rate === null ? METRICS_COPY.empty : `${Math.round(rate * 1000) / 10}%`;
@@ -42,7 +45,7 @@ export function TrendSection({ period }: { period: Period }) {
 
   if (failure && !data) {
     return (
-      <section className={styles.section} aria-labelledby="trend-heading">
+      <section className={PANEL} aria-labelledby="trend-heading">
         <h2 id="trend-heading" className={styles.sectionTitle}>
           재방문율 추이
         </h2>
@@ -53,7 +56,7 @@ export function TrendSection({ period }: { period: Period }) {
   // 지표 카드보다 늦게 올 수 있어 자기 로딩 표시를 둔다 (PR #257 리뷰)
   if (!data) {
     return (
-      <section className={styles.section} aria-labelledby="trend-heading" aria-busy="true">
+      <section className={PANEL} aria-labelledby="trend-heading" aria-busy="true">
         <h2 id="trend-heading" className={styles.sectionTitle}>
           재방문율 추이
         </h2>
@@ -66,7 +69,7 @@ export function TrendSection({ period }: { period: Period }) {
 
   if (!hasTrendData(data.weeks, data.distribution)) {
     return (
-      <section className={styles.section} aria-labelledby="trend-heading">
+      <section className={PANEL} aria-labelledby="trend-heading">
         <h2 id="trend-heading" className={styles.sectionTitle}>
           재방문율 추이
         </h2>
@@ -82,14 +85,18 @@ export function TrendSection({ period }: { period: Period }) {
 
   return (
     <>
-      <section className={styles.section} aria-labelledby="trend-heading" aria-busy={loading}>
+      <section className={PANEL} aria-labelledby="trend-heading" aria-busy={loading}>
         <h2 id="trend-heading" className={styles.sectionTitle}>
           재방문율 추이
         </h2>
         <ul className={styles.legend}>
           {TREND_SERIES.map((s) => (
             <li key={s.key}>
-              <span className={styles.swatch} style={{ background: s.color }} aria-hidden="true" />
+              <span
+                className={`${styles.lineSwatch} ${"dashed" in s && s.dashed ? styles.lineSwatchDashed : ""}`}
+                style={{ color: s.color }}
+                aria-hidden="true"
+              />
               {s.label}
             </li>
           ))}
@@ -98,7 +105,7 @@ export function TrendSection({ period }: { period: Period }) {
         <svg className={styles.chart} viewBox={`0 0 ${LINE.width} ${LINE.height}`} aria-hidden="true">
           {[0, 0.5, 1].map((r) => (
             <g key={r}>
-              <line x1={LINE.pad} x2={LINE.width - LINE.pad} y1={yOf(r, LINE)} y2={yOf(r, LINE)} className={styles.gridLine} />
+              <line x1={LINE.pad} x2={LINE.width - LINE.pad} y1={yOf(r, LINE)} y2={yOf(r, LINE)} className={`${styles.gridLine} ${r > 0 ? styles.gridLineDashed : ""}`} />
               <text x={4} y={yOf(r, LINE) + 4} className={styles.axisText}>
                 {r * 100}%
               </text>
@@ -113,7 +120,7 @@ export function TrendSection({ period }: { period: Period }) {
             const rates = seriesRates(weeks, s.key);
             return (
               <g key={s.key}>
-                <path d={linePath(rates, LINE)} fill="none" stroke={s.color} strokeWidth={2}
+                <path d={linePath(rates, LINE)} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"
                   strokeDasharray={"dashed" in s && s.dashed ? "5 4" : undefined} />
                 {rates.map((rate, i) =>
                   rate === null ? null : (
@@ -151,7 +158,7 @@ export function TrendSection({ period }: { period: Period }) {
         </table>
       </section>
 
-      <section className={styles.section} aria-labelledby="distribution-heading">
+      <section className={PANEL} aria-labelledby="distribution-heading">
         <h2 id="distribution-heading" className={styles.sectionTitle}>
           예정일 대비 실제 방문 분포
         </h2>
@@ -190,29 +197,31 @@ export function TrendSection({ period }: { period: Period }) {
           })}
         </svg>
         {/* 화면 읽기 프로그램 · 손계산 대조용으로 같은 숫자를 표로도 둔다 */}
-        <table className={styles.table}>
-          <caption className={styles.caption}>주기 수</caption>
-          <thead>
-            <tr>
-              <th scope="col">구분</th>
-              {BUCKETS.map((b) => (
-                <th key={b.key} scope="col">
-                  {b.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {SERVICES.map((s) => (
-              <tr key={s.key}>
-                <th scope="row">{s.label}</th>
+        <div className={styles.tableScroll}>
+          <table className={styles.table}>
+            <caption className={styles.caption}>주기 수</caption>
+            <thead>
+              <tr>
+                <th scope="col">구분</th>
                 {BUCKETS.map((b) => (
-                  <td key={b.key}>{(data.distribution[s.key] as VisitBuckets)[b.key]}</td>
+                  <th key={b.key} scope="col">
+                    {b.label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {SERVICES.map((s) => (
+                <tr key={s.key}>
+                  <th scope="row">{s.label}</th>
+                  {BUCKETS.map((b) => (
+                    <td key={b.key}>{(data.distribution[s.key] as VisitBuckets)[b.key]}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </>
   );

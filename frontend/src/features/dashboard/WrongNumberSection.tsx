@@ -44,11 +44,14 @@ export function WrongNumberSection() {
   }, [data, page, lastPage]);
 
   return (
-    <section className={styles.section} aria-labelledby="wrong-number-heading">
-      <h2 id="wrong-number-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
-        번호 오류 보호자 모음
-      </h2>
-      <p className={styles.note}>{GUIDE}</p>
+    <section className={`${styles.section} ${styles.panel}`} aria-labelledby="wrong-number-heading">
+      {/* 제목과 안내를 한 줄에 (디자인 캔버스 Main, #394) */}
+      <div className={styles.panelHead}>
+        <h2 id="wrong-number-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
+          번호 오류 보호자 모음
+        </h2>
+        <p className={styles.note}>{GUIDE}</p>
+      </div>
       {error ? (
         <ErrorState
           message={error.message}
@@ -68,32 +71,34 @@ export function WrongNumberSection() {
       ) : (
         <>
           {/* 표 이름은 위 제목(화면 설계 SCR-S02-02 ④ '번호 오류 보호자 모음')으로 한다. 정책 · 화면 설계에 없는 캡션 문구는 두지 않는다 (PR #298 리뷰) */}
-          <table className={styles.table} aria-labelledby="wrong-number-heading">
-            <thead>
-              <tr>
-                <th scope="col">보호자</th>
-                <th scope="col">번호</th>
-                <th scope="col">아이</th>
-                <th scope="col">번호 오류 기록</th>
-                <th scope="col">마지막 확인</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((g) => (
-                <tr key={g.guardianId}>
-                  <th scope="row">
-                    <Link href={`/guardians/${g.guardianId}`}>{g.name}</Link>
-                  </th>
-                  <td>뒤 4자리 {g.phoneLast4}</td>
-                  <td>{g.petNames.length > 0 ? g.petNames.join(", ") : "-"}</td>
-                  <td>{g.wrongMarkedOn ? `${g.wrongMarkedOn} · ${g.wrongMarkedBy ?? "-"}` : "-"}</td>
-                  <td>{g.phoneCheckedAt}</td>
+          <div className={styles.tableScroll}>
+            <table className={styles.table} aria-labelledby="wrong-number-heading">
+              <thead>
+                <tr>
+                  <th scope="col">보호자</th>
+                  <th scope="col">번호</th>
+                  <th scope="col">아이</th>
+                  <th scope="col">번호 오류 기록</th>
+                  <th scope="col">마지막 확인</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.items.map((g) => (
+                  <tr key={g.guardianId}>
+                    <th scope="row">
+                      <Link href={`/guardians/${g.guardianId}`}>{g.name}</Link>
+                    </th>
+                    <td>뒤 4자리 {g.phoneLast4}</td>
+                    <td>{g.petNames.length > 0 ? g.petNames.join(", ") : "-"}</td>
+                    <td>{g.wrongMarkedOn ? `${g.wrongMarkedOn} · ${g.wrongMarkedBy ?? "-"}` : "-"}</td>
+                    <td>{g.phoneCheckedAt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {lastPage > 1 && (
-            <nav className={styles.note} aria-label="번호 오류 보호자 쪽">
+            <nav className={styles.pager} aria-label="번호 오류 보호자 쪽">
               <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
                 이전
               </Button>{" "}

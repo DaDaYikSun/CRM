@@ -21,7 +21,7 @@
 .title {
   margin: 0;
   font-size: var(--font-size-18);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-bold);
 }
 
 .text {

@@ -87,10 +87,12 @@
   --font-size-12: 12px;
   --font-size-13: 13px;
   --font-size-14: 14px;
+  --font-size-11: 11px; /* 표 · 그래프 작은 글자 (디자인 캔버스, #394) */
   --font-size-15: 15px;
   --font-size-16: 16px;
   --font-size-18: 18px;
   --font-size-20: 20px;
+  --font-size-22: 22px; /* 카드 보조 숫자 (디자인 캔버스, #394) */
   --font-size-19: 19px; /* 사이드바 서비스 이름 (디자인 캔버스) */
   --font-size-28: 28px;
   --font-size-32: 32px; /* 로그인 서비스 이름 (디자인 캔버스) */
@@ -99,6 +101,7 @@
   --radius-6: 6px;
   --radius-10: 10px;
   --radius-12: 12px;
+  --radius-14: 14px; /* 카드 안 작은 칸 (디자인 캔버스, #394) */
   --radius-18: 18px;
   --radius-20: 20px; /* 로그인 · 권한 없음 카드 (디자인 캔버스) */
   --radius-22: 22px; /* 사이드바 위 모서리 (디자인 캔버스) */
@@ -107,6 +110,12 @@
   --shadow-card: 0 4px 24px rgba(30, 40, 90, 0.05);
   --shadow-sidebar: 0 4px 24px rgba(30, 40, 90, 0.06);
   --shadow-selected: 0 6px 16px rgba(67, 83, 255, 0.28);
+  --shadow-primary-card: 0 10px 28px rgba(67, 83, 255, 0.32); /* 파란 강조 카드 (오늘 연락 대상, #394) */
+  --bg-danger-soft: #fef4f3; /* 누락 카드 바탕 (디자인 캔버스, #394) */
+  --text-on-brand-muted: rgba(255, 255, 255, 0.78); /* 파란 카드 위 보조 글자 (#394) */
+  --on-brand-track: rgba(255, 255, 255, 0.25); /* 파란 카드 위 진행 막대 바탕 (#394) */
+  --chart-secondary: #9aa2fa; /* 그래프 두 번째 선 (디자인 캔버스, #394) */
+  --text-faint: #9a9eb5; /* 그래프 눈금 글자 (디자인 캔버스, #394) */
   /* 모달 · 확인 창 뒤 배경 (B-01 확인 창 · CMP-S07, #184) */
   --bg-backdrop: rgba(27, 29, 42, 0.4);
 

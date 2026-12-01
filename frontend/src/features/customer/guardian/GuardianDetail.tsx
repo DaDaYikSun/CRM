@@ -168,7 +168,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   return (
     <div className={styles.page}>
       {leaveDialog}
-      <header>
+      <header className={styles.header}>
         <h1 className={styles.title}>{g.name}</h1>
         <p className={styles.intro}>{GUARDIAN_COPY.subtitle}</p>
       </header>
@@ -197,8 +197,10 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
             </div>
             <div className={styles.tags}>
               {TAG_ORDER.map((tag) => (
-                <Checkbox key={tag} label={TAG_LABELS[tag]} checked={form.tags.includes(tag)}
-                  onChange={() => setForm({ ...form, tags: toggleTag(form.tags, tag) })} />
+                <span key={tag} className={styles.tagPick}>
+                  <Checkbox label={TAG_LABELS[tag]} checked={form.tags.includes(tag)}
+                    onChange={() => setForm({ ...form, tags: toggleTag(form.tags, tag) })} />
+                </span>
               ))}
             </div>
             {form.tags.includes("NO_CONTACT") && <p className={styles.hint}>{GUARDIAN_COPY.noContactNote}</p>}
@@ -243,11 +245,13 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
         )}
       </section>
 
-      <section className={styles.card} aria-label="같은 집 아이">
+      <section className={styles.pets} aria-label="같은 집 아이">
         <h2 className={styles.sectionTitle}>같은 집 아이</h2>
-        {detail.pets.map((p) => (
-          <PetCard key={p.petId} pet={p} isAdmin={isAdmin} onRevert={() => { setRevertError(null); setRevertTarget(p); }} />
-        ))}
+        <div className={styles.petGrid}>
+          {detail.pets.map((p) => (
+            <PetCard key={p.petId} pet={p} isAdmin={isAdmin} onRevert={() => { setRevertError(null); setRevertTarget(p); }} />
+          ))}
+        </div>
         {revertTarget && (
           <Notice tone="warning" actions={
             <>
@@ -276,12 +280,12 @@ function PetCard({ pet, isAdmin, onRevert }: { pet: GuardianDetailPet; isAdmin: 
   return (
     <div className={`${styles.petCard} ${rainbow ? styles.petRainbow : ""}`}>
       <div className={styles.petHead}>
-        {pet.name}
+        <span className={styles.petName}>{pet.name}</span>
         {rainbow ? <Badge>무지개다리</Badge> : <Badge tone="success">재방문 관리 중</Badge>}
         {heldUntil && <Badge tone="warning">연락 보류</Badge>}
         {heldUntil && <span className={styles.petMeta}>{holdLabel(heldUntil)}</span>}
       </div>
-      <div className={styles.petMeta}>
+      <div className={styles.petMetaSub}>
         {pet.breedName} · {pet.coatTypeName} · {pet.birthDate}{pet.birthDateEstimated && " (추정)"}
       </div>
       {!rainbow && (
@@ -298,7 +302,7 @@ function PetCard({ pet, isAdmin, onRevert }: { pet: GuardianDetailPet; isAdmin: 
         ) : (
           <p className={styles.hint}>{GUARDIAN_COPY.rainbowAdminOnly}</p>
         ))}
-      <div><Link href={`/pets/${pet.petId}`}>아이 상세 →</Link></div>
+      <div className={styles.petFoot}><Link href={`/pets/${pet.petId}`} className={styles.petLink}>아이 상세 →</Link></div>
     </div>
   );
 }

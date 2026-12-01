@@ -1,33 +1,52 @@
-/* S-07 기록 수정 창 · 수정 이력 창 (#178). S-09 방문 기록 모달과 같은 모양 */
+/* S-07 기록 수정 창 · 수정 이력 창 (#178). S-09 방문 기록 모달과 같은 모양 (디자인 캔버스, #394) */
 .dialog {
-  width: min(440px, calc(100vw - 32px));
-  padding: var(--spacing-20);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-12);
+  width: min(440px, calc(100vw - var(--spacing-40)));
+  padding: var(--spacing-24);
+  border: 0;
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.dialog::backdrop {
+  background: var(--bg-backdrop);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
+  gap: var(--spacing-14);
 }
 
 .title {
   margin: 0;
   font-size: var(--font-size-18);
+  font-weight: var(--font-bold);
 }
 
+/* 메모 칸: 공용 입력 칸(Field)과 같은 모양 */
 .memo {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
+  gap: var(--spacing-6);
+}
+
+.memo > span:first-child {
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
+  color: var(--text-primary);
 }
 
 .memo textarea {
-  font: inherit;
-  padding: var(--spacing-8);
+  min-height: var(--control-height-md);
+  padding: var(--spacing-10) var(--spacing-12);
   border: 1px solid var(--border-input);
-  border-radius: var(--radius-6);
+  border-radius: var(--radius-10);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-14);
   resize: vertical;
 }
 
@@ -44,15 +63,19 @@
 }
 
 .history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .history li {
-  padding: var(--spacing-8) 0;
-  border-bottom: 1px solid var(--border-default);
-  font-size: var(--font-size-14);
+  padding: var(--spacing-10) var(--spacing-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-10);
+  font-size: var(--font-size-13);
 }
 
 .change {
@@ -62,5 +85,5 @@
 .who {
   display: block;
   color: var(--text-muted);
-  font-size: var(--font-size-13);
+  font-size: var(--font-size-12);
 }

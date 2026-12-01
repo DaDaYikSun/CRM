@@ -1,8 +1,9 @@
-/* B-05 리포트 양식 (#181): 왼쪽 설정, 오른쪽 A4 미리보기 (화면 설계 SCR-B05-02) */
+/* B-05 리포트 양식 (#181): 왼쪽 설정, 오른쪽 A4 미리보기 (화면 설계 SCR-B05-02).
+   모양은 디자인 캔버스 Admin '리포트 양식' (#394): 왼쪽 흰 카드, 오른쪽 종이 미리보기 */
 .layout {
   display: grid;
   grid-template-columns: minmax(20rem, 28rem) 1fr;
-  gap: var(--spacing-24);
+  gap: var(--spacing-20);
   align-items: start;
 }
 
@@ -23,6 +24,10 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.sections > legend {
+  margin-bottom: var(--spacing-6);
 }
 
 /* A4(210mm) 종이를 줄여 보여 준다. 종이 모양 · 글자는 S-10과 같은 ReportSheet */

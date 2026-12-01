@@ -195,7 +195,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
     set((all) => ({ ...all, [id]: { ...all[id], ...patch } }));
 
   return (
-    <div className={styles.section}>
+    <div className={`${styles.section} ${styles.panel}`}>
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
       <h2 className={styles.sectionTitle}>선택지</h2>
 

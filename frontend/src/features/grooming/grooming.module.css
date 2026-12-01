@@ -1,29 +1,49 @@
-/* S-11 미용 (#155). 목록 · 탭 모양은 S-03 연락 대상(target.module.css)과 같게 */
+/* S-11 미용 (#155). 모양은 디자인 캔버스 Grooming (#394): 왼쪽 목록 줄, 오른쪽 선택한 아이 카드 */
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
-  gap: var(--spacing-20);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 480px);
+  gap: var(--spacing-16);
   align-items: start;
 }
 
+.listCol {
+  min-width: 0;
+}
+
+/* 기간 탭: 옅은 바탕 위 알약 버튼 (캔버스 '기간' 묶음) */
 .tabs {
-  display: flex;
-  gap: var(--spacing-16);
-  border-bottom: 1px solid var(--border-default);
+  display: inline-flex;
+  gap: var(--spacing-2);
+  padding: var(--spacing-4);
   margin-bottom: var(--spacing-12);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-10);
 }
 
 .tab {
-  padding: var(--spacing-8) var(--spacing-4);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-14);
+  border-radius: var(--radius-pill);
   color: var(--text-muted);
+  font-size: var(--font-size-13);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
+}
+
+.tab:hover {
+  color: var(--text-primary);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .tab[aria-current="page"] {
-  color: var(--text-primary);
-  border-bottom-color: var(--action-primary);
-  font-weight: 600;
+  background: var(--action-primary);
+  color: var(--text-on-brand);
+  font-weight: var(--font-bold);
 }
 
 .find {
@@ -32,9 +52,9 @@
 }
 
 .sortNote {
+  margin: 0 0 var(--spacing-8);
   color: var(--text-muted);
   font-size: var(--font-size-13);
-  margin-bottom: var(--spacing-8);
 }
 
 .list {
@@ -46,16 +66,17 @@
   margin: 0;
 }
 
+/* 목록 줄 (캔버스 .row): 흰 바탕 · 모서리 12 · 높이 64 */
 .row {
   display: flex;
   align-items: center;
-  gap: var(--spacing-12);
+  gap: var(--spacing-14);
   width: 100%;
+  min-height: calc(var(--control-height-md) + var(--spacing-20));
   padding: var(--spacing-12) var(--spacing-16);
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  border-left: 3px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-12);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -63,6 +84,10 @@
 }
 
 .row:hover {
+  border-color: var(--peri-200);
+}
+
+.row:not([aria-pressed="true"]):hover {
   background: var(--bg-subtle);
 }
 
@@ -71,21 +96,52 @@
   outline-offset: 2px;
 }
 
+/* 고른 줄: 옅은 바탕 + 2px 테두리. 두꺼워진 1px만큼 안쪽 여백을 줄여 글자가 움직이지 않게 */
 .row[aria-pressed="true"] {
-  border-left-color: var(--action-primary);
-  background: var(--bg-selected);
+  padding: calc(var(--spacing-12) - 1px) calc(var(--spacing-16) - 1px);
+  border: 2px solid var(--peri-200);
+  background: var(--bg-subtle);
 }
 
 .done {
-  opacity: 0.75;
+  opacity: 0.62;
+}
+
+/* 사진 자리 (장식) */
+.avatar {
+  flex: 0 0 var(--control-height-sm);
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  border-radius: 50%;
+  background: var(--bg-subtle);
+}
+
+.row[aria-pressed="true"] .avatar {
+  background: var(--bg-surface);
+}
+
+.avatarLg {
+  flex: 0 0 calc(var(--control-height-lg) + var(--spacing-8));
+  width: calc(var(--control-height-lg) + var(--spacing-8));
+  height: calc(var(--control-height-lg) + var(--spacing-8));
+  border-radius: 50%;
+  background: var(--bg-subtle);
 }
 
 .rowMain {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
   flex: 1;
   min-width: 0;
+}
+
+.rowName {
+  font-size: var(--font-size-15);
+  font-weight: var(--font-bold);
+}
+
+.rowMeta {
+  font-size: var(--font-size-12);
 }
 
 .meta {
@@ -94,6 +150,9 @@
 
 .due {
   white-space: nowrap;
+  font-size: var(--font-size-13);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .empty {
@@ -107,12 +166,14 @@
   align-items: center;
   margin-top: var(--spacing-12);
   color: var(--text-muted);
+  font-size: var(--font-size-13);
 }
 
+/* 선택한 아이 카드 (캔버스: 흰 카드 · 모서리 18) */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
+  gap: var(--spacing-14);
   padding: var(--spacing-20);
   background: var(--bg-surface);
   border-radius: var(--radius-18);
@@ -126,13 +187,19 @@
 .panelHead {
   display: flex;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--spacing-12);
   flex-wrap: wrap;
 }
 
 .panelTitle {
   margin: 0;
   font-size: var(--font-size-20);
+  font-weight: var(--font-bold);
+}
+
+.panel > .meta {
+  margin: 0;
+  font-size: var(--font-size-13);
 }
 
 .tags {
@@ -145,14 +212,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-6);
-  padding-top: var(--spacing-12);
-  border-top: 1px solid var(--border-default);
 }
 
+.section .meta {
+  margin: 0;
+  font-size: var(--font-size-12);
+}
+
+/* 칸 이름: 작은 회색 글자 (캔버스 '접종 상태 · 보기만', '미용 이력') */
 .sectionTitle {
   margin: 0;
-  font-size: var(--font-size-14);
-  color: var(--text-secondary);
+  font-size: var(--font-size-12);
+  font-weight: var(--font-regular);
+  color: var(--text-muted);
 }
 
 .line {
@@ -160,6 +232,7 @@
   gap: var(--spacing-8);
   align-items: center;
   flex-wrap: wrap;
+  font-size: var(--font-size-14);
 }
 
 .history {
@@ -168,20 +241,20 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
 }
 
 .historyRow {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-2);
-  padding-bottom: var(--spacing-8);
-  border-bottom: 1px solid var(--border-default);
+  padding: var(--spacing-8) 0;
+  border-bottom: 1px solid var(--bg-subtle);
+  font-size: var(--font-size-13);
 }
 
 .missedDate {
   color: var(--status-danger-text);
-  font-weight: 600;
+  font-weight: var(--font-semibold);
 }
 
 @media (max-width: 1024px) {
