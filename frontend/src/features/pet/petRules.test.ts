@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PET_COPY, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner } from "./petRules";
+import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner } from "./petRules";
 
 describe("scheduleBadge", () => {
   it("저장된 누락이면 날짜와 상관없이 누락", () => {
@@ -45,6 +45,23 @@ describe("phoneBannerMessage (번호 확인 배너, #170)", () => {
   });
   it("확인할 필요가 없으면 배너 없음", () => {
     expect(phoneBannerMessage(g)).toBeNull();
+  });
+});
+
+describe("cardPhotoUrl", () => {
+  const url = "/api/pets/3/photo?v=a";
+  it("사진이 있으면 그 주소", () => {
+    expect(cardPhotoUrl(url, false, null)).toBe(url);
+  });
+  it("사진이 없으면 null", () => {
+    expect(cardPhotoUrl(null, false, null)).toBeNull();
+  });
+  it("미용사는 부르지 않는다 (사진 GET 403)", () => {
+    expect(cardPhotoUrl(url, true, null)).toBeNull();
+  });
+  it("이 주소를 못 불러왔으면 null, 새 사진 주소는 다시 부른다", () => {
+    expect(cardPhotoUrl(url, false, url)).toBeNull();
+    expect(cardPhotoUrl("/api/pets/3/photo?v=b", false, url)).toBe("/api/pets/3/photo?v=b");
   });
 });
 

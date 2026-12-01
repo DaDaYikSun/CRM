@@ -53,6 +53,15 @@ export function phoneBannerMessage(guardian: { phoneStatus: "OK" | "WRONG"; phon
   return null;
 }
 
+/**
+ * S-07 프로필 카드 사진 주소 (FR-CUS-004, #377 · #333 안 B). 미용사는 사진 GET이 403이라 부르지 않는다 (POL-ACC-011).
+ * 사진이 없거나 이 주소를 불러오지 못했으면 null (카드는 사진 없이)
+ */
+export function cardPhotoUrl(photoUrl: string | null, groomer: boolean, failedUrl: string | null): string | null {
+  if (groomer || photoUrl === failedUrl) return null;
+  return photoUrl;
+}
+
 /** 번호 확인 배너를 띄울 역할 (FR-CUS-006). 미용사에게는 없다 (8-1 7번, [확인함]은 서버도 403) */
 export function showsPhoneBanner(role: Role): boolean {
   return role !== "GROOMER";
