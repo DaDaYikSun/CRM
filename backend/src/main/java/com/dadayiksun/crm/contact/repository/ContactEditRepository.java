@@ -11,7 +11,10 @@ import java.util.Optional;
  */
 public interface ContactEditRepository {
 
-    /** 고칠 연락 한 행. 수정 트랜잭션 동안 그 행을 잠근다. 없으면 빈 값 */
+    /**
+     * 고칠 연락 한 행. 수정 트랜잭션 동안 그 주기(schedule) 행을 먼저, 다음에 연락 행을 잠근다 (방문 저장의 전환 표시와 같은 순서, #326).
+     * 없으면 빈 값
+     */
     Optional<EditTarget> forEdit(long contactLogId);
 
     /** 통화한 사람 · 메모 · 다음 연락 예정일을 고치고 is_edited = 1. 결과 · 방법은 고치지 않는다 (API 설계 3-6) */

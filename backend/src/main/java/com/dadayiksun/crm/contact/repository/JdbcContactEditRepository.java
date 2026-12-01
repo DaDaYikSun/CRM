@@ -21,6 +21,13 @@ public class JdbcContactEditRepository implements ContactEditRepository {
 
     @Override
     public Optional<EditTarget> forEdit(long contactLogId) {
+        // 주기(schedule)를 먼저 잠근다. 방문 저장의 전환 표시(주기 완료 → contact_log)와 같은 순서라 교착되지 않는다 (#326).
+        // FOR UPDATE OF s라 안쪽 contact_log 읽기는 잠그지 않는다. 연락 행의 schedule_id는 바뀌지 않는다
+        jdbc.query("""
+                SELECT s.schedule_id FROM schedule s
+                 WHERE s.schedule_id = (SELECT c.schedule_id FROM contact_log c WHERE c.contact_log_id = :id)
+                 FOR UPDATE OF s
+                """, Map.of("id", contactLogId), rs -> null);
         return jdbc.query("""
                 SELECT contact_log_id, schedule_id, method, result, talked_with, memo, next_contact_date,
                        contacted_at, created_by, is_edited

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.Clock;
@@ -14,7 +15,11 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +49,7 @@ import com.dadayiksun.crm.CrmApplication;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.JdbcContactLogRepository;
+import com.dadayiksun.crm.contact.service.ContactEditService;
 import com.dadayiksun.crm.contact.service.ContactSaveService;
 import com.dadayiksun.crm.support.TestDatabase;
 import com.dadayiksun.crm.target.domain.TargetCandidate;
@@ -60,6 +66,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   <li>K21: 연락 결과 저장 + 2일차 모의 발송 기록은 한 트랜잭션. 모의 발송 INSERT가 실패하면 연락 결과 행 · 주기 연락 상태도 남지 않는다</li>
  *   <li>K13: '방문 기록됨' → cycle 주기 완료(DONE) → contact 전환 표시가 한 트랜잭션에서 순서대로 돈다. 전환 표시가 실패하면 방문 저장도 되돌아간다</li>
  *   <li>#326: S-03 '처리됨' 줄은 같은 시각의 모의 발송 행보다 결과 행을 보인다 (FR-TGT-004)</li>
+ *   <li>#326: 연락 기록 수정도 방문 저장의 전환 표시처럼 schedule → contact_log 순서로 잠근다 (교착 방지, FR-COM-004)</li>
  * </ul>
  *
  * 실패는 가짜 예외가 아니라 DB가 낸 오류로 만든다: 없는 schedule · visit ID를 넣어 외래 키 위반을 일으킨다 ({@link FailingContactLogRepository}).
@@ -125,6 +132,10 @@ class ContactTransactionDbTest {
     private ObjectMapper json;
     @Autowired
     private TargetCandidateQuery targets;
+    @Autowired
+    private ContactEditService edits;
+    @Autowired
+    private DataSource dataSource;
 
     private long staffId;
     private long guardianId;
@@ -278,6 +289,40 @@ class ContactTransactionDbTest {
                 .filter(c -> c.scheduleId() == scheduleId).findFirst().orElseThrow();
         assertThat(line.lastToday().method()).isEqualTo("PHONE");
         assertThat(line.lastToday().result()).isEqualTo("NO_ANSWER");
+    }
+
+    // ---------------------------------------------------------------- 잠금 순서 (FR-COM-004, #326)
+
+    @Test
+    void 연락_기록_수정은_주기를_먼저_잠가_방문_전환_표시와_순서가_같다() throws Exception {
+        noAnswerOn(DUE);
+        long logId = ((Number) contactRows().get(0).get("contact_log_id")).longValue();
+        LocalDate moved = DUE.plusDays(2);
+
+        try (Connection visit = dataSource.getConnection()) {
+            visit.setAutoCommit(false);
+            // 방문 저장의 전환 표시처럼 다른 트랜잭션이 주기를 먼저 잠근다 (cycle 주기 완료 → contact_log)
+            lock(visit, "SELECT schedule_id FROM schedule WHERE schedule_id = ? FOR UPDATE", scheduleId);
+            // 다음 연락 예정일 수정은 연락 행 · 주기 둘 다 잠근다
+            CompletableFuture<ContactEditService.Response> edit = CompletableFuture.supplyAsync(() -> edits.edit(
+                    logId, json.valueToTree(Map.of("nextContactDate", moved.toString())), staffId));
+            Thread.sleep(1000); // 수정이 첫 잠금에서 기다릴 때까지
+
+            // 수정이 연락 행을 먼저 잠갔다면 여기서 바로 실패한다 (예전 순서는 이 다음 단계에서 교착)
+            lock(visit, "SELECT contact_log_id FROM contact_log WHERE contact_log_id = ? FOR UPDATE NOWAIT", logId);
+            assertThat(edit).isNotDone();
+            visit.commit();
+
+            assertThat(edit.get(10, TimeUnit.SECONDS).edited()).isTrue();
+        }
+        assertThat(schedule().get("next_contact_date").toString()).isEqualTo(moved.toString());
+    }
+
+    private static void lock(Connection con, String sql, long id) throws Exception {
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            ps.executeQuery().close();
+        }
     }
 
     // ---------------------------------------------------------------- 도움 함수
