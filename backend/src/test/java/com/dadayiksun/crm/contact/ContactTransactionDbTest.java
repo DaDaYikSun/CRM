@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.Clock;
@@ -14,7 +15,11 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,8 +49,11 @@ import com.dadayiksun.crm.CrmApplication;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.JdbcContactLogRepository;
+import com.dadayiksun.crm.contact.service.ContactEditService;
 import com.dadayiksun.crm.contact.service.ContactSaveService;
 import com.dadayiksun.crm.support.TestDatabase;
+import com.dadayiksun.crm.target.domain.TargetCandidate;
+import com.dadayiksun.crm.target.repository.TargetCandidateQuery;
 import com.dadayiksun.crm.visit.dto.RecordVisitRequest;
 import com.dadayiksun.crm.visit.service.VisitService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,6 +65,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * <ul>
  *   <li>K21: 연락 결과 저장 + 2일차 모의 발송 기록은 한 트랜잭션. 모의 발송 INSERT가 실패하면 연락 결과 행 · 주기 연락 상태도 남지 않는다</li>
  *   <li>K13: '방문 기록됨' → cycle 주기 완료(DONE) → contact 전환 표시가 한 트랜잭션에서 순서대로 돈다. 전환 표시가 실패하면 방문 저장도 되돌아간다</li>
+ *   <li>#326: S-03 '처리됨' 줄은 같은 시각의 모의 발송 행보다 결과 행을 보인다 (FR-TGT-004)</li>
+ *   <li>#326: 연락 기록 수정도 방문 저장의 전환 표시처럼 schedule → contact_log 순서로 잠근다 (교착 방지, FR-COM-004)</li>
+ *   <li>#326: 수정의 '마지막 결과' 판정은 주기 잠금을 기다리는 동안 커밋된 결과까지 본다 (C12)</li>
  * </ul>
  *
  * 실패는 가짜 예외가 아니라 DB가 낸 오류로 만든다: 없는 schedule · visit ID를 넣어 외래 키 위반을 일으킨다 ({@link FailingContactLogRepository}).
@@ -120,6 +131,12 @@ class ContactTransactionDbTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private TargetCandidateQuery targets;
+    @Autowired
+    private ContactEditService edits;
+    @Autowired
+    private DataSource dataSource;
 
     private long staffId;
     private long guardianId;
@@ -285,6 +302,134 @@ class ContactTransactionDbTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM schedule WHERE pet_id = ?", Integer.class, petId))
                 .isEqualTo(1);
         assertThat(contactRows()).noneMatch(r -> bool(r.get("is_converted")));
+    }
+
+    // ---------------------------------------------------------------- '처리됨' 줄 (FR-TGT-004, #326)
+
+    @Test
+    void 같은_시각에_결과_행과_모의_발송_행이_있으면_처리됨에는_결과_행이_보인다() {
+        noAnswerOn(DUE);
+        noAnswerOn(DUE.plusDays(1)); // 2일차 전화 행과 모의 발송 행(result NULL)이 같은 시각, 문자 행 ID가 더 크다
+
+        TargetCandidate line = targets.findOpenCandidates(DUE.plusDays(1), DUE.plusDays(7)).stream()
+                .filter(c -> c.scheduleId() == scheduleId).findFirst().orElseThrow();
+        assertThat(line.lastToday().method()).isEqualTo("PHONE");
+        assertThat(line.lastToday().result()).isEqualTo("NO_ANSWER");
+    }
+
+    // ---------------------------------------------------------------- 잠금 순서 (FR-COM-004, #326)
+
+    @Test
+    void 연락_기록_수정은_주기를_먼저_잠가_방문_전환_표시와_순서가_같다() throws Exception {
+        noAnswerOn(DUE);
+        long logId = ((Number) contactRows().get(0).get("contact_log_id")).longValue();
+        LocalDate moved = DUE.plusDays(2);
+
+        try (Connection visit = dataSource.getConnection()) {
+            visit.setAutoCommit(false);
+            // 방문 저장의 전환 표시처럼 다른 트랜잭션이 주기를 먼저 잠근다 (cycle 주기 완료 → contact_log)
+            lock(visit, "SELECT schedule_id FROM schedule WHERE schedule_id = ? FOR UPDATE", scheduleId);
+            // 다음 연락 예정일 수정은 연락 행 · 주기 둘 다 잠근다
+            CompletableFuture<ContactEditService.Response> edit = CompletableFuture.supplyAsync(() -> edits.edit(
+                    logId, json.valueToTree(Map.of("nextContactDate", moved.toString())), staffId));
+            awaitScheduleLockWait(edit);
+
+            // 수정이 연락 행을 먼저 잠갔다면 여기서 바로 실패한다 (예전 순서는 이 다음 단계에서 교착)
+            lock(visit, "SELECT contact_log_id FROM contact_log WHERE contact_log_id = ? FOR UPDATE NOWAIT", logId);
+            assertThat(edit).isNotDone();
+            visit.commit();
+
+            assertThat(edit.get(10, TimeUnit.SECONDS).edited()).isTrue();
+        }
+        assertThat(schedule().get("next_contact_date").toString()).isEqualTo(moved.toString());
+    }
+
+    @Test
+    void 수정이_주기_잠금을_기다리는_동안_새_결과가_커밋되면_주기_다음_연락일을_덮어쓰지_않는다() throws Exception {
+        noAnswerOn(DUE);
+        long logId = ((Number) contactRows().get(0).get("contact_log_id")).longValue();
+        LocalDate newer = DUE.plusDays(5);
+
+        try (Connection other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            // 다른 직원의 연락 저장처럼 주기를 먼저 잠근다
+            lock(other, "SELECT schedule_id FROM schedule WHERE schedule_id = ? FOR UPDATE", scheduleId);
+            CompletableFuture<ContactEditService.Response> edit = CompletableFuture.supplyAsync(() -> edits.edit(
+                    logId, json.valueToTree(Map.of("nextContactDate", DUE.plusDays(2).toString())), staffId));
+            awaitScheduleLockWait(edit);
+
+            // 수정이 기다리는 동안 같은 주기에 더 늦은 '전화 안 받음'이 저장되고 주기 다음 연락일이 바뀐다
+            update(other, """
+                    INSERT INTO contact_log (contact_group_id, guardian_id, pet_id, schedule_id, method, result,
+                                             next_contact_date, contacted_at, created_by)
+                    VALUES (?, ?, ?, ?, 'PHONE', 'NO_ANSWER', ?, ?, ?)
+                    """, UUID.randomUUID().toString(), guardianId, petId, scheduleId, newer, DUE.atTime(11, 0), staffId);
+            update(other, "UPDATE schedule SET next_contact_date = ? WHERE schedule_id = ?", newer, scheduleId);
+            other.commit();
+
+            assertThat(edit.get(10, TimeUnit.SECONDS).edited()).isTrue();
+        }
+        // 고친 행은 더 이상 마지막 결과가 아니라 주기는 새 결과의 날짜를 따른다 (C12)
+        assertThat(schedule().get("next_contact_date").toString()).isEqualTo(newer.toString());
+    }
+
+    private static void update(Connection con, String sql, Object... args) throws Exception {
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) {
+                ps.setObject(i + 1, args[i]);
+            }
+            ps.executeUpdate();
+        }
+    }
+
+    private static void lock(Connection con, String sql, long id) throws Exception {
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            ps.executeQuery().close();
+        }
+    }
+
+    /** 수정 작업을 돌리는 스레드의 호출 스택 (어디서 멈췄는지 보려고) */
+    private static String editThreads() {
+        StringBuilder b = new StringBuilder();
+        Thread.getAllStackTraces().forEach((t, stack) -> {
+            String s = java.util.Arrays.stream(stack).map(StackTraceElement::toString)
+                    .collect(java.util.stream.Collectors.joining("\n    at "));
+            if (s.contains("ContactEditService")) {
+                b.append(t.getName()).append(" ").append(t.getState()).append("\n    at ").append(s).append("\n");
+            }
+        });
+        return b.length() == 0 ? "(수정 작업 스레드 없음)" : b.toString();
+    }
+
+    /**
+     * 수정 트랜잭션이 주기 잠금 쿼리(FOR UPDATE OF s)를 서버에서 실행하며 멈출 때까지 기다린다. 10초 안에 안 되면 실패.
+     * 아직 시작하지 않은 작업을 '기다리는 중'으로 착각하지 않게 sleep 대신 서버의 실행 중 쿼리(processlist)를 본다
+     * (PROCESS 권한 필요). innodb_trx의 LOCK WAIT는 CI MySQL 8.0에서 이 대기를 보이지 않아 processlist를 쓴다
+     */
+    private void awaitScheduleLockWait(CompletableFuture<?> edit) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            if (edit.isDone()) { // 잠금까지 가기 전에 끝났으면 그 이유를 보인다
+                try {
+                    edit.join();
+                    throw new AssertionError("수정 트랜잭션이 주기 잠금을 기다리지 않고 끝났다");
+                } catch (java.util.concurrent.CompletionException e) {
+                    throw new AssertionError("수정 트랜잭션이 잠금 전에 실패했다: " + e.getCause(), e.getCause());
+                }
+            }
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM information_schema.processlist
+                     WHERE command = 'Query' AND info LIKE '%FOR UPDATE OF s%' AND info NOT LIKE '%processlist%'
+                    """, Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다. processlist: "
+                + jdbc.queryForList("SELECT id, command, state, info FROM information_schema.processlist")
+                + "\n" + editThreads());
     }
 
     // ---------------------------------------------------------------- 도움 함수

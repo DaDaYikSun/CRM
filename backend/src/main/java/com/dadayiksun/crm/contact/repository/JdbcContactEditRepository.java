@@ -21,6 +21,13 @@ public class JdbcContactEditRepository implements ContactEditRepository {
 
     @Override
     public Optional<EditTarget> forEdit(long contactLogId) {
+        // 주기(schedule)를 먼저 잠근다. 방문 저장의 전환 표시(주기 완료 → contact_log)와 같은 순서라 교착되지 않는다 (#326).
+        // FOR UPDATE OF s라 안쪽 contact_log 읽기는 잠그지 않는다. 연락 행의 schedule_id는 바뀌지 않는다
+        jdbc.query("""
+                SELECT s.schedule_id FROM schedule s
+                 WHERE s.schedule_id = (SELECT c.schedule_id FROM contact_log c WHERE c.contact_log_id = :id)
+                 FOR UPDATE OF s
+                """, Map.of("id", contactLogId), rs -> null);
         return jdbc.query("""
                 SELECT contact_log_id, schedule_id, method, result, talked_with, memo, next_contact_date,
                        contacted_at, created_by, is_edited
@@ -49,6 +56,7 @@ public class JdbcContactEditRepository implements ContactEditRepository {
     @Override
     public Optional<ScheduleState> scheduleState(long scheduleId, long contactLogId) {
         // 마지막 결과 행: 연락 시각, 같으면 ID가 더 큰 행이 뒤 (지난 연락 정렬과 같음)
+        // 하위 쿼리도 잠금 읽기(FOR SHARE): forEdit 첫 읽기 때 정해진 옛 스냅샷이 아니라, 주기 잠금을 기다리는 동안 커밋된 결과까지 본다 (C12, #326)
         return jdbc.query("""
                 SELECT s.status, s.contact_state, s.no_answer_count,
                        NOT EXISTS (SELECT 1 FROM contact_log later, contact_log me
@@ -56,7 +64,8 @@ public class JdbcContactEditRepository implements ContactEditRepository {
                                       AND later.result IS NOT NULL AND later.contact_log_id <> me.contact_log_id
                                       AND (later.contacted_at > me.contacted_at
                                            OR (later.contacted_at = me.contacted_at
-                                               AND later.contact_log_id > me.contact_log_id))) AS latest_result
+                                               AND later.contact_log_id > me.contact_log_id))
+                                    FOR SHARE) AS latest_result
                   FROM schedule s
                  WHERE s.schedule_id = :scheduleId
                  FOR UPDATE OF s

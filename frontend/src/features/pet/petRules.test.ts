@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge } from "./petRules";
+import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner } from "./petRules";
 
 describe("scheduleBadge", () => {
   it("저장된 누락이면 날짜와 상관없이 누락", () => {
@@ -62,5 +62,15 @@ describe("cardPhotoUrl", () => {
   it("이 주소를 못 불러왔으면 null, 새 사진 주소는 다시 부른다", () => {
     expect(cardPhotoUrl(url, false, url)).toBeNull();
     expect(cardPhotoUrl("/api/pets/3/photo?v=b", false, url)).toBe("/api/pets/3/photo?v=b");
+  });
+});
+
+describe("showsPhoneBanner (미용사 배너 숨김, #170 · #325)", () => {
+  it("데스크 · 관리자에게는 배너를 띄운다", () => {
+    expect(showsPhoneBanner("DESK")).toBe(true);
+    expect(showsPhoneBanner("ADMIN")).toBe(true);
+  });
+  it("미용사에게는 배너가 없다 (번호 오류여도)", () => {
+    expect(showsPhoneBanner("GROOMER")).toBe(false);
   });
 });

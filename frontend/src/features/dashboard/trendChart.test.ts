@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { TrendWeek } from "@/lib/api/dashboard";
-import { hasTrendData, linePath, pointName, xOf, yOf } from "./trendChart";
+import { MAX_AXIS_LABELS, axisLabelIndexes, hasTrendData, linePath, pointName, xOf, yOf } from "./trendChart";
+
+describe("x축 글자 건너뛰기 (#380)", () => {
+  it("상한 이하면 모든 주에 글자", () => {
+    expect(axisLabelIndexes(5)).toEqual([0, 1, 2, 3, 4]);
+    expect(axisLabelIndexes(MAX_AXIS_LABELS)).toHaveLength(MAX_AXIS_LABELS);
+    expect(axisLabelIndexes(0)).toEqual([]);
+  });
+
+  it("54주(+끝 점)처럼 길면 같은 간격으로 건너뛰고 첫 점 · 마지막 점은 늘 넣는다", () => {
+    const idx = axisLabelIndexes(55);
+    expect(idx).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 54]);
+    expect(idx.length).toBeLessThanOrEqual(MAX_AXIS_LABELS);
+  });
+
+  it("마지막 점이 앞 글자와 너무 붙으면 앞 글자를 뺀다", () => {
+    // 57개: 간격 6 → …48, 54 다음 56은 54와 2칸(간격의 반보다 가까움)이라 54를 뺀다
+    expect(axisLabelIndexes(57)).toEqual([0, 6, 12, 18, 24, 30, 36, 42, 48, 56]);
+  });
+});
 
 const box = { width: 100, height: 100, pad: 10 };
 const empty = { early: 0, late0to7: 0, late8plus: 0, missed: 0 };

@@ -22,6 +22,7 @@ import com.dadayiksun.crm.target.domain.TargetCandidate.TodayContact;
  * {@link TargetCandidateQuery}의 MySQL 조회. 날짜는 백엔드가 한국 시간으로 정해 넘기고 {@code CURDATE()}는 쓰지 않는다
  * (DB 설계 1장). '오늘 처리'는 {@code contact_log.contacted_at}이 오늘 0시 이상 내일 0시 미만인 기록이다 (한국 시간 저장).
  * 그중 가장 늦은 한 건의 기록한 직원(staff, auth) · 시간 · 결과를 '처리됨' 줄에 보인다 (FR-TGT-004, #173).
+ * 결과가 있는 행을 먼저 고른다: 2일차 모의 발송 행(result NULL)은 전화 행과 시각이 같고 ID가 커서 결과가 비었다 (#326).
  * 보호자 선호 연락 방법 · 주의 태그도 guardian 칸 그대로 읽는다. 모두 읽기만 한다 (K17 ②).
  */
 @Repository
@@ -44,7 +45,7 @@ public class JdbcTargetCandidateQuery implements TargetCandidateQuery {
                        SELECT c.contact_log_id FROM contact_log c
                         WHERE c.schedule_id = s.schedule_id
                           AND c.contacted_at >= :todayStart AND c.contacted_at < :tomorrowStart
-                        ORDER BY c.contacted_at DESC, c.contact_log_id DESC
+                        ORDER BY c.result IS NULL, c.contacted_at DESC, c.contact_log_id DESC
                         LIMIT 1)
               LEFT JOIN staff st ON st.staff_id = lc.created_by
              WHERE s.status = 'OPEN'

@@ -47,5 +47,6 @@ public interface ScheduleRepository {
     /** C12: 연락 상태 칸만 고친다 */
     void updateContact(long scheduleId, String contactState, int noAnswerCount, LocalDate nextContactDate);
 
+    /** interval이 null이면 비운다 (미용 기록 0회, #363) */
     void saveGroomInterval(long petId, GroomInterval interval);
 }

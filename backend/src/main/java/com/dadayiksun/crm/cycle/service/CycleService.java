@@ -208,7 +208,8 @@ public class CycleService {
 
         List<LocalDate> grooms = source.visitDates(pet.petId(), ServiceType.GROOMING, null);
         SchedulePlanner.GroomPlan groom = SchedulePlanner.nextGroom(pet, grooms);
-        schedules.saveGroomInterval(pet.petId(), groom.interval());
+        // 미용 기록이 없으면 개인 미용 주기도 비운다: 예정이 없는데 주기만 보이지 않게 (정책 7-3, POL-CYC-002, #363)
+        schedules.saveGroomInterval(pet.petId(), grooms.isEmpty() ? null : groom.interval());
         // 미용 예정은 이 병원 미용 기록이 1회 이상인 아이만 (POL-CYC-002, #328 · #338). 기록이 없으면 새로 열지 않고,
         // 다시 계산이면 아직 오지 않은 열린 미용 주기를 VOID한다 (선택 접종 #204와 같음)
         apply(pet.petId(), ServiceType.GROOMING, null, grooms.isEmpty() ? Optional.empty() : Optional.of(groom.dueDate()),
