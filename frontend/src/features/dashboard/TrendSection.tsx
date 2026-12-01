@@ -8,6 +8,7 @@ import type { Period } from "./period";
 import {
   BUCKETS,
   TREND_SERIES,
+  axisLabelIndexes,
   hasTrendData,
   linePath,
   pointName,
@@ -103,8 +104,8 @@ export function TrendSection({ period }: { period: Period }) {
               </text>
             </g>
           ))}
-          {weeks.map((w, i) => (
-            <text key={w.weekStart} x={xOf(i, weeks.length, LINE)} y={LINE.height - 6} textAnchor="middle" className={styles.axisText}>
+          {axisLabelIndexes(weeks.length).map((i) => (
+            <text key={weeks[i].weekStart} x={xOf(i, weeks.length, LINE)} y={LINE.height - 6} textAnchor="middle" className={styles.axisText}>
               {weekLabel(pointName(weeks, i, data.from))}
             </text>
           ))}
