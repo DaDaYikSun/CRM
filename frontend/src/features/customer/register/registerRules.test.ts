@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_FORM,
+  PHONE_CHECK_FAILED,
   REGISTERED_TOAST,
   REGISTER_COPY,
   REQUIRED_LABELS,
@@ -168,5 +169,6 @@ describe("정책 4-4 S-08 문구 다섯 줄 · 4-2 등록 안내 (글자 그대�
     expect(REGISTER_COPY.smsConsent).toBe("동의하지 않으면 문자 보내기 버튼이 꺼집니다. 전화 연락은 할 수 있습니다.");
     expect(REGISTER_COPY.afterSave).toBe("첫 접종·미용을 기록하면 예정일이 다시 계산됩니다.");
     expect(REGISTERED_TOAST).toBe("보호자와 아이를 등록했습니다.");
+    expect(PHONE_CHECK_FAILED).toBe("같은 번호로 등록된 보호자가 있는지 확인하지 못했습니다. 저장하기 전에 통합 검색으로 확인해 주세요.");
   });
 });

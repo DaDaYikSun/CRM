@@ -10,6 +10,7 @@ import {
   TREND_SERIES,
   hasTrendData,
   linePath,
+  pointName,
   seriesRates,
   weekLabel,
   xOf,
@@ -104,7 +105,7 @@ export function TrendSection({ period }: { period: Period }) {
           ))}
           {weeks.map((w, i) => (
             <text key={w.weekStart} x={xOf(i, weeks.length, LINE)} y={LINE.height - 6} textAnchor="middle" className={styles.axisText}>
-              {weekLabel(w.weekStart)}
+              {weekLabel(pointName(weeks, i, data.from))}
             </text>
           ))}
           {TREND_SERIES.map((s) => {
@@ -116,7 +117,7 @@ export function TrendSection({ period }: { period: Period }) {
                 {rates.map((rate, i) =>
                   rate === null ? null : (
                     <circle key={i} cx={xOf(i, weeks.length, LINE)} cy={yOf(rate, LINE)} r={3} fill={s.color}>
-                      <title>{`${weeks[i].weekStart} 주 ${s.label} ${pct(rate)}`}</title>
+                      <title>{`${pointName(weeks, i, data.from)} 주 ${s.label} ${pct(rate)}`}</title>
                     </circle>
                   ),
                 )}
@@ -137,9 +138,9 @@ export function TrendSection({ period }: { period: Period }) {
             </tr>
           </thead>
           <tbody>
-            {weeks.map((w) => (
+            {weeks.map((w, i) => (
               <tr key={w.weekStart}>
-                <th scope="row">{w.weekStart}</th>
+                <th scope="row">{pointName(weeks, i, data.from)}</th>
                 {TREND_SERIES.map((s) => (
                   <td key={s.key}>{pct(w[s.key].rate)}</td>
                 ))}

@@ -595,8 +595,8 @@ for (const p of pets) {
     simulate(p, 'VACCINE', code, [], uses ? { missBase: 1.0, floor: START } : { stop: () => true });
   }
 
-  // 선택 접종 (코로나 장염 · 켄넬코프 · 인플루엔자): 규칙 행은 #204 뒤에 들어와 지금은 예정이 생기지 않는다.
-  // 기록만 접종 규칙 표 1-1 · 3장 값(시작 나이, 2회 14일 간격)으로 둔다
+  // 선택 접종 (코로나 장염 · 켄넬코프 · 인플루엔자): 규칙 행은 V5(#207). 그 종류 기록이 있는 아이만 예정이 생긴다 (#204).
+  // 기록은 접종 규칙 표 1-1 · 3장 값(시작 나이, 2회 14일 간격)으로 둔다
   for (const [code, startAge] of [['CORONA', 42], ['KENNEL', 70], ['INFLUENZA', 98]]) {
     if (!chance(p._puppy ? 0.5 : 0.15)) continue;
     let d = p._puppy ? addDays(birth, startAge + randInt(0, 3)) : randDate(maxDate(BASELINE_FROM, p._reg), addDays(END, -30));

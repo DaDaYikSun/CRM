@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customPeriodError, msUntilKstMidnight, presetPeriod, PERIOD_INVALID } from "./period";
+import { customPeriodError, msUntilKstMidnight, presetPeriod, PERIOD_INVALID, TREND_MAX_WEEKS, weekSpan } from "./period";
 
 describe("대시보드 기간 (FR-DASH-005, #176)", () => {
   it("이번 달은 1일부터 말일까지 (일찍 완료된 주기를 세려고, PR #255)", () => {
@@ -25,6 +25,22 @@ describe("대시보드 기간 (FR-DASH-005, #176)", () => {
     expect(customPeriodError({ from: "2026-11-01", to: "2026-11-28" }, today)).toEqual(err("to"));
     expect(customPeriodError({ from: "2026-06-01", to: "2026-11-27" }, today)).toBeNull();
     expect(customPeriodError({ from: "2026-11-27", to: "2026-11-27" }, today)).toBeNull();
+  });
+
+  it("주 수는 시작일이 든 주(월~일)부터 끝일이 든 주까지", () => {
+    expect(weekSpan("2026-11-01", "2026-11-27")).toBe(5); // 11-01(일)은 10-26 주
+    expect(weekSpan("2025-11-24", "2026-11-29")).toBe(53);
+    expect(weekSpan("2025-11-24", "2026-12-06")).toBe(54);
+    expect(weekSpan("2025-11-24", "2026-12-07")).toBe(55);
+  });
+
+  it("직접 선택: 추이 상한 54주를 넘으면 시작일 칸에서 막는다 (#323)", () => {
+    const err = { field: "from", message: PERIOD_INVALID };
+    // '1년 전 오늘 ~ 오늘'은 54주까지 걸쳐도 통과 (2025-11-30 일 ~ 2026-11-30 월)
+    expect(weekSpan("2025-11-30", "2026-11-30")).toBe(TREND_MAX_WEEKS);
+    expect(customPeriodError({ from: "2025-11-30", to: "2026-11-30" }, "2026-11-30")).toBeNull();
+    expect(customPeriodError({ from: "2025-11-23", to: "2026-11-30" }, "2026-11-30")).toEqual(err); // 55주
+    expect(customPeriodError({ from: "0001-01-01", to: "2026-11-30" }, "2026-11-30")).toEqual(err);
   });
 
   it("다음 한국 자정까지 남은 시간 (날짜 칸 max를 새 날짜로 바꾸는 때)", () => {

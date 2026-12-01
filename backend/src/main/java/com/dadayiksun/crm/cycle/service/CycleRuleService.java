@@ -26,7 +26,8 @@ import com.dadayiksun.crm.cycle.repository.RuleRepository;
  * B-02 주기 규칙 · B-03 누락 기준 저장 (C17, FR-ADM-002 · 003 · 004, #175). 저장 규칙의 주인은 cycle (API 설계 3-10, R4).
  *
  * <ul>
- *   <li>숫자 칸이 비었거나 0 이하면 {@code RULE_VALUE_INVALID}, 하나라도 틀리면 아무것도 저장하지 않는다 (POL-ERR-006)</li>
+ *   <li>숫자 칸이 비었거나 0 이하면 {@code RULE_VALUE_INVALID}. 값이 모두 1 이상일 때만 끝 나이 ≤ 시작 나이를
+ *       {@code RULE_AGE_RANGE_INVALID}로 본다 (POL-ERR-006 순서, #250 · #317). 하나라도 틀리면 아무것도 저장하지 않는다</li>
  *   <li>접종 규칙 · 주요 접종 · 미용 간격을 바꾸면 아직 오지 않은 예정일만 다시 계산한다 (C4, POL-CYC-005).
  *       주요 접종도 넣는 것은 선택 접종 판정(is_major = 0)이 예정을 만들지 정하기 때문 (#204, PR #246 리뷰)</li>
  *   <li>한 요청에 같은 ID가 두 번 오면 VALIDATION_FAILED. 이력의 '바꾸기 전 값'이 어긋나지 않게 (PR #246 리뷰)</li>
@@ -92,6 +93,12 @@ public class CycleRuleService {
                 if (r.doseCount() == null && keepDoseCount.contains(r.vaccineRuleId())) {
                     throw new ApiException(ErrorCode.RULE_VALUE_INVALID);
                 }
+            }
+        }
+        // 값이 모두 1 이상일 때만 구간을 본다 (POL-ERR-006 순서)
+        for (VaccineRuleGroup g : input) {
+            for (VaccineRuleRow r : g.rules() == null ? List.<VaccineRuleRow>of() : g.rules()) {
+                checkAgeRange(r);
             }
         }
 
@@ -160,14 +167,21 @@ public class CycleRuleService {
     }
 
     static void validate(VaccineRuleRow r) {
-        int from = positive(r.ageFromDays(), MAX_DAYS);
+        positive(r.ageFromDays(), MAX_DAYS);
         positive(r.intervalDays(), MAX_DAYS);
         // 끝 나이 · 횟수는 비면 '끝 없음' · '계속 반복'이라 비어도 된다 (DB 4-7). 채웠으면 1 이상
-        if (r.ageToDays() != null && positive(r.ageToDays(), MAX_DAYS) <= from) {
-            throw new ApiException(ErrorCode.RULE_VALUE_INVALID); // DB CHECK ck_vaccine_rule_age
+        if (r.ageToDays() != null) {
+            positive(r.ageToDays(), MAX_DAYS);
         }
         if (r.doseCount() != null) {
             positive(r.doseCount(), MAX_TINYINT);
+        }
+    }
+
+    /** 끝 나이 ≤ 시작 나이면 RULE_AGE_RANGE_INVALID (DB CHECK ck_vaccine_rule_age). 끝 나이가 비면(마지막 구간) 보지 않는다 */
+    static void checkAgeRange(VaccineRuleRow r) {
+        if (r.ageToDays() != null && r.ageToDays() <= r.ageFromDays()) {
+            throw new ApiException(ErrorCode.RULE_AGE_RANGE_INVALID);
         }
     }
 
