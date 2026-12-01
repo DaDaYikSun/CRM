@@ -77,7 +77,8 @@
   --spacing-32: 32px;
   --spacing-40: 40px;
 
-  --font-family: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* --font-noto-sans-kr는 app/layout.tsx의 next/font가 <html>에 단다 */
+  --font-family: var(--font-noto-sans-kr), "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-regular: 400;
   --font-medium: 500;
   --font-semibold: 600;
@@ -90,16 +91,21 @@
   --font-size-16: 16px;
   --font-size-18: 18px;
   --font-size-20: 20px;
+  --font-size-19: 19px; /* 사이드바 서비스 이름 (디자인 캔버스) */
   --font-size-28: 28px;
+  --font-size-32: 32px; /* 로그인 서비스 이름 (디자인 캔버스) */
   --font-size-34: 34px;
 
   --radius-6: 6px;
   --radius-10: 10px;
   --radius-12: 12px;
   --radius-18: 18px;
+  --radius-20: 20px; /* 로그인 · 권한 없음 카드 (디자인 캔버스) */
+  --radius-22: 22px; /* 사이드바 위 모서리 (디자인 캔버스) */
   --radius-pill: 999px;
 
   --shadow-card: 0 4px 24px rgba(30, 40, 90, 0.05);
+  --shadow-sidebar: 0 4px 24px rgba(30, 40, 90, 0.06);
   --shadow-selected: 0 6px 16px rgba(67, 83, 255, 0.28);
   /* 모달 · 확인 창 뒤 배경 (B-01 확인 창 · CMP-S07, #184) */
   --bg-backdrop: rgba(27, 29, 42, 0.4);

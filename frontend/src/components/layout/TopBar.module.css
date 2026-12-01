@@ -6,19 +6,28 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-16);
-  height: var(--topbar-height);
-  padding: 0 var(--spacing-24);
+  min-height: var(--topbar-height);
+  padding: var(--spacing-10) var(--spacing-32);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-default);
 }
 
 .search {
   flex: 1;
-  max-width: 480px;
+  max-width: 520px;
 }
 
 .user {
   display: flex;
   align-items: center;
   gap: var(--spacing-12);
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-size-14);
+}
+
+@media (max-width: 1023px) {
+  .topbar {
+    padding: var(--spacing-10) var(--spacing-20);
+  }
 }

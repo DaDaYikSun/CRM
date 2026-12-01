@@ -54,7 +54,7 @@ export function NewPasswordForm({ role, next = null }: { role: Role; next?: stri
 
   return (
     <form className={styles.card} onSubmit={submit} noValidate>
-      <h1 className={styles.title}>돌아올개</h1>
+      <h1 className={styles.title}>새 비밀번호 정하기</h1>
       <p role="status" className={styles.hint}>
         {TEMP_LOGIN_MESSAGE}
       </p>

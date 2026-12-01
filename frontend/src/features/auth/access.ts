@@ -44,14 +44,14 @@ const MENU: (SidebarItem & { roles: Role[] })[] = [
   { href: "/register", label: "새로 등록", roles: STAFF_ONLY },
   { href: "/grooming", label: "미용", roles: ALL },
   // 관리자 구역 B-01~B-06 (팀 결정 T8)
-  { href: "/admin/staff", label: "직원 관리", roles: ["ADMIN"] },
-  { href: "/admin/rules", label: "주기 규칙", roles: ["ADMIN"] },
-  { href: "/admin/settings", label: "기준값 · 선택지", roles: ["ADMIN"] },
-  { href: "/admin/message-templates", label: "문자 문구", roles: ["ADMIN"] },
-  { href: "/admin/report-template", label: "리포트 양식", roles: ["ADMIN"] },
-  { href: "/admin/history", label: "변경 이력", roles: ["ADMIN"] },
+  { href: "/admin/staff", label: "직원 관리", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/rules", label: "주기 규칙", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/settings", label: "기준값 · 선택지", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/message-templates", label: "문자 문구", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/report-template", label: "리포트 양식", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/history", label: "변경 이력", roles: ["ADMIN"], section: "관리자" },
 ];
 
 export function menuFor(role: Role): SidebarItem[] {
-  return MENU.filter((item) => item.roles.includes(role)).map(({ href, label }) => ({ href, label }));
+  return MENU.filter((item) => item.roles.includes(role)).map(({ href, label, section }) => ({ href, label, section }));
 }

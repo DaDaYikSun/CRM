@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Fragment } from "react";
 import styles from "./Sidebar.module.css";
 
 // CMP-L01 Sidebar (컴포넌트 설계 3-1). 왼쪽 주 메뉴.
@@ -12,6 +14,8 @@ export interface SidebarItem {
   label: string;
   /** 연락 대상 수처럼 메뉴 옆에 붙는 숫자 */
   count?: number;
+  /** 메뉴 묶음 제목 ('관리자' 구역, SCR-COM-02). 앞 메뉴와 다르면 이 메뉴 위에 제목을 그린다 */
+  section?: string;
 }
 
 export interface SidebarProps {
@@ -22,18 +26,31 @@ export function Sidebar({ items = [] }: SidebarProps) {
   const pathname = usePathname();
   return (
     <aside className={styles.sidebar}>
-      <div className={styles.brand}>돌아올개</div>
+      <div className={styles.brand}>
+        {/* 마크가 흰 선이라 흰 사이드바에서 보이도록 로그인처럼 파란 원 안에 둔다 (#381) */}
+        <span className={styles.mark}>
+          <Image src="/brand/dolaolgae-mark.png" alt="" width={28} height={28} priority />
+        </span>
+        돌아올개 CRM
+      </div>
       <nav aria-label="주 메뉴">
         <ul className={styles.menu}>
-          {items.map((item) => {
+          {items.map((item, i) => {
             const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
-              <li key={item.href}>
-                <Link href={item.href} className={styles.link} aria-current={current ? "page" : undefined}>
-                  <span>{item.label}</span>
-                  {item.count !== undefined && <span className={styles.count}>{item.count}</span>}
-                </Link>
-              </li>
+              <Fragment key={item.href}>
+                {item.section && item.section !== items[i - 1]?.section && (
+                  <li role="presentation" className={styles.section}>
+                    {item.section}
+                  </li>
+                )}
+                <li>
+                  <Link href={item.href} className={styles.link} aria-current={current ? "page" : undefined}>
+                    <span>{item.label}</span>
+                    {item.count !== undefined && <span className={styles.count}>{item.count}</span>}
+                  </Link>
+                </li>
+              </Fragment>
             );
           })}
         </ul>
