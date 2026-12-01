@@ -467,7 +467,7 @@ class CycleServiceTest {
 
             assertThat(source.ruleReads).isEqualTo(1);
             assertThat(source.selectiveReads).isEqualTo(1);
-            assertThat(schedules.findOpenByPet(3)).hasSize(2);
+            assertThat(schedules.findOpen(3, ServiceType.VACCINE, RABIES)).isPresent(); // 미용은 미용 기록이 있어야 열린다 (POL-CYC-002)
         }
 
         @Test
