@@ -166,6 +166,9 @@ final class CycleFakes {
         final List<VisitInfo> visits = new ArrayList<>();
         final Map<Long, List<VaccineRule>> rules = new LinkedHashMap<>();
         final java.util.Set<Long> selective = new java.util.HashSet<>();
+        /** 규칙 · 선택 접종 조회 횟수 (규칙 저장 한 번에 한 번만 읽는지, #330) */
+        int ruleReads;
+        int selectiveReads;
 
         @Override
         public Optional<PetProfile> petProfile(long petId) {
@@ -192,11 +195,13 @@ final class CycleFakes {
 
         @Override
         public Map<Long, List<VaccineRule>> activeRulesByType() {
+            ruleReads++;
             return rules;
         }
 
         @Override
         public java.util.Set<Long> selectiveTypeIds() {
+            selectiveReads++;
             return selective;
         }
     }
