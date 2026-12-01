@@ -646,6 +646,7 @@ for (const p of pets) {
 // 다두 가구 묶음 연락 (매뉴얼 3-1 · 3-3, FR-TGT-002, 가설 2): 도입 뒤 미용 전화 예약(BOOKED) 한 번에
 // 같은 집 다른 아이도 함께 묶는다. 묶음 행은 같은 contact_group_id · 보호자 · 연락 시각 · 방법 · 결과를 쓴다.
 // 묶는 아이는 그 연락 뒤 기준(MISS_THRESHOLD_DAYS) 안에 이미 미용을 받은 아이만 고른다 (방문을 새로 만들지 않아 주기 계산이 그대로).
+// 그 연락 전에 미용 기록이 있어야 열린 미용 예정이 있어 연락이 붙는다 (POL-CYC-002, #338. 없으면 적재기가 뺀다)
 const GROUP_CONTACT_SHARE = 0.6;
 const siblingContacts = []; // 묶음으로 더한 아이 행 (기대 전환율 계산용)
 for (const o of owners.filter((x) => multiOwners.has(x.guardian_id) && canContact(x))) {
@@ -656,6 +657,7 @@ for (const o of owners.filter((x) => multiOwners.has(x.guardian_id) && canContac
   const c = pick(booked);
   const day = c.contacted_at.slice(0, 10);
   const b = kids.find((k) => k.pet_id !== c.pet_id && alive(k, day) && !onHold(k, day)
+    && groomings.some((g) => g.pet_id === k.pet_id && before(g.visit_date, day))
     && groomings.some((g) => g.pet_id === k.pet_id && before(day, g.visit_date) && !before(addDays(day, MISS_THRESHOLD_DAYS), g.visit_date))
     && !contacts.some((x) => x.contact_group_id === c.contact_group_id && x.pet_id === k.pet_id));
   if (!b) continue;
@@ -691,6 +693,7 @@ for (const service of ['VACCINE', 'GROOMING']) {
 // 2일차 전화도 안 받으면 후속 처리(C14)가 같은 시각에 모의 발송 문자 행을 더하므로 그 행도 넣는다 (PR #238 리뷰)
 {
   const regOf = new Map(pets.map((p) => [p.pet_id, p._reg]));
+  const petStatus = new Map(pets.map((p) => [p.pet_id, p.status]));
   const streams = new Map();
   const openAfterEnd = new Map(); // 아이 · 서비스 · 종류별 '데이터 끝 뒤 예정' 주기의 연락 (주기마다 상태가 따로다)
   for (const c of cycles) {
@@ -749,7 +752,8 @@ for (const service of ['VACCINE', 'GROOMING']) {
     const conv = within && rows.length ? rows.reduce((a, b) => (a.contacted_at > b.contacted_at ? a : b)) : null;
     for (const x of rows) {
       if (process.env.DUMMY_CONV_OUT) out.push(`${x.contact_group_id}|${x.method}|${x.result}|${x.pet_id}|${x === conv ? 1 : 0}`);
-      if (before(x.contacted_at.slice(0, 10), CRM_START)) continue;
+      // 대시보드처럼 도입 뒤 연락만, 무지개다리 아이의 연락은 뺀다 (JdbcDashboardMetricsQuery, p.status = 'ACTIVE')
+      if (before(x.contacted_at.slice(0, 10), CRM_START) || petStatus.get(x.pet_id) === 'RAINBOW') continue;
       const k = (x.result || '(문자만)') + ' ' + x.method;
       stat[k] ??= [0, 0];
       stat[k][0]++;
