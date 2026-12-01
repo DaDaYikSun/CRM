@@ -95,7 +95,9 @@ export function dummyEndDate(env = process.env, now = new Date()) {
   const yesterday = new Date(Date.parse(todayKst) - 86400000).toISOString().slice(0, 10);
   const value = (env.DUMMY_END_DATE ?? '').trim();
   if (!value) return yesterday;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+  // 2026-02-30처럼 달력에 없는 날은 Date.parse가 다음 달로 넘기므로, 되돌린 날짜가 입력과 같은지도 본다
+  const parsed = Date.parse(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(parsed) || new Date(parsed).toISOString().slice(0, 10) !== value) {
     throw new Error(`DUMMY_END_DATE는 YYYY-MM-DD 형식이어야 한다: ${value}`);
   }
   if (value >= todayKst) throw new Error(`DUMMY_END_DATE는 오늘(${todayKst}, 한국 시간)보다 앞이어야 한다: ${value}`);
