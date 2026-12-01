@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import com.dadayiksun.crm.common.response.ApiResponse;
 import com.dadayiksun.crm.common.response.PageResponse;
@@ -55,6 +56,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/api/sample/boom")
         ApiResponse<String> boom() {
             throw new IllegalStateException("boom");
+        }
+
+        @PostMapping("/api/sample/upload")
+        ApiResponse<String> upload() {
+            throw new MaxUploadSizeExceededException(5L * 1024 * 1024);
         }
 
         @PostMapping("/api/sample/boom")
@@ -120,5 +126,14 @@ class GlobalExceptionHandlerTest {
         mvc.perform(post("/api/sample/boom"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error.message").value("저장하지 못했습니다. 다시 시도해 주세요."));
+    }
+
+    @Test
+    void 파일_크기_초과는_칸_없이_400() throws Exception {
+        mvc.perform(post("/api/sample/upload"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.message").value("입력한 값을 확인해 주세요."))
+                .andExpect(jsonPath("$.error.fields").doesNotExist());
     }
 }

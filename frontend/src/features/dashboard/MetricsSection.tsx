@@ -199,7 +199,10 @@ export function MetricsSection() {
           </h2>
           {hasContacts(metrics) ? (
             <div className={styles.tables}>
-              <ConversionTable caption="연락 결과별 재방문 전환" rows={resultRows(metrics)} />
+              <div>
+                <ConversionTable caption="연락 결과별 재방문 전환" rows={resultRows(metrics)} />
+                <p className={styles.note}>{METRICS_COPY.resultNote}</p>
+              </div>
               <div>
                 <ConversionTable caption="연락 방법별 전환" rows={methodRows(metrics)} />
                 <p className={styles.note}>{METRICS_COPY.methodNote}</p>

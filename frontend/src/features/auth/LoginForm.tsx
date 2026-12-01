@@ -69,6 +69,7 @@ export function LoginForm({ onMustChangePassword, onSubmitStart, next = null, ex
             setError(null);
           }}
           autoComplete="username"
+          aria-invalid={error ? true : undefined}
           aria-describedby={error ? ERROR_ID : undefined}
           autoFocus
         />

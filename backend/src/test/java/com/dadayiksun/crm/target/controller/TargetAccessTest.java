@@ -1,6 +1,7 @@
 package com.dadayiksun.crm.target.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -53,6 +54,7 @@ class TargetAccessTest {
         mvc.perform(get("/api/targets/summary").session(AuthTestSupport.session(Role.GROOMER)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        verifyNoInteractions(service); // 403은 서비스에 닿기 전에 막는다 (#330, PR #216 리뷰)
     }
 
     @Test

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -15,15 +15,16 @@ import {
   type VaccineRuleGroup,
   type VaccineRuleRow,
 } from "@/lib/api/admin";
+import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
-import { isInvalid, RULE_COPY, toInt, toText } from "./ruleForm";
+import { isAgeRangeInvalid, isInvalid, RULE_COPY, toInt, toText } from "./ruleForm";
 import styles from "./AdminForm.module.css";
 
 // B-02 주기 규칙 (#175, FR-ADM-002 · 003). 관리자만 (admin/layout.tsx, 서버도 막는다 NFR-SEC-002).
 // 접종 규칙 표와 미용 기본 간격을 따로 저장한다 (API가 다르다, API 설계 3-10). 저장하면 아직 오지 않은 예정일만 다시 계산 (POL-CYC-005).
-// 입력 중 나가면 나가기 경고 (FR-COM-003, #184).
+// 입력 중 나가면 나가기 경고 (FR-COM-003, #184). 저장 전에 정책 4-2 확인 창을 띄운다 (#250 · #317).
 
 type RuleField = "ageFromDays" | "ageToDays" | "intervalDays" | "doseCount";
 type RuleDraft = Record<RuleField, string>;
@@ -69,6 +70,10 @@ export function RuleSettings() {
   const [toast, setToast] = useState<string | null>(null);
   const ruleSave = useSave();
   const coatSave = useSave();
+  // 저장 전 확인 창 (정책 4-2 '주기 규칙 저장 확인 (B-02)'). 어느 저장을 기다리는지
+  const [confirming, setConfirming] = useState<"rules" | "coats" | null>(null);
+  const confirmDialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(confirmDialog, confirming !== null, () => setConfirming(null));
 
   // 불러온 값(저장 뒤 다시 불러온 값 포함)으로 그 영역의 입력 칸만 채운다
   useEffect(() => {
@@ -123,13 +128,32 @@ export function RuleSettings() {
   );
 
   const ruleErrors = Object.values(rules).some((d) => RULE_COLUMNS.some(({ field, optional }) => isInvalid(d[field], optional)));
+  // 값 오류가 없을 때만 구간을 본다 (POL-ERR-006 순서)
+  const rangeErrors = !ruleErrors && Object.values(rules).some((d) => isAgeRangeInvalid(d.ageFromDays, d.ageToDays));
   const coatErrors = Object.values(weeks).some((w) => isInvalid(w));
   const dirty = changedGroups.length > 0 || changedCoats.length > 0;
   const { leaveDialog } = useLeaveConfirm(dirty);
 
-  async function submitRules() {
+  function askRules() {
     setRulesTouched(true);
-    if (ruleErrors || changedGroups.length === 0) return;
+    if (ruleErrors || rangeErrors || changedGroups.length === 0) return;
+    setConfirming("rules");
+  }
+
+  function askCoats() {
+    setCoatTouched(true);
+    if (coatErrors || changedCoats.length === 0) return;
+    setConfirming("coats");
+  }
+
+  function confirmSave() {
+    const which = confirming;
+    setConfirming(null);
+    if (which === "rules") void submitRules();
+    if (which === "coats") void submitCoats();
+  }
+
+  async function submitRules() {
     const result = await ruleSave.save((key) => saveVaccineRules(changedGroups, { idempotencyKey: key }), changedGroups);
     if (result) {
       setToast(RULE_COPY.rulesSaved);
@@ -138,8 +162,6 @@ export function RuleSettings() {
   }
 
   async function submitCoats() {
-    setCoatTouched(true);
-    if (coatErrors || changedCoats.length === 0) return;
     const result = await coatSave.save((key) => saveCoatIntervals(changedCoats, { idempotencyKey: key }), changedCoats);
     if (result) {
       setToast(RULE_COPY.rulesSaved);
@@ -170,14 +192,36 @@ export function RuleSettings() {
     <section className={styles.page}>
       {leaveDialog}
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+      {confirming && (
+        <div className={styles.backdrop}>
+          <div
+            ref={confirmDialog}
+            className={styles.dialog}
+            tabIndex={-1}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="rule-settings-confirm"
+          >
+            <p id="rule-settings-confirm" className={styles.dialogText}>
+              {RULE_COPY.rulesConfirm}
+            </p>
+            <div className={styles.actions}>
+              <Button variant="secondary" onClick={() => setConfirming(null)}>
+                취소
+              </Button>
+              <Button onClick={confirmSave}>저장</Button>
+            </div>
+          </div>
+        </div>
+      )}
       <h1 className={styles.title}>주기 규칙</h1>
 
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>접종 규칙</h2>
         <p className={styles.guide}>{RULE_COPY.majorGuide}</p>
-        {rulesTouched && ruleErrors && (
+        {rulesTouched && (ruleErrors || rangeErrors) && (
           <div id={RULE_ERROR_ID}>
-            <Notice tone="danger">{RULE_COPY.invalid}</Notice>
+            <Notice tone="danger">{ruleErrors ? RULE_COPY.invalid : RULE_COPY.ageRangeInvalid}</Notice>
           </div>
         )}
         {ruleSave.failure && <Notice tone="danger">{ruleSave.failure.message}</Notice>}
@@ -202,6 +246,7 @@ export function RuleSettings() {
                   onMajor={(value) => setMajors((m) => ({ ...m, [g.vaccineType.vaccineTypeId]: value }))}
                   drafts={rules}
                   showErrors={rulesTouched}
+                  showRangeErrors={rulesTouched && !ruleErrors}
                   disabled={ruleSave.saving}
                   onChange={(ruleId, field, value) =>
                     setRules((all) => ({ ...all, [ruleId]: { ...all[ruleId], [field]: value } }))
@@ -213,7 +258,7 @@ export function RuleSettings() {
         </div>
         <p className={styles.guide}>{RULE_COPY.rulesGuide}</p>
         <div className={styles.footer}>
-          <Button onClick={() => void submitRules()} loading={ruleSave.saving} disabled={changedGroups.length === 0}>
+          <Button onClick={askRules} loading={ruleSave.saving} disabled={changedGroups.length === 0}>
             접종 규칙 저장
           </Button>
         </div>
@@ -264,7 +309,7 @@ export function RuleSettings() {
         </div>
         <p className={styles.guide}>{RULE_COPY.rulesGuide}</p>
         <div className={styles.footer}>
-          <Button onClick={() => void submitCoats()} loading={coatSave.saving} disabled={changedCoats.length === 0}>
+          <Button onClick={askCoats} loading={coatSave.saving} disabled={changedCoats.length === 0}>
             미용 간격 저장
           </Button>
         </div>
@@ -279,6 +324,7 @@ function RuleGroupRows({
   onMajor,
   drafts,
   showErrors,
+  showRangeErrors,
   disabled,
   onChange,
 }: {
@@ -287,6 +333,7 @@ function RuleGroupRows({
   onMajor: (value: boolean) => void;
   drafts: Record<number, RuleDraft>;
   showErrors: boolean;
+  showRangeErrors: boolean;
   disabled: boolean;
   onChange: (ruleId: number, field: RuleField, value: string) => void;
 }) {
@@ -309,7 +356,10 @@ function RuleGroupRows({
               {rule.note && <span className={styles.note}>{rule.note}</span>}
             </td>
             {RULE_COLUMNS.map(({ field, label, optional }) => {
-              const invalid = showErrors && isInvalid(draft[field], optional);
+              // 끝 나이 ≤ 시작 나이는 끝 나이 칸에 표시한다 (정책 4-2 '끝 나이를 다시 입력해 주세요')
+              const invalid =
+                (showErrors && isInvalid(draft[field], optional)) ||
+                (field === "ageToDays" && showRangeErrors && isAgeRangeInvalid(draft.ageFromDays, draft.ageToDays));
               return (
               <td key={field}>
                 <input

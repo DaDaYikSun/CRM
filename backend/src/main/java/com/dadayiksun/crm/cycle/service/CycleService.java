@@ -30,7 +30,7 @@ import com.dadayiksun.crm.cycle.repository.ScheduleRepository;
  *
  * <ul>
  *   <li>새 주기를 만들 때 그때의 누락 기준(MISS_THRESHOLD_DAYS)을 행에 복사한다. 설정을 바꿔도 이미 열린 주기는 그대로 (POL-MISS-001)</li>
- *   <li>다시 계산은 예정일이 오늘 이후 · 당일인 OPEN 행만 고친다. 지난 행 · 누락 판정 · 완료 행은 그대로 (POL-CYC-005).
+ *   <li>다시 계산은 예정일이 오늘보다 뒤인 OPEN 행만 고친다 (오늘은 이미 온 것, POL-CYC-005, #338). 지난 행 · 누락 판정 · 완료 행은 그대로 (POL-CYC-005).
  *       다시 계산한 예정일이 지난 날짜면 오늘로 올린다 (PR #202 리뷰 결정)</li>
  *   <li>규칙이 없어진 접종 종류 · 무지개다리 아이의 아직 오지 않은 OPEN 행은 VOID (DB 설계 5-1)</li>
  * </ul>
@@ -51,7 +51,7 @@ public class CycleService {
         this.clock = clock;
     }
 
-    /** '아이 등록됨' 뒤 첫 예정 일정 (접종 종류마다 + 미용) */
+    /** '아이 등록됨' 뒤 첫 예정 일정 (접종 종류마다. 미용은 미용 기록이 있을 때만, POL-CYC-002) */
     public void createInitialSchedules(long petId) {
         source.petProfile(petId).filter(PetProfile::active).ifPresent(pet -> plan(pet, false, null));
     }
@@ -134,6 +134,11 @@ public class CycleService {
 
     /** '프로필 바뀜' 뒤: 아직 오지 않은 예정일만 다시 계산 (POL-CYC-005) */
     public void recalculatePet(long petId) {
+        recalculatePet(petId, null);
+    }
+
+    /** rules가 null이면 이 아이를 계산할 때 읽는다 */
+    private void recalculatePet(long petId, Rules rules) {
         Optional<PetProfile> profile = source.petProfile(petId);
         if (profile.isEmpty()) {
             return;
@@ -146,25 +151,42 @@ public class CycleService {
                     .forEach(s -> schedules.voidSchedule(s.scheduleId()));
             return;
         }
-        plan(pet, true, null);
+        plan(pet, true, null, rules != null ? rules : loadRules());
     }
 
-    /** 규칙 저장 뒤: 쓰는 아이 모두 다시 계산하고 그 수를 돌려준다 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모) */
+    /**
+     * 규칙 저장 뒤: 쓰는 아이 모두 다시 계산하고 그 수를 돌려준다 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모).
+     * 규칙 · 선택 접종 · 누락 기준은 아이마다 같으니 한 번만 읽는다 (#330, PR #239 리뷰)
+     */
     public int recalculateByRule() {
         List<Long> petIds = source.activePetIds();
-        petIds.forEach(this::recalculatePet);
+        Rules rules = loadRules();
+        petIds.forEach(petId -> recalculatePet(petId, rules));
         return petIds.size();
+    }
+
+    /** 아이 계산에 쓰는 공통 값: 종류별 규칙, 선택 접종 종류, 새 주기에 복사할 누락 기준 (POL-MISS-001) */
+    private record Rules(Map<Long, List<VaccineRule>> byType, Set<Long> selective, int threshold) {
+    }
+
+    private Rules loadRules() {
+        return new Rules(source.activeRulesByType(), source.selectiveTypeIds(),
+                settings.getInt(SettingKey.MISS_THRESHOLD_DAYS));
+    }
+
+    private void plan(PetProfile pet, boolean recalc, VisitInfo visit) {
+        plan(pet, recalc, visit, loadRules());
     }
 
     /**
      * 열린 주기가 없는 종류는 새로 열고, recalc이면 아직 오지 않은 OPEN 행의 예정일을 고친다.
      * visit이 있으면 그 방문의 서비스 · 종류로 새로 여는 주기에 opened_by_visit_id를 남긴다.
      */
-    private void plan(PetProfile pet, boolean recalc, VisitInfo visit) {
+    private void plan(PetProfile pet, boolean recalc, VisitInfo visit, Rules rules) {
         LocalDate today = clock.today();
-        int threshold = settings.getInt(SettingKey.MISS_THRESHOLD_DAYS);
-        Map<Long, List<VaccineRule>> rulesByType = source.activeRulesByType();
-        Set<Long> selective = source.selectiveTypeIds();
+        int threshold = rules.threshold();
+        Map<Long, List<VaccineRule>> rulesByType = rules.byType();
+        Set<Long> selective = rules.selective();
 
         for (Map.Entry<Long, List<VaccineRule>> e : rulesByType.entrySet()) {
             Long typeId = e.getKey();
@@ -180,15 +202,17 @@ public class CycleService {
             // 규칙이 없어진(또는 쓰지 않는) 접종 종류의 아직 오지 않은 주기
             schedules.findOpenByPet(pet.petId()).stream()
                     .filter(s -> s.serviceType() == ServiceType.VACCINE && !rulesByType.containsKey(s.vaccineTypeId()))
-                    .filter(s -> !s.dueDate().isBefore(today))
+                    .filter(s -> s.dueDate().isAfter(today)) // 예정일이 오늘이면 이미 온 것 (POL-CYC-005, #338)
                     .forEach(s -> schedules.voidSchedule(s.scheduleId()));
         }
 
-        SchedulePlanner.GroomPlan groom = SchedulePlanner.nextGroom(pet,
-                source.visitDates(pet.petId(), ServiceType.GROOMING, null));
+        List<LocalDate> grooms = source.visitDates(pet.petId(), ServiceType.GROOMING, null);
+        SchedulePlanner.GroomPlan groom = SchedulePlanner.nextGroom(pet, grooms);
         schedules.saveGroomInterval(pet.petId(), groom.interval());
-        apply(pet.petId(), ServiceType.GROOMING, null, Optional.of(groom.dueDate()), threshold, today, recalc,
-                openerOf(visit, ServiceType.GROOMING, null));
+        // 미용 예정은 이 병원 미용 기록이 1회 이상인 아이만 (POL-CYC-002, #328 · #338). 기록이 없으면 새로 열지 않고,
+        // 다시 계산이면 아직 오지 않은 열린 미용 주기를 VOID한다 (선택 접종 #204와 같음)
+        apply(pet.petId(), ServiceType.GROOMING, null, grooms.isEmpty() ? Optional.empty() : Optional.of(groom.dueDate()),
+                threshold, today, recalc, openerOf(visit, ServiceType.GROOMING, null));
     }
 
     private static Long openerOf(VisitInfo visit, ServiceType service, Long typeId) {
@@ -206,8 +230,8 @@ public class CycleService {
             return;
         }
         Schedule s = open.get();
-        if (!recalc || s.dueDate().isBefore(today)) {
-            return; // 지난 예정일 · 누락 판정은 그대로 (POL-CYC-005)
+        if (!recalc || !s.dueDate().isAfter(today)) {
+            return; // 지난 예정일 · 누락 판정 · 오늘 예정일은 그대로 (POL-CYC-005, 오늘은 이미 온 것 #328 · #338)
         }
         if (due.isEmpty()) {
             schedules.voidSchedule(s.scheduleId());

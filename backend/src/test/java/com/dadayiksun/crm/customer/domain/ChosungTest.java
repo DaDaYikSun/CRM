@@ -17,7 +17,13 @@ class ChosungTest {
 
     @Test
     void 한글_음절이_아닌_글자는_그대로() {
-        assertThat(Chosung.of("Coco 2")).isEqualTo("Coco 2");
+        assertThat(Chosung.of("Coco2")).isEqualTo("Coco2");
         assertThat(Chosung.of("ㄱ보리")).isEqualTo("ㄱㅂㄹ");
+    }
+
+    @Test
+    void 띄어쓰기는_뺀다_검색어도_띄어쓰기를_지우므로() {
+        assertThat(Chosung.of("김 보호")).isEqualTo("ㄱㅂㅎ");
+        assertThat(Chosung.of(" Coco 2 ")).isEqualTo("Coco2");
     }
 }

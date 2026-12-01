@@ -17,7 +17,7 @@ import com.dadayiksun.crm.customer.service.PetPhotoService;
  * 아이 사진 (#169, API 설계 3-3 {@code POST /api/pets/{id}/photo}, FR-CUS-004, POL-REG-007, K11).
  * 역할 403은 RoleAccessRules 기본 규칙(관리자 · 데스크만)이 건다 (API 설계 2장, POL-ACC-011).
  *
- * <p>{@code GET}은 API 설계에 없다 [?]. 사진은 정적 경로로 열지 않고 로그인한 직원(관리자 · 데스크)만 이 API로 받는다.
+ * <p>{@code GET}은 API 설계 3-3 {@code GET /api/pets/{id}/photo} (#282). 사진은 정적 경로로 열지 않고 로그인한 직원(관리자 · 데스크)만 이 API로 받는다.
  */
 @RestController
 @RequestMapping("/api/pets")

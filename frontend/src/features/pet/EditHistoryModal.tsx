@@ -83,7 +83,7 @@ export function EditHistoryModal({ line, onClose }: { line: TimelineLine; onClos
           </ul>
         )}
         <div className={styles.actions}>
-          {/* [?] 닫는 버튼 글자는 화면 설계에 없다. B-01 임시 비밀번호 창과 같이 [확인]으로 닫는다 */}
+          {/* 수정 이력 창의 닫기 버튼은 [확인] (정책 4-4 S-07 창 제목) */}
           <Button type="button" onClick={onClose}>
             확인
           </Button>

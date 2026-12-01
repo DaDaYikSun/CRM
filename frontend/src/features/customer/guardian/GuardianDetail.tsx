@@ -182,7 +182,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
         </div>
 
         {editing && form ? (
-          <>
+          <form className={styles.editForm} onSubmit={(event) => { event.preventDefault(); void save(); }} noValidate>
             <div className={styles.grid}>
               <TextField label="보호자 이름" required value={form.name} maxLength={30} error={errors.name}
                 onChange={(name) => setForm({ ...form, name })} />
@@ -209,9 +209,9 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
             {saveError && <Notice tone="danger">{saveError}</Notice>}
             <div className={styles.actions}>
               <Button variant="ghost" onClick={() => confirmLeave(() => setEditing(false))} disabled={saving}>취소</Button>
-              <Button onClick={save} loading={saving}>저장</Button>
+              <Button type="submit" loading={saving}>저장</Button>
             </div>
-          </>
+          </form>
         ) : (
           <>
             <dl className={styles.rows}>
