@@ -171,7 +171,7 @@ export function ReportTemplateSettings() {
               retrying={hospitalLoading}
             />
           )}
-          <ReportSheet data={previewReport(form, hospital ?? undefined)} />
+          <ReportSheet data={previewReport(form, hospital ?? undefined)} preview />
         </div>
       </div>
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}

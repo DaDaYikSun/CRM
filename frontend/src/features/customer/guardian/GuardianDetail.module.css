@@ -29,6 +29,11 @@
   box-shadow: var(--shadow-card);
 }
 
+/* 수정 폼은 .card의 세로 간격을 그대로 받는다 (Enter 저장용 form, #330) */
+.editForm {
+  display: contents;
+}
+
 .cardHeader {
   display: flex;
   align-items: center;
