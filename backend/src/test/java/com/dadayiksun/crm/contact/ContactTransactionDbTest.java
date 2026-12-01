@@ -332,7 +332,7 @@ class ContactTransactionDbTest {
             // 다음 연락 예정일 수정은 연락 행 · 주기 둘 다 잠근다
             CompletableFuture<ContactEditService.Response> edit = CompletableFuture.supplyAsync(() -> edits.edit(
                     logId, json.valueToTree(Map.of("nextContactDate", moved.toString())), staffId));
-            awaitScheduleLockWait();
+            awaitScheduleLockWait(edit);
 
             // 수정이 연락 행을 먼저 잠갔다면 여기서 바로 실패한다 (예전 순서는 이 다음 단계에서 교착)
             lock(visit, "SELECT contact_log_id FROM contact_log WHERE contact_log_id = ? FOR UPDATE NOWAIT", logId);
@@ -356,7 +356,7 @@ class ContactTransactionDbTest {
             lock(other, "SELECT schedule_id FROM schedule WHERE schedule_id = ? FOR UPDATE", scheduleId);
             CompletableFuture<ContactEditService.Response> edit = CompletableFuture.supplyAsync(() -> edits.edit(
                     logId, json.valueToTree(Map.of("nextContactDate", DUE.plusDays(2).toString())), staffId));
-            awaitScheduleLockWait();
+            awaitScheduleLockWait(edit);
 
             // 수정이 기다리는 동안 같은 주기에 더 늦은 '전화 안 받음'이 저장되고 주기 다음 연락일이 바뀐다
             update(other, """
@@ -393,9 +393,17 @@ class ContactTransactionDbTest {
      * 수정 트랜잭션이 주기 잠금(FOR UPDATE OF s)에서 실제로 멈출 때까지 기다린다. 10초 안에 안 되면 실패.
      * 아직 시작하지 않은 작업을 '기다리는 중'으로 착각하지 않게 sleep 대신 InnoDB 상태를 본다 (PROCESS 권한 필요)
      */
-    private void awaitScheduleLockWait() throws InterruptedException {
+    private void awaitScheduleLockWait(CompletableFuture<?> edit) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
+            if (edit.isDone()) { // 잠금까지 가기 전에 끝났으면 그 이유를 보인다
+                try {
+                    edit.join();
+                    throw new AssertionError("수정 트랜잭션이 주기 잠금을 기다리지 않고 끝났다");
+                } catch (java.util.concurrent.CompletionException e) {
+                    throw new AssertionError("수정 트랜잭션이 잠금 전에 실패했다: " + e.getCause(), e.getCause());
+                }
+            }
             Integer waiting = jdbc.queryForObject("""
                     SELECT COUNT(*) FROM information_schema.innodb_trx
                      WHERE trx_state = 'LOCK WAIT' AND trx_query LIKE '%FOR UPDATE OF s%'
@@ -405,7 +413,8 @@ class ContactTransactionDbTest {
             }
             Thread.sleep(50);
         }
-        throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다");
+        throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다. innodb_trx: "
+                + jdbc.queryForList("SELECT trx_state, trx_query FROM information_schema.innodb_trx"));
     }
 
     // ---------------------------------------------------------------- 도움 함수
