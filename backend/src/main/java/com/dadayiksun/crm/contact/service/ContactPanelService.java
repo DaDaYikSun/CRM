@@ -71,7 +71,7 @@ public class ContactPanelService {
     private static ContactHistoryItem toItem(ContactQuery.HistoryRow r, String summary, boolean editable) {
         return new ContactHistoryItem("CONTACT", r.id(), r.contactedAt().toLocalDate(), summary, r.memo(),
                 r.staffName(), r.contactedAt().atZone(KstClock.ZONE).toOffsetDateTime(), r.edited(), editable,
-                r.converted(), r.mockSms(), r.petName(), r.method(), r.talkedWith(), r.result(), r.itemName(),
+                r.converted(), r.mockSms(), r.petName(), r.method(), talkedWith(r), r.result(), r.itemName(),
                 r.nextContactDate());
     }
 
@@ -97,8 +97,13 @@ public class ContactPanelService {
         String result = r.result() == null ? (r.mockSms() ? "모의 발송" : null)
                 : ContactResult.valueOf(r.result()).label();
         // Map.of().get(null)은 예외라 비어 있을 수 있는 칸은 먼저 거른다
-        String talkedWith = r.talkedWith() == null ? null : TALKED_WITH.get(r.talkedWith());
+        String talkedWith = talkedWith(r) == null ? null : TALKED_WITH.get(talkedWith(r));
         return String.join(" · ", Stream.of(METHOD.get(r.method()), talkedWith, result)
                 .filter(Objects::nonNull).toList());
+    }
+
+    /** 통화한 사람은 전화 기록에만 있다 (POL-CNT-003, API 설계 3-6 '문자면 null', #361). 예전에 문자 행에 남은 값은 내려 주지 않는다 */
+    private static String talkedWith(ContactQuery.HistoryRow r) {
+        return ContactEditRule.talkedWithEditable(r.method()) ? r.talkedWith() : null;
     }
 }
