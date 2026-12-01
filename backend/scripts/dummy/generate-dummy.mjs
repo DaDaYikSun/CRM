@@ -2,16 +2,16 @@
 // 시연용 더미 데이터 CSV 만들기 (#147, FR-DATA-001)
 // 근거: docs/planning/더미 데이터 작성 매뉴얼(2026-11-23).md 2 · 3 · 4장, DDL(2026-11-23).sql, 팀 결정 K8 · T1 · T15 · K23 · K24
 //
-// 실행: node backend/scripts/dummy/generate-dummy.mjs
+// 실행: node backend/scripts/dummy/generate-dummy.mjs   (DUMMY_END_DATE=2026-12-10 처럼 끝 날짜를 줄 수 있다, #320)
 //   → backend/src/main/resources/db/dummy/*.csv 6개를 다시 만든다.
-//   씨앗(SEED)이 고정이라 몇 번을 돌려도 같은 파일이 나온다.
+//   씨앗(SEED)과 끝 날짜가 같으면 몇 번을 돌려도 같은 파일이 나온다.
 //
 // 실제 사람 · 병원 정보는 넣지 않는다. 전화번호는 010-0000-0000 ~ 010-0999-9999 범위만 쓴다 (POL-DATA-001).
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatPhone, seedCoatGroomDays, seedInt, seedSetting, seedVaccineRules } from './seed-settings.mjs';
+import { dummyEndDate, formatPhone, seedCoatGroomDays, seedInt, seedSetting, seedVaccineRules } from './seed-settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = resolve(HERE, '../../src/main/resources/db/dummy');
@@ -19,14 +19,15 @@ const OUT_DIR = resolve(HERE, '../../src/main/resources/db/dummy');
 // ---------------------------------------------------------------------
 // 설정
 // ---------------------------------------------------------------------
-// 씨앗: 매뉴얼 목표(누락률 3-4 · 결과별 전환 3-3 · 연락 700~1,300건)를 모두 만족하는 값으로 골랐다 (PR #238 리뷰). DUMMY_SEED로 바꿔 볼 수 있다
-const SEED = Number(process.env.DUMMY_SEED ?? 20261148);
+// 씨앗: 매뉴얼 목표(누락률 3-4 · 결과별 전환 3-3 · 연락 700~1,300건)를 모두 만족하는 값으로 골랐다 (PR #238 리뷰, #320에서 끝 날짜 2026-11-30 기준으로 다시 고름).
+// 끝 날짜가 바뀌면 같은 씨앗이라도 데이터가 달라진다. 목표에서 벗어나면 DUMMY_SEED로 바꿔 본다 (README '시연 전 다시 넣기')
+const SEED = Number(process.env.DUMMY_SEED ?? 76);
 const START = '2025-06-01';           // 데이터 기간 시작 (매뉴얼 2장)
 const CRM_START = seedSetting('CRM_START_DATE'); // CRM 도입일 (매뉴얼 3-4, V2 기본 데이터)
 // 정책 기준값은 기본 데이터(setting)에서 읽는다 (CLAUDE.md 3번)
 const MISS_THRESHOLD_DAYS = seedInt('MISS_THRESHOLD_DAYS'); // 누락 기준 (POL-MISS-001)
 const RAINBOW_HOLD_DAYS = seedInt('RAINBOW_HOLD_DAYS');     // 무지개다리 같은 집 보류 (POL-TGT-003)
-const END = '2026-11-25';             // 데이터 마지막 날 (오늘 전날까지, 미래 기록 없음)
+const END = dummyEndDate();           // 데이터 마지막 날: DUMMY_END_DATE, 비우면 실행한 날의 어제 (한국 시간, 미래 기록 없음, #320)
 const OWNER_COUNT = 300;
 const HOSPITAL_NAME = seedSetting('HOSPITAL_NAME');                     // V1 기본 데이터 setting (문자 문구에 씀)
 const HOSPITAL_PHONE_TEXT = formatPhone(seedSetting('HOSPITAL_PHONE')); // V1 기본 데이터 setting (시연용 번호)
@@ -368,22 +369,24 @@ function contactFor(p, service, code, due, day) {
     const d2 = addDays(day, 1);
     lastContactResult = 'NO_ANSWER';
     if (before(END, d2) || onHold(p, d2)) return 0;
-    const follow = o.sms_agreed && chance(0.5) ? 'SMS' : 'PHONE';
+    // 2일차도 전화한다. 또 안 받으면 주기 연락을 마치고 수신 동의가 있으면 모의 발송 문자 (POL-TGT-006, C14).
+    // 그 문자 행은 적재 때 후속 처리(C14)가 더한다. 여기서는 만들지 않는다
+    const follow = 'PHONE';
     const groupId2 = uuid();
-    const r2 = follow === 'PHONE' ? (chance(0.6) ? 'NO_ANSWER' : 'BOOKED') : null;
+    const r2 = chance(0.6) ? 'NO_ANSWER' : 'BOOKED';
     for (const it of items) {
       cycleContacts.push(contacts.length);
       contacts.push({
         contact_group_id: groupId2, guardian_id: o.guardian_id, pet_id: it.p.pet_id, service_type: service,
-        vaccine_type_code: it.code ?? '', method: follow, result: r2 ?? '', is_mock_sms: follow === 'SMS' ? 1 : 0,
-        sms_template: follow === 'SMS' ? service : '', sms_body: follow === 'SMS' ? smsBody(service, it.p, due, it.code) : '',
+        vaccine_type_code: it.code ?? '', method: follow, result: r2, is_mock_sms: 0,
+        sms_template: '', sms_body: '',
         talked_with: r2 === 'BOOKED' ? 'SELF' : '', memo: '2일차', next_contact_date: '',
         contacted_at: workTime(d2), created_by_login_id: desk,
       });
     }
-    lastContactResult = r2 ?? 'NO_ANSWER';
+    lastContactResult = r2;
     if (r2 === 'BOOKED') return CONVERT_RATE.BOOKED;
-    return follow === 'SMS' ? CONVERT_RATE.NO_ANSWER_SMS : CONVERT_RATE.NO_ANSWER_PHONE;
+    return o.sms_agreed ? CONVERT_RATE.NO_ANSWER_SMS : CONVERT_RATE.NO_ANSWER_PHONE; // 마침 문자가 나가면 문자 전환율
   }
   rows(method, result, day, result === 'REFUSED' ? pick(['다음에 연락 달라고 함', '당분간 안 온다고 함', '']) : '');
   lastContactResult = result;
@@ -399,18 +402,21 @@ function contactFor(p, service, code, due, day) {
 const VACCINE_RULES = seedVaccineRules(); // 마이그레이션(V2 · V4 …)의 vaccine_rule 행
 const MAJOR = ['DHPPL', 'RABIES']; // 주요 접종 (#59, 누락률에 넣음)
 
-/** VaccineDueDateCalculator.nextDueDate + SchedulePlanner.nextVaccineDue (기록 없으면 등록일보다 이르지 않게) */
+/** VaccineDueDateCalculator.nextDueDate + SchedulePlanner.nextVaccineDue (기록 없으면 등록일보다 이르지 않게, 기초 끝 나이 #266) */
 function nextVaccineDue(p, code, doses) {
   const rules = VACCINE_RULES[code];
   if (!rules) return null;
   if (!doses.length) return maxDate(addDays(p.birth_date, rules[0].from), p._reg);
   const last = doses[doses.length - 1];
+  const age = diffDays(p.birth_date, last);
   let remaining = doses.length;
   for (let i = 0; i < rules.length; i++) {
     const row = rules[i];
     if (row.count === null) continue;
-    if (remaining < row.count) return addDays(last, row.interval);
-    if (remaining === row.count) {
+    // 이 행을 채우는 중 기초 끝 나이(complete_from_age_days) 이후 기록이 있으면 다 채운 것으로 본다 (종합백신 16주, #266)
+    const filled = remaining === row.count || (remaining < row.count && row.complete !== null && age >= row.complete);
+    if (remaining < row.count && !filled) return addDays(last, row.interval);
+    if (filled) {
       const nextCounted = rules.slice(i + 1).find((r) => r.count !== null);
       if (nextCounted) return addDays(last, nextCounted.interval);
       if (i + 1 < rules.length) return addDays(last, rules[i + 1].interval);
@@ -418,7 +424,6 @@ function nextVaccineDue(p, code, doses) {
     }
     remaining -= row.count;
   }
-  const age = diffDays(p.birth_date, last);
   const repeating = rules.filter((r) => r.count === null);
   if (!repeating.length) return null;
   let chosen = repeating[0];
@@ -429,10 +434,14 @@ function nextVaccineDue(p, code, doses) {
   return addDays(last, chosen.interval);
 }
 
-/** GroomIntervalCalculator + SchedulePlanner.nextGroom: 최근 5건 간격 중 기본 간격 2배 이하의 중앙값, 2회 미만이면 기본 간격 */
+/**
+ * GroomIntervalCalculator + SchedulePlanner.nextGroom: 최근 5건 간격 중 기본 간격 2배 이하의 중앙값, 2회 미만이면 기본 간격.
+ * 미용 기록이 없으면 예정 없음 (POL-CYC-002, #338)
+ */
 function nextGroomDue(p, dates) {
   const def = COAT_DEFAULT_DAYS[p.coat_type_code];
   const uniq = [...new Set(dates)].sort();
+  if (!uniq.length) return null;
   let days = def;
   if (uniq.length >= 2) {
     const recent = uniq.slice(-5);
@@ -444,14 +453,14 @@ function nextGroomDue(p, dates) {
       days = n % 2 ? gaps[(n - 1) / 2] : Math.floor((gaps[n / 2 - 1] + gaps[n / 2] + 1) / 2);
     }
   }
-  return addDays(uniq.length ? uniq[uniq.length - 1] : p._reg, days);
+  return addDays(uniq[uniq.length - 1], days);
 }
 
 // 주기마다 누락 확률. 지표는 아이 기준(기간 안 주기 중 하나라도 누락이면 누락, T15)이라
 // 주기 하나의 확률은 매뉴얼 목표(도입 전 30% 안팎 · 도입 뒤 15~20%)보다 낮게 둔다. 맞춘 값은 끝에 출력한다.
 const CYCLE_MISS = {
   VACCINE: { before: 0.17, after: 0.17 },
-  GROOMING: { before: 0.01, after: 0.005 },
+  GROOMING: { before: 0.12, after: 0.04 },
 };
 const JUDGE_DAY = addDays(END, 1); // 적재 뒤 판정 작업이 도는 날 (END 다음 날로 본다)
 const BASELINE_FROM = '2024-07-01'; // 등록 뒤 기록은 이날부터 (기간 직전 기준 접종)
@@ -507,6 +516,7 @@ function outcome(p, service, code, due, missBase) {
  * 한 아이 · 서비스(· 접종 종류)의 주기를 등록일부터 데이터 끝까지 이어 간다. 적재기가 cycle로 만들 주기와 같다.
  * history: 등록 전 과거 기록 (이미 넣은 방문일, 오름차순)
  * opts.missBase: 누락 확률 배수, opts.stop(n): 방문 n번째 뒤 그만 오는지 (미용 0~1회 아이)
+ * opts.firstVisit: 미용 첫 방문일. 미용은 기록이 생겨야 예정이 생기므로 첫 방문은 주기 없이 넣는다 (POL-CYC-002, #338)
  */
 function simulate(p, service, code, history, opts = {}) {
   const dates = [...history];
@@ -518,8 +528,13 @@ function simulate(p, service, code, history, opts = {}) {
     const last = cycles[cycles.length - 1];
     if (last && last.p === p && last.visit === d) last.visitAt = `${d} ${(service === 'VACCINE' ? vaccinations : groomings).at(-1).created_at.slice(11)}`;
   };
-  let due = nextDue();
   let visits = 0;
+  if (opts.firstVisit) {
+    if (before(END, opts.firstVisit) || !alive(p, opts.firstVisit)) return;
+    record(opts.firstVisit);
+    visits++;
+  }
+  let due = nextDue();
   let guard = 0;
   while (due && !before(END, due) && guard++ < 400) {
     if (!alive(p, due)) break;
@@ -607,26 +622,31 @@ for (const p of pets) {
     }
   }
 
-  // 미용: 모든 아이에게 첫 미용 예정(등록일 + 털 유형 기본 간격)이 생긴다. 미용 안 오는 아이는 첫 예정부터 오지 않는다
-  if (!p._groom) { simulate(p, 'GROOMING', null, [], { stop: () => true }); continue; }
-  if (p._groom === 'FEW') { // 기록 0~1회
-    const once = chance(0.5);
-    simulate(p, 'GROOMING', null, [], { stop: (n) => n >= (once ? 1 : 0) });
+  // 미용: 미용 기록이 있는 아이만 예정이 생긴다 (POL-CYC-002, #338). 첫 방문은 예정 없이 오고, 그 뒤부터 주기를 돈다.
+  // 미용 안 오는 아이는 미용 예정이 없다
+  if (!p._groom) continue;
+  const groomFrom = maxDate(BASELINE_FROM, p._reg);
+  if (p._groom === 'FEW') { // 기록 0~1회: 1회면 첫 방문 뒤 다음 예정에 오지 않는다
+    if (chance(0.5)) simulate(p, 'GROOMING', null, [], { firstVisit: randDate(groomFrom, END), stop: () => true });
     continue;
   }
   const bigGapAt = p._groom === 'JUMPY' ? randInt(1, 4) : -1; // 한 번 크게 늦음 (다른 곳에서 미용, 매뉴얼 3-2)
-  // 미용 기록이 10회를 넘지 않게 미용을 다니기 시작한 날을 정한다 (그 전 예정은 시작일 무렵 늦게 온 것으로 닫힘)
+  // 미용 기록이 10회를 넘지 않게 미용을 다니기 시작한 날(첫 방문)을 정한다
   const def = COAT_DEFAULT_DAYS[p.coat_type_code];
+  const floor = maxDate(groomFrom, addDays(END, -def * 8));
   simulate(p, 'GROOMING', null, [], {
-    floor: maxDate(maxDate(BASELINE_FROM, p._reg), addDays(END, -def * 7)),
+    firstVisit: randDate(floor, minDate(addDays(floor, 30), END)),
+    floor,
     missBase: p._groom === 'REGULAR' ? 0.4 : 1.0,
-    forceLate: (n) => n === bigGapAt,
+    // 크게 늦는 일(다른 곳에서 미용)은 도입 전 주기에만: 도입 뒤에는 병원이 예정일에 연락한다 (매뉴얼 3-4)
+    forceLate: (n, due) => n === bigGapAt && before(due, CRM_START),
   });
 }
 
 // 다두 가구 묶음 연락 (매뉴얼 3-1 · 3-3, FR-TGT-002, 가설 2): 도입 뒤 미용 전화 예약(BOOKED) 한 번에
 // 같은 집 다른 아이도 함께 묶는다. 묶음 행은 같은 contact_group_id · 보호자 · 연락 시각 · 방법 · 결과를 쓴다.
 // 묶는 아이는 그 연락 뒤 기준(MISS_THRESHOLD_DAYS) 안에 이미 미용을 받은 아이만 고른다 (방문을 새로 만들지 않아 주기 계산이 그대로).
+// 그 연락 전에 미용 기록이 있어야 열린 미용 예정이 있어 연락이 붙는다 (POL-CYC-002, #338. 없으면 적재기가 뺀다)
 const GROUP_CONTACT_SHARE = 0.6;
 const siblingContacts = []; // 묶음으로 더한 아이 행 (기대 전환율 계산용)
 for (const o of owners.filter((x) => multiOwners.has(x.guardian_id) && canContact(x))) {
@@ -637,6 +657,7 @@ for (const o of owners.filter((x) => multiOwners.has(x.guardian_id) && canContac
   const c = pick(booked);
   const day = c.contacted_at.slice(0, 10);
   const b = kids.find((k) => k.pet_id !== c.pet_id && alive(k, day) && !onHold(k, day)
+    && groomings.some((g) => g.pet_id === k.pet_id && before(g.visit_date, day))
     && groomings.some((g) => g.pet_id === k.pet_id && before(day, g.visit_date) && !before(addDays(day, MISS_THRESHOLD_DAYS), g.visit_date))
     && !contacts.some((x) => x.contact_group_id === c.contact_group_id && x.pet_id === k.pet_id));
   if (!b) continue;
@@ -672,6 +693,7 @@ for (const service of ['VACCINE', 'GROOMING']) {
 // 2일차 전화도 안 받으면 후속 처리(C14)가 같은 시각에 모의 발송 문자 행을 더하므로 그 행도 넣는다 (PR #238 리뷰)
 {
   const regOf = new Map(pets.map((p) => [p.pet_id, p._reg]));
+  const petStatus = new Map(pets.map((p) => [p.pet_id, p.status]));
   const streams = new Map();
   const openAfterEnd = new Map(); // 아이 · 서비스 · 종류별 '데이터 끝 뒤 예정' 주기의 연락 (주기마다 상태가 따로다)
   for (const c of cycles) {
@@ -730,7 +752,8 @@ for (const service of ['VACCINE', 'GROOMING']) {
     const conv = within && rows.length ? rows.reduce((a, b) => (a.contacted_at > b.contacted_at ? a : b)) : null;
     for (const x of rows) {
       if (process.env.DUMMY_CONV_OUT) out.push(`${x.contact_group_id}|${x.method}|${x.result}|${x.pet_id}|${x === conv ? 1 : 0}`);
-      if (before(x.contacted_at.slice(0, 10), CRM_START)) continue;
+      // 대시보드처럼 도입 뒤 연락만, 무지개다리 아이의 연락은 뺀다 (JdbcDashboardMetricsQuery, p.status = 'ACTIVE')
+      if (before(x.contacted_at.slice(0, 10), CRM_START) || petStatus.get(x.pet_id) === 'RAINBOW') continue;
       const k = (x.result || '(문자만)') + ' ' + x.method;
       stat[k] ??= [0, 0];
       stat[k][0]++;
@@ -741,7 +764,7 @@ for (const service of ['VACCINE', 'GROOMING']) {
   if (process.env.DUMMY_CONV_OUT) writeFileSync(process.env.DUMMY_CONV_OUT, out.join(String.fromCharCode(10)));
   console.log('기대 전환율 (도입 뒤): ' + Object.entries(stat).sort().map(([k, [n, m]]) => `${k} ${Math.round((1000 * m) / n) / 10}% (${m}/${n})`).join(', '));
 }
-// 미용을 다니는 아이만 (미용 안 오는 아이 · 0~1회 아이의 첫 미용 예정 누락을 뺀 값, 참고용)
+// 미용을 다니는 아이만 (1회만 오고 끊긴 아이를 뺀 값, 참고용)
 const groomers = (p) => p._groom && p._groom !== 'FEW';
 const gPre = expectedMissRate('GROOMING', START, lastBefore, groomers);
 const gPost = expectedMissRate('GROOMING', CRM_START, END, groomers);
@@ -785,5 +808,6 @@ const files = {
 for (const [name, [rows, cols]] of Object.entries(files)) {
   writeFileSync(resolve(OUT_DIR, name), csv(rows, cols), 'utf8');
 }
+console.log(`끝 날짜 ${END}, 씨앗 ${SEED}`);
 console.log(`owners ${owners.length}, pets ${pets.length}, vaccinations ${vac.length}, groomings ${gro.length}, contacts ${con.length}, staff ${staff.length}`);
 console.log('breeds used:', [...new Set(pets.map((p) => p.breed_name))].join(', '));

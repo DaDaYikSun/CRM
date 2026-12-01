@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyRuleSet, seedInt, seedSetting, seedVaccineRules } from './seed-settings.mjs';
+import { applyRuleSet, dummyEndDate, seedInt, seedSetting, seedVaccineRules } from './seed-settings.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../src/main/resources/db/dummy');
 
@@ -41,7 +41,7 @@ const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok, detail });
 const pct = (a, b) => `${((a / b) * 100).toFixed(1)}%`;
 const between = (v, lo, hi) => v >= lo && v <= hi;
-const END = '2026-11-25', START_BASE = '2024-07-01', CRM = seedSetting('CRM_START_DATE');
+const END = dummyEndDate(), START_BASE = '2024-07-01', CRM = seedSetting('CRM_START_DATE');
 const RAINBOW_HOLD_DAYS = seedInt('RAINBOW_HOLD_DAYS'); // POL-TGT-003, 기본 데이터 setting
 
 // ---- 양 (매뉴얼 2장 · 5장)
@@ -128,6 +128,7 @@ check('결과 유형 5가지가 모두 있음', ENUM.result.slice(1).every((r) =
   Object.entries(dist).map(([r, n]) => `${r} ${pct(n, withResult.length)}`).join(', '));
 const naFollow = con.filter((c) => c.memo === '2일차').length;
 check("'전화 안 받음' 다음 날 2일차 연락 있음", naFollow > 0, `${naFollow}건`);
+check('2일차 연락은 모두 전화 (POL-TGT-006, #320)', con.filter((c) => c.memo === '2일차').every((c) => c.method === 'PHONE'), '');
 const groups = Object.values(con.reduce((m, c) => ((m[c.contact_group_id] ??= []).push(c), m), {}));
 const multiGroups = groups.filter((g) => new Set(g.map((c) => c.pet_id)).size >= 2);
 check('다두 가구 묶음 연락 (한 연락에 같은 집 아이 2마리 이상) 1건 이상 (매뉴얼 3-1 · 3-3)', multiGroups.length >= 1, `${multiGroups.length}묶음`);
