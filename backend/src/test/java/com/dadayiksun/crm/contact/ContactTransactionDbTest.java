@@ -306,7 +306,7 @@ class ContactTransactionDbTest {
             // 다음 연락 예정일 수정은 연락 행 · 주기 둘 다 잠근다
             CompletableFuture<ContactEditService.Response> edit = CompletableFuture.supplyAsync(() -> edits.edit(
                     logId, json.valueToTree(Map.of("nextContactDate", moved.toString())), staffId));
-            Thread.sleep(1000); // 수정이 첫 잠금에서 기다릴 때까지
+            awaitScheduleLockWait();
 
             // 수정이 연락 행을 먼저 잠갔다면 여기서 바로 실패한다 (예전 순서는 이 다음 단계에서 교착)
             lock(visit, "SELECT contact_log_id FROM contact_log WHERE contact_log_id = ? FOR UPDATE NOWAIT", logId);
@@ -323,6 +323,25 @@ class ContactTransactionDbTest {
             ps.setLong(1, id);
             ps.executeQuery().close();
         }
+    }
+
+    /**
+     * 수정 트랜잭션이 주기 잠금(FOR UPDATE OF s)에서 실제로 멈출 때까지 기다린다. 10초 안에 안 되면 실패.
+     * 아직 시작하지 않은 작업을 '기다리는 중'으로 착각하지 않게 sleep 대신 InnoDB 상태를 본다 (PROCESS 권한 필요)
+     */
+    private void awaitScheduleLockWait() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM information_schema.innodb_trx
+                     WHERE trx_state = 'LOCK WAIT' AND trx_query LIKE '%FOR UPDATE OF s%'
+                    """, Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("수정 트랜잭션이 10초 안에 주기 잠금을 기다리지 않았다");
     }
 
     // ---------------------------------------------------------------- 도움 함수
