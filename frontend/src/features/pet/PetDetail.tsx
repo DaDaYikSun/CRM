@@ -18,7 +18,7 @@ import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
-import { PET_COPY, SEVERE_TAG, phoneBannerMessage, scheduleBadge } from "./petRules";
+import { PET_COPY, SEVERE_TAG, cardPhotoUrl, phoneBannerMessage, scheduleBadge } from "./petRules";
 import { Timeline } from "./Timeline";
 import { VisitRecordModal } from "@/features/visit/VisitRecordModal";
 import type { VisitServiceType } from "@/lib/api/visit";
@@ -35,6 +35,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   const [rainbowOpen, setRainbowOpen] = useState(false);
   const [visitModal, setVisitModal] = useState<VisitServiceType | null>(null);
   const [timelineKey, setTimelineKey] = useState(0);
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const groomer = role === "GROOMER";
 
   const requestSeq = useRef(0);
@@ -68,6 +69,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   const today = todayKst();
   // 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S07-02)
   const heldUntil = !rainbow && isHeld(pet.contactHoldUntil, today) ? pet.contactHoldUntil : null;
+  const photoUrl = cardPhotoUrl(pet.photoUrl, groomer, failedPhotoUrl);
 
   return (
     <div className={styles.page}>
@@ -94,6 +96,12 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
           />
         ) : (
           <>
+            {photoUrl && (
+              // 수정 폼과 같이 로그인 쿠키로 받는 주소라 next/image 최적화를 거치지 않는다 (FR-CUS-004, #377)
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt={`${pet.name} 사진`} className={styles.photo}
+                onError={() => setFailedPhotoUrl(photoUrl)} />
+            )}
             <div className={styles.head}>
               <h1 className={styles.title}>{pet.name}</h1>
               <Badge tone={rainbow ? "neutral" : "success"}>{rainbow ? PET_COPY.rainbow : PET_COPY.active}</Badge>

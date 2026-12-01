@@ -51,3 +51,12 @@ export function phoneBannerMessage(guardian: { phoneStatus: "OK" | "WRONG"; phon
   if (guardian.phoneCheckNeeded) return `번호를 확인해 주세요 (마지막 확인: ${guardian.phoneCheckedAt})`;
   return null;
 }
+
+/**
+ * S-07 프로필 카드 사진 주소 (FR-CUS-004, #377 · #333 안 B). 미용사는 사진 GET이 403이라 부르지 않는다 (POL-ACC-011).
+ * 사진이 없거나 이 주소를 불러오지 못했으면 null (카드는 사진 없이)
+ */
+export function cardPhotoUrl(photoUrl: string | null, groomer: boolean, failedUrl: string | null): string | null {
+  if (groomer || photoUrl === failedUrl) return null;
+  return photoUrl;
+}

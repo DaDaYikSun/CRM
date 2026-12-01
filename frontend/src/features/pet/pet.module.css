@@ -131,3 +131,16 @@
   border-radius: var(--radius-12);
   background: var(--bg-subtle);
 }
+
+/* 프로필 카드 사진 (#377) */
+.photo {
+  width: 168px;
+  height: 168px;
+  border-radius: var(--radius-18);
+  object-fit: cover;
+}
+
+/* 무지개다리 아이는 회색 표시 (SCR-S07-03) */
+.rainbow .photo {
+  filter: grayscale(1);
+}
