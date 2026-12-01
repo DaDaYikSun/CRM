@@ -97,10 +97,28 @@ class CycleRuleServiceTest {
     }
 
     @Test
-    void 끝_나이가_시작_나이보다_작거나_같으면_RULE_VALUE_INVALID() {
-        VaccineRuleGroup g = new VaccineRuleGroup(HEART, List.of(new VaccineRuleRow(20L, "PREVENTIVE", 56, 56, 30, null, null)));
-        assertThatThrownBy(() -> service.saveVaccineRules(List.of(g)))
+    void 끝_나이가_시작_나이보다_작거나_같으면_RULE_AGE_RANGE_INVALID() {
+        for (int to : new int[] {56, 40}) { // 같음 · 작음
+            VaccineRuleGroup g = new VaccineRuleGroup(HEART, List.of(new VaccineRuleRow(20L, "PREVENTIVE", 56, to, 30, null, null)));
+            assertThatThrownBy(() -> service.saveVaccineRules(List.of(g)))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.RULE_AGE_RANGE_INVALID));
+        }
+        verify(rules, never()).updateRule(any(), anyLong());
+    }
+
+    @Test
+    void 빈_값_0_이하와_끝_나이_역전이_같이_있으면_RULE_VALUE_INVALID가_먼저() {
+        // POL-ERR-006 순서: 다른 줄에 구간 오류가 앞서 있어도 값 오류를 먼저 낸다
+        VaccineRuleGroup range = new VaccineRuleGroup(HEART, List.of(new VaccineRuleRow(20L, "PREVENTIVE", 56, 40, 30, null, null)));
+        VaccineRuleGroup zero = new VaccineRuleGroup(DHPPL, List.of(new VaccineRuleRow(10L, "BOOSTER", 365, null, 0, null, "매년")));
+        assertThatThrownBy(() -> service.saveVaccineRules(List.of(range, zero)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.RULE_VALUE_INVALID));
+    }
+
+    @Test
+    void 마지막_구간의_끝_나이는_비어도_된다() {
+        VaccineRuleGroup g = new VaccineRuleGroup(HEART, List.of(new VaccineRuleRow(20L, "PREVENTIVE", 56, null, 28, null, null)));
+        assertThat(service.saveVaccineRules(List.of(g))).isEqualTo(118);
     }
 
     @Test
