@@ -135,7 +135,8 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   }
 
   async function save() {
-    if (!canSave(form, mode) || saving) return;
+    // 저장이 끝나 이동 중이면 다시 보내지 않는다 (키를 비워 새 등록이 되므로, K15)
+    if (!canSave(form, mode) || saving || saved) return;
     // 응답 없이 끊긴 뒤 본문을 고쳐 다시 저장하면 같은 키로 처음 응답이 돌아오므로, 본문이 바뀌면 키를 새로 만든다
     const body = JSON.stringify([mode, toRegisterInput(form)]);
     if (idempotencyKey.current === null || sentBody.current !== body) {
@@ -393,7 +394,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
           <Button variant="secondary" onClick={() => confirmLeave(() => router.back())}>
             취소
           </Button>
-          <Button type="submit" loading={saving} disabled={!canSave(form, mode)}>
+          <Button type="submit" loading={saving} disabled={!canSave(form, mode) || saved}>
             저장
           </Button>
         </div>
