@@ -139,3 +139,43 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* B-02 저장 전 확인 창 (정책 4-2, #317). 직원 관리 확인 창과 같은 모양 */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--bg-backdrop);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  width: min(440px, calc(100vw - var(--spacing-40)));
+  /* 확대해서 화면이 낮아져도 [취소] · [저장]까지 스크롤로 닿게 */
+  max-height: calc(100vh - var(--spacing-40));
+  overflow-y: auto;
+  padding: var(--spacing-24);
+  background: var(--bg-surface);
+  border-radius: var(--radius-18);
+  box-shadow: var(--shadow-card);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-14);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+}

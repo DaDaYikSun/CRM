@@ -6,13 +6,17 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { getContactHistory } from "@/lib/api/contact";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import {
+  CONTACT_HISTORY_COLUMNS,
   CONTACT_HISTORY_EMPTY,
   CONTACT_HISTORY_TITLE,
+  contactHistoryCells,
   lastPage,
   pageToShowInstead,
 } from "./contactHistoryRules";
 import styles from "./ContactHistoryTable.module.css";
 import cardStyles from "./GuardianDetail.module.css";
+
+const MEMO_COLUMN = CONTACT_HISTORY_COLUMNS.indexOf("메모");
 
 // S-06 연락 기록 표 (#158, FR-CNT-001). 최근 순 20개씩. 미용사는 서버가 403으로 막는다 (POL-ACC-011, NFR-SEC-002).
 // 조회 실패는 공통 장치(#168): 네트워크 · 서버 오류는 [다시 시도], 권한 없음 같은 4xx는 서버 문구만.
@@ -43,21 +47,19 @@ export function ContactHistoryTable({ guardianId }: { guardianId: number }) {
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th>날짜</th>
-                  <th>아이</th>
-                  <th>방법 · 통화한 사람 · 결과</th>
-                  <th>메모</th>
-                  <th>기록 직원</th>
+                  {CONTACT_HISTORY_COLUMNS.map((name) => (
+                    <th key={name}>{name}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.date}</td>
-                    <td>{c.petName}</td>
-                    <td>{c.summary}</td>
-                    <td className={styles.memo}>{c.memo ?? ""}</td>
-                    <td>{c.staffName}</td>
+                    {contactHistoryCells(c).map((cell, i) => (
+                      <td key={CONTACT_HISTORY_COLUMNS[i]} className={i === MEMO_COLUMN ? styles.memo : undefined}>
+                        {cell}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>

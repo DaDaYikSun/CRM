@@ -18,6 +18,9 @@ export const REGISTER_COPY = {
 /** 정책 4-2 '보호자 · 아이 등록 (S-08)' 저장 안내 */
 export const REGISTERED_TOAST = "보호자와 아이를 등록했습니다.";
 
+/** 정책 4-2 '같은 번호 확인 실패 (S-08)'. 번호 칸 아래에 보이고 저장은 막지 않는다 (POL-REG-005, #328) */
+export const PHONE_CHECK_FAILED = "같은 번호로 등록된 보호자가 있는지 확인하지 못했습니다. 저장하기 전에 통합 검색으로 확인해 주세요.";
+
 /** 정책 4-2 '같은 번호' */
 export function duplicateWarning(guardianName: string, petCount: number): string {
   return `이미 등록된 보호자입니다: ${guardianName} (아이 ${petCount}마리)`;
