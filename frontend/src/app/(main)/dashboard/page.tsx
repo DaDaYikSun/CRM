@@ -59,44 +59,51 @@ export default function DashboardPage() {
         <p className={styles.date}>{todayLabel.format(new Date())}</p>
       </div>
 
-      {error ? (
-        <ErrorState
-          message={error.message}
-          onRetry={
-            error.retry
-              ? () => {
-                  // 누르면 이 버튼이 사라지므로 포커스를 제목으로 옮겨 잃지 않게 한다
-                  heading.current?.focus();
-                  setAttempt((n) => n + 1);
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <>
-          <div className={styles.cards} aria-busy={summary === null}>
-            {summary
-              ? todayCards(summary).map((c) => (
-                  <StatCard
-                    key={c.tab}
-                    label={c.label}
-                    value={c.value}
-                    href={targetsHref(c.tab)}
-                    linkLabel={c.linkLabel}
-                    tone={CARD_TONE[c.tab]}
-                    progress={c.progress}
-                  />
-                ))
-              : TODAY_CARD_TABS.map((tab) => <StatCard key={tab} label={CARD_LABEL[tab]} loading />)}
-          </div>
-          {summary === null && (
-            <p className={styles.status} role="status">
-              {LOADING}
-            </p>
+      {/* 캔버스 배치 (#398): 넓은 화면은 왼쪽 지표 · 추이, 오른쪽 오늘 할 일 카드 세로 열. 읽는 순서는 오늘 할 일이 먼저 (8-1 5번) */}
+      <div className={styles.layout}>
+        <div className={styles.layoutToday}>
+          {error ? (
+            <ErrorState
+              message={error.message}
+              onRetry={
+                error.retry
+                  ? () => {
+                      // 누르면 이 버튼이 사라지므로 포커스를 제목으로 옮겨 잃지 않게 한다
+                      heading.current?.focus();
+                      setAttempt((n) => n + 1);
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <>
+              <div className={styles.cards} aria-busy={summary === null}>
+                {summary
+                  ? todayCards(summary).map((c) => (
+                      <StatCard
+                        key={c.tab}
+                        label={c.label}
+                        value={c.value}
+                        href={targetsHref(c.tab)}
+                        linkLabel={c.linkLabel}
+                        tone={CARD_TONE[c.tab]}
+                        progress={c.progress}
+                      />
+                    ))
+                  : TODAY_CARD_TABS.map((tab) => <StatCard key={tab} label={CARD_LABEL[tab]} loading />)}
+              </div>
+              {summary === null && (
+                <p className={styles.status} role="status">
+                  {LOADING}
+                </p>
+              )}
+            </>
           )}
-        </>
-      )}
-      <MetricsSection />
+        </div>
+        <div className={styles.layoutMain}>
+          <MetricsSection />
+        </div>
+      </div>
       <WrongNumberSection />
     </section>
   );
