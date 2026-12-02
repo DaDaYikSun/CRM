@@ -215,10 +215,10 @@ class ReportTemplateAdminControllerTest {
         putAs(Role.ADMIN, care501)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields[0].field").value("careNote"));
-        // 줄 수는 10줄까지 (A4 한 장, POL-RPT-003, PR #420 리뷰)
-        String care11Lines = "{\"title\":\"제목\",\"sections\":" + ALL_ON
-                + ",\"historyMonths\":12,\"footerNote\":null,\"careNote\":\"" + "가\\n".repeat(10) + "가\"}";
-        putAs(Role.ADMIN, care11Lines)
+        // 줄 수는 5줄까지 (A4 한 장, POL-RPT-003, PR #420 리뷰)
+        String care6Lines = "{\"title\":\"제목\",\"sections\":" + ALL_ON
+                + ",\"historyMonths\":12,\"footerNote\":null,\"careNote\":\"" + "가\\n".repeat(5) + "가\"}";
+        putAs(Role.ADMIN, care6Lines)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields[0].field").value("careNote"));
     }

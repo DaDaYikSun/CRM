@@ -66,10 +66,14 @@ describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
   });
 });
 
-describe("careNoteError (병원 공통 안내 10줄까지, PR #420 리뷰)", () => {
-  it("10줄까지는 통과, 11줄이면 값 형식 오류", () => {
-    expect(careNoteError({ ...base, careNote: Array(10).fill("가").join("\n") })).toBeUndefined();
-    expect(careNoteError({ ...base, careNote: Array(11).fill("가").join("\n") })).toBe("입력한 값을 확인해 주세요.");
+describe("careNoteError (병원 공통 안내 500자 · 5줄까지, PR #420 리뷰)", () => {
+  it("5줄까지는 통과, 6줄이면 값 형식 오류", () => {
+    expect(careNoteError({ ...base, careNote: Array(5).fill("가").join("\n") })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: Array(6).fill("가").join("\n") })).toBe("입력한 값을 확인해 주세요.");
+  });
+  it("글자 수는 서버처럼 코드 포인트로: 이모지 포함 500자는 통과, 501자는 오류", () => {
+    expect(careNoteError({ ...base, careNote: "가".repeat(499) + "🐶" })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: "가".repeat(500) + "🐶" })).toBe("입력한 값을 확인해 주세요.");
     expect(careNoteError({ ...base, careNote: null })).toBeUndefined();
   });
 });

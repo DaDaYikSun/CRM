@@ -37,7 +37,7 @@ public class ReportTemplateService {
     /** care_note VARCHAR(500) (V9, #413) */
     static final int CARE_MAX = 500;
     /** 안내 줄 수 상한. A4 한 장에 들어가게 (POL-RPT-003 고정값, 지난 이력 12줄 · 연락 5줄과 같은 방식, PR #420 리뷰) */
-    static final int CARE_MAX_LINES = 10;
+    static final int CARE_MAX_LINES = 5;
     /** 지난 이력 기간은 최근 1년 · 최근 2년 · 전체(null) 셋만 받는다. 그 밖의 개월 수는 서버도 받지 않는다 (POL-RPT-001, #285) */
     static final Set<Integer> HISTORY_MONTHS_CHOICES = Set.of(12, 24);
 

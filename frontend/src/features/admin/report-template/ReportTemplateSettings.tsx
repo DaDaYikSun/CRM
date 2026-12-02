@@ -16,7 +16,6 @@ import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
 import {
-  CARE_MAX,
   CARE_NOTE_LABEL,
   FOOTER_MAX,
   PET_NAME_PLACEHOLDER,
@@ -164,7 +163,6 @@ export function ReportTemplateSettings() {
               <textarea
                 className={fieldStyles.control}
                 rows={4}
-                maxLength={CARE_MAX}
                 value={form.careNote ?? ""}
                 onChange={(e) => update({ careNote: e.target.value })}
                 disabled={busy}
