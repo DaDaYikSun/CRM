@@ -119,8 +119,9 @@ public final class ContactFakes {
         public final List<Row> rows = new ArrayList<>();
 
         @Override
-        public void insert(Row row) {
+        public long insert(Row row) {
             rows.add(row);
+            return 1000L + rows.size(); // 가짜 contact_log_id
         }
 
         public final List<MockSmsRow> mockSms = new ArrayList<>();

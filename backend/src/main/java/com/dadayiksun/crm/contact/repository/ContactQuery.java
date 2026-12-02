@@ -88,7 +88,13 @@ public interface ContactQuery {
         }
     }
 
-    record OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive) {
+    /** serviceType · vaccineTypeId는 '예약함'에서 예약을 잡을 때 쓴다 (#434) */
+    record OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive, String serviceType,
+                        Long vaccineTypeId) {
+
+        public OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive) {
+            this(scheduleId, petId, guardianId, petActive, null, null);
+        }
     }
 
     /**

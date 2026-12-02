@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ReservationSettings } from "@/lib/api/reservation";
+import { toSettings, type ReservationSettings } from "@/lib/api/reservation";
 import { availableStarts, isBookableDate, plusMonths, slotStarts } from "./reservationSlots";
 
 // 정책 6장 기본값 (POL-RSV-004 · 006 · 007)
@@ -8,6 +8,7 @@ const settings: ReservationSettings = {
   closeTime: "19:00",
   closedWeekdays: [0],
   vaccineMinutes: 30,
+  groomMinutes: { SHORT: 60, MEDIUM: 60, LONG: 120, CURLY: 120 },
   vaccinePerSlot: 2,
 };
 
@@ -41,5 +42,11 @@ describe("availableStarts (지난 시간 막기)", () => {
     expect(availableStarts("2026-12-03", "2026-12-03", "17:40", settings, 30)).toEqual(["18:00", "18:30"]);
     expect(availableStarts("2026-12-04", "2026-12-03", "17:40", settings, 30)).toHaveLength(18);
     expect(availableStarts("2026-12-06", "2026-12-03", "09:00", settings, 30)).toEqual([]);
+  });
+});
+
+describe("toSettings (서버 쉬는 요일 'SUN' → 0)", () => {
+  it("요일 이름을 숫자로 바꾼다", () => {
+    expect(toSettings({ ...settings, closedWeekdays: ["SAT", "SUN"] }).closedWeekdays).toEqual([6, 0]);
   });
 });

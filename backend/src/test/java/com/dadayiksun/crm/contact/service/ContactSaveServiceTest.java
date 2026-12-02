@@ -1,5 +1,9 @@
 package com.dadayiksun.crm.contact.service;
 
+import com.dadayiksun.crm.common.response.ErrorResponse;
+import com.dadayiksun.crm.reservation.service.ReservationCommands;
+import java.util.ArrayList;
+import java.time.LocalTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -29,16 +33,58 @@ class ContactSaveServiceTest {
     private ContactFakes.Logs logs;
     private ContactFakes.FollowUp followUp;
     private ContactSaveService service;
+    /** 예약 주인 인터페이스 가짜: 부른 값만 남긴다 (#434) */
+    private final List<Object[]> reserved = new ArrayList<>();
+    private final ReservationCommands reservations = (draft, contactLogId, staffId) -> {
+        reserved.add(new Object[] {draft, contactLogId, staffId});
+        return new ReservationCommands.Created(500L + reserved.size(), draft.startTime().plusMinutes(30));
+    };
 
     @BeforeEach
     void setUp() {
         query = new ContactFakes.Query();
         logs = new ContactFakes.Logs();
         followUp = new ContactFakes.FollowUp();
-        service = new ContactSaveService(query, logs, followUp, ContactFakes.clock());
+        service = new ContactSaveService(query, logs, followUp, ContactFakes.clock(), reservations);
         // 아이 2마리 · 예정 3개 (보리 접종 2, 콩이 미용 1)
         query.open.addAll(List.of(new OpenSchedule(101, 12, GUARDIAN, true), new OpenSchedule(102, 12, GUARDIAN, true),
                 new OpenSchedule(103, 13, GUARDIAN, true)));
+    }
+
+    @Test
+    void 예약함에서_같은_아이_접종_두_항목은_예약_하나로_잡고_첫_연락_행을_잇는다() {
+        query.open.clear();
+        query.open.addAll(List.of(new OpenSchedule(101, 12, GUARDIAN, true, "VACCINE", 1L),
+                new OpenSchedule(102, 12, GUARDIAN, true, "VACCINE", 4L)));
+        SaveContactRequest req = new SaveContactRequest(GUARDIAN, "PHONE", "SELF", null, null,
+                List.of(new SaveContactRequest.Item(101L, "BOOKED"), new SaveContactRequest.Item(102L, "BOOKED")), false,
+                List.of(new SaveContactRequest.Reservation(12L, "VACCINE", List.of(101L, 102L), LocalDate.of(2026, 12, 9),
+                        LocalTime.of(10, 30), 5L, null)));
+
+        service.save(req, STAFF);
+
+        assertThat(reserved).hasSize(1);
+        ReservationCommands.Draft draft = (ReservationCommands.Draft) reserved.get(0)[0];
+        assertThat(draft.vaccineTypeIds()).containsExactly(1L, 4L);
+        assertThat(draft.groomerStaffId()).isNull(); // 접종이면 담당 미용사는 무시
+        assertThat(reserved.get(0)[1]).isEqualTo(1001L); // 첫 항목(101)의 연락 행
+        assertThat(reserved.get(0)[2]).isEqualTo(STAFF);
+    }
+
+    @Test
+    void 예약함이_아닌_항목으로_예약을_잡으면_400이고_연락도_저장하지_않는다() {
+        query.open.clear();
+        query.open.add(new OpenSchedule(103, 13, GUARDIAN, true, "GROOMING", null));
+        SaveContactRequest req = new SaveContactRequest(GUARDIAN, "PHONE", "SELF", null, null,
+                List.of(new SaveContactRequest.Item(103L, "NO_ANSWER")), false,
+                List.of(new SaveContactRequest.Reservation(13L, "GROOMING", List.of(103L), LocalDate.of(2026, 12, 9),
+                        LocalTime.of(11, 0), null, null)));
+
+        assertThatThrownBy(() -> service.save(req, STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields())
+                        .extracting(ErrorResponse.FieldError::field).containsExactly("reservations[0].scheduleIds"));
+        assertThat(logs.rows).isEmpty();
+        assertThat(reserved).isEmpty();
     }
 
     private static SaveContactRequest request(String memo, LocalDate next, SaveContactRequest.Item... items) {

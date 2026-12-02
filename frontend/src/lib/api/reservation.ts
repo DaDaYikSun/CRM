@@ -1,16 +1,17 @@
-// 예약(RSV) 계약 자리 (#434, 계약 제안 #427). 예약 API(#431)가 나오기 전까지 Fake 값으로 화면을 만든다.
-// shortcut: RESERVATION_API_READY가 false인 동안 연락 패널은 예약 칸을 보이지 않고 저장 본문도 지금과 같다.
-//           #430 · #431이 머지되면 true로 바꾸고 fetch* 함수를 실제 API(GET /api/options/reservation-settings · groomers)로 바꾼다.
+// 예약(RSV) API (API 설계 3-2 · 3-11, #431 · #434). 공통 호출 함수만 쓴다.
+import { api } from "./client";
 
-/** 예약 API가 준비됐는지. false면 연락 패널은 지금처럼 '예약함'만 저장한다 (POL-RSV-011) */
-export const RESERVATION_API_READY = false;
+/** 연락 패널 '예약함' 예약 칸을 켤지. 예약 API(#431)가 들어와 켠다 (#434). 문제가 생기면 false로 되돌리면 지금처럼 '예약함'만 저장 */
+export const RESERVATION_API_READY = true;
 
-/** 예약 설정값 (POL-RSV-004 · 006 · 007, 정책 6장 기본값). 쉬는 요일은 0 = 일요일 */
+/** 예약 설정값 (POL-RSV-004 · 006 · 007). 쉬는 요일은 0 = 일요일 */
 export interface ReservationSettings {
   openTime: string; // "10:00"
   closeTime: string; // "19:00"
   closedWeekdays: number[];
   vaccineMinutes: number;
+  /** 털 유형 code(SHORT · MEDIUM · LONG · CURLY)별 미용 걸리는 시간(분) */
+  groomMinutes: Record<string, number>;
   /** 접종 한 칸에 받는 아이 수 */
   vaccinePerSlot: number;
 }
@@ -20,7 +21,7 @@ export interface Groomer {
   name: string;
 }
 
-/** 연락 저장 본문의 예약 한 건: 아이 × 서비스마다 하나 (계약 제안 #427 보충) */
+/** 연락 저장 본문의 예약 한 건: 아이 × 서비스마다 하나 (API 설계 3-6) */
 export interface ReservationDraft {
   petId: number;
   serviceType: "VACCINE" | "GROOMING";
@@ -31,12 +32,21 @@ export interface ReservationDraft {
   memo: string;
 }
 
-/** Fake: 정책 6장 기본값 (10:00~19:00, 일요일 휴무, 접종 30분, 한 칸 2마리) */
-export function fetchReservationSettings(): Promise<ReservationSettings> {
-  return Promise.resolve({ openTime: "10:00", closeTime: "19:00", closedWeekdays: [0], vaccineMinutes: 30, vaccinePerSlot: 2 });
+const WEEKDAY_INDEX: Record<string, number> = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
+
+/** 서버는 쉬는 요일을 'SUN'처럼 준다. 화면은 Date.getUTCDay()와 같은 숫자로 쓴다 */
+type RawSettings = Omit<ReservationSettings, "closedWeekdays"> & { closedWeekdays: string[] };
+
+export function toSettings(raw: RawSettings): ReservationSettings {
+  return { ...raw, closedWeekdays: raw.closedWeekdays.map((d) => WEEKDAY_INDEX[d]).filter((n) => n !== undefined) };
 }
 
-/** Fake: 활성 미용사 목록. 실제는 GET /api/options/groomers [제안] */
+/** GET /api/options/reservation-settings (모든 역할) */
+export async function fetchReservationSettings(): Promise<ReservationSettings> {
+  return toSettings(await api.get<RawSettings>("/api/options/reservation-settings"));
+}
+
+/** GET /api/options/groomers: 활성 미용사, 이름순 */
 export function fetchGroomers(): Promise<Groomer[]> {
-  return Promise.resolve([]);
+  return api.get<Groomer[]>("/api/options/groomers");
 }
