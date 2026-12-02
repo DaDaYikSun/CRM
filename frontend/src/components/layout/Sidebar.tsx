@@ -20,19 +20,28 @@ export interface SidebarItem {
 
 export interface SidebarProps {
   items?: SidebarItem[];
+  /** 로고를 누르면 갈 그 역할의 첫 화면 (#416). 없으면 로고는 링크가 아니다 */
+  homeHref?: string;
 }
 
-export function Sidebar({ items = [] }: SidebarProps) {
+export function Sidebar({ items = [], homeHref }: SidebarProps) {
   const pathname = usePathname();
+  const brand = (
+    <>
+      {/* 마크가 흰 선이라 흰 사이드바에서 보이도록 로그인처럼 파란 원 안에 둔다 (#381) */}
+      <span className={styles.mark}>
+        <Image src="/brand/dolaolgae-mark.png" alt="" width={28} height={28} priority />
+      </span>
+      돌아올개 CRM
+    </>
+  );
   return (
     <aside className={styles.sidebar}>
-      <div className={styles.brand}>
-        {/* 마크가 흰 선이라 흰 사이드바에서 보이도록 로그인처럼 파란 원 안에 둔다 (#381) */}
-        <span className={styles.mark}>
-          <Image src="/brand/dolaolgae-mark.png" alt="" width={28} height={28} priority />
-        </span>
-        돌아올개 CRM
-      </div>
+      {homeHref ? (
+        <Link href={homeHref} className={styles.brand}>{brand}</Link>
+      ) : (
+        <div className={styles.brand}>{brand}</div>
+      )}
       <nav aria-label="주 메뉴">
         <ul className={styles.menu}>
           {items.map((item, i) => {
