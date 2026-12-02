@@ -70,8 +70,10 @@ class ReservationServiceDbTest extends RealDbTest {
             assertThat(l.fromContact()).isFalse();
         });
 
-        assertThatThrownBy(() -> service.create(new Draft(p, "GROOMING", List.of(), day, LocalTime.of(11, 30), groomer,
-                null), null, desk)).satisfies(e -> assertThat(((ApiException) e).code())
+        // 다른 아이로 같은 미용사 · 겹치는 시간: 미용사 겹침 검사만으로 막혀야 한다 (POL-RSV-008, PR #466 CodeRabbit 리뷰)
+        long other = pet(g, "초코", desk);
+        assertThatThrownBy(() -> service.create(new Draft(other, "GROOMING", List.of(), day, LocalTime.of(11, 30),
+                groomer, null), null, desk)).satisfies(e -> assertThat(((ApiException) e).code())
                         .isEqualTo(ErrorCode.RESERVATION_CONFLICT));
     }
 
