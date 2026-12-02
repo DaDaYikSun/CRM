@@ -31,7 +31,10 @@ public final class TargetRules {
         if (excludedAlways(c, today)) {
             return false;
         }
-        boolean requeued = requeuedAfterNoShow(c, today, weekEnd);
+        // 예정일이 이번 주 뒤인 줄은 노쇼 뒤 다시 연락으로만 목록에 온다. 그 줄에 오늘 결과를 남겨 다시 연락 조건이 풀려도
+        // 그날은 남긴다 (POL-TGT-010, PR #461 · #466 CodeRabbit 리뷰)
+        boolean requeued = requeuedAfterNoShow(c, today, weekEnd)
+                || (c.processedToday() && c.dueDate().isAfter(weekEnd));
         return switch (tab) {
             case TODAY -> (requeued || (!c.missed() && !c.dueDate().isAfter(today)))
                     && (c.processedToday() || !excludedByContact(c, today));
