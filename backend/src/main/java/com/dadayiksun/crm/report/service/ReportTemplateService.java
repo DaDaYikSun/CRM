@@ -36,6 +36,8 @@ public class ReportTemplateService {
     static final int FOOTER_MAX = 300;
     /** care_note VARCHAR(500) (V9, #413) */
     static final int CARE_MAX = 500;
+    /** 안내 줄 수 상한. A4 한 장에 들어가게 (POL-RPT-003 고정값, 지난 이력 12줄 · 연락 5줄과 같은 방식, PR #420 리뷰) */
+    static final int CARE_MAX_LINES = 10;
     /** 지난 이력 기간은 최근 1년 · 최근 2년 · 전체(null) 셋만 받는다. 그 밖의 개월 수는 서버도 받지 않는다 (POL-RPT-001, #285) */
     static final Set<Integer> HISTORY_MONTHS_CHOICES = Set.of(12, 24);
 
@@ -100,7 +102,8 @@ public class ReportTemplateService {
             errors.add(invalid("footerNote"));
         }
         String care = form.careNote() == null || form.careNote().isBlank() ? null : form.careNote().strip();
-        if (care != null && care.codePointCount(0, care.length()) > CARE_MAX) {
+        if (care != null && (care.codePointCount(0, care.length()) > CARE_MAX
+                || care.split("\\R", -1).length > CARE_MAX_LINES)) {
             errors.add(invalid("careNote"));
         }
         if (!errors.isEmpty()) {

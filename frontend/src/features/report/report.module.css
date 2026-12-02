@@ -68,6 +68,8 @@
 .careNote {
   margin: 0;
   white-space: pre-line;
+  /* 공백 없는 긴 글자도 A4 안에서 줄바꿈 (시트가 overflow: hidden, PR #420 리뷰) */
+  overflow-wrap: anywhere;
 }
 
 .header {

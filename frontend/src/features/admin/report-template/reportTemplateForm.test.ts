@@ -10,6 +10,7 @@ import {
   sectionError,
   titleError,
   toInput,
+  careNoteError,
 } from "./reportTemplateForm";
 
 const base: ReportTemplate = {
@@ -62,5 +63,13 @@ describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
     const hospital = { name: "다다익선 동물병원", phone: "0200000000" };
     expect(previewReport(base, hospital).hospital).toEqual(hospital);
     expect(previewReport(base).hospital.name).toBe("우리동물병원");
+  });
+});
+
+describe("careNoteError (병원 공통 안내 10줄까지, PR #420 리뷰)", () => {
+  it("10줄까지는 통과, 11줄이면 값 형식 오류", () => {
+    expect(careNoteError({ ...base, careNote: Array(10).fill("가").join("\n") })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: Array(11).fill("가").join("\n") })).toBe("입력한 값을 확인해 주세요.");
+    expect(careNoteError({ ...base, careNote: null })).toBeUndefined();
   });
 });

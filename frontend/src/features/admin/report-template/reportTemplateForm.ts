@@ -18,6 +18,14 @@ export const TITLE_MAX = 50;
 export const FOOTER_MAX = 300;
 /** care_note VARCHAR(500) (V9, #413) */
 export const CARE_MAX = 500;
+/** 안내 줄 수 상한 (서버 ReportTemplateService.CARE_MAX_LINES와 같게, A4 한 장, PR #420 리뷰) */
+export const CARE_MAX_LINES = 10;
+
+/** 줄 수를 넘으면 정책 4-2 값 형식 오류 문구. 서버도 같은 검사를 한다 */
+export function careNoteError(form: ReportTemplate): string | undefined {
+  const care = form.careNote?.trim() ?? "";
+  return care !== "" && care.split(/\r\n|\r|\n/).length > CARE_MAX_LINES ? "입력한 값을 확인해 주세요." : undefined;
+}
 
 /** 담을 항목 4가지 이름 (FR-ADM-009 · POL-RPT-001 순서) */
 export const SECTION_LABELS: { key: keyof ReportSections; label: string }[] = [
