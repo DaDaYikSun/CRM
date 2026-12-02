@@ -137,6 +137,16 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public void markNoShow(long reservationId, LocalDateTime at, long staffId) {
+        jdbc.update("""
+                UPDATE reservation SET status = 'NO_SHOW', no_show_marked_at = :at, no_show_marked_by = :staff,
+                       updated_by = :staff
+                 WHERE reservation_id = :id
+                """, new MapSqlParameterSource("id", reservationId).addValue("at", Timestamp.valueOf(at))
+                .addValue("staff", staffId));
+    }
+
+    @Override
     public List<Line> lines(LocalDate from, LocalDate to, String serviceType, Long vaccineTypeId) {
         return jdbc.query("""
                 SELECT r.reservation_id, r.pet_id, p.name AS pet_name, g.name AS guardian_name, g.phone_last4,
