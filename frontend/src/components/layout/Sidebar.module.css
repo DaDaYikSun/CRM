@@ -26,6 +26,8 @@
   line-height: 1.3;
   color: var(--text-primary);
   text-decoration: none;
+  /* 로고가 링크일 때 키보드 초점 테두리를 메뉴 링크(.link)와 같은 둥근 모양으로 (PR #418 리뷰) */
+  border-radius: var(--radius-10);
 }
 
 .mark {
