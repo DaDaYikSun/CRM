@@ -45,8 +45,10 @@ public class Pet extends AuditEntity {
     private String nameChosung;
 
     /** 동물 종류 DOG · CAT · OTHER (POL-REG-003, #414). 등록 때 정하고 프로필 수정으로는 바꾸지 않는다 */
+    // DB가 ENUM이라 status처럼 enum으로 매핑한다 (Hibernate 스키마 검사, PR #447 CI)
+    @Enumerated(EnumType.STRING)
     @Column(name = "species", nullable = false, length = 5)
-    private String species = Species.DOG;
+    private PetSpecies species = PetSpecies.DOG;
     /** 기타일 때만 동물 이름 (토끼 등, 20자, #414) */
     @Column(name = "species_other", length = 20)
     private String speciesOther;
@@ -99,7 +101,7 @@ public class Pet extends AuditEntity {
     public static Pet register(Long guardianId, String name, String species, String speciesOther, Long breedId,
             Long coatTypeId, BirthDate birth) {
         Pet p = new Pet();
-        p.species = species;
+        p.species = PetSpecies.valueOf(species);
         p.speciesOther = speciesOther;
         p.guardianId = guardianId;
         p.name = name;
@@ -212,7 +214,7 @@ public class Pet extends AuditEntity {
     }
 
     public String getSpecies() {
-        return species;
+        return species.name();
     }
 
     public String getSpeciesOther() {
