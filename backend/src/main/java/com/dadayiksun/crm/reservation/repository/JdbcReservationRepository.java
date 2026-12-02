@@ -38,6 +38,7 @@ public class JdbcReservationRepository implements ReservationRepository {
                 SELECT p.guardian_id, p.status, c.code AS coat_code
                   FROM pet p JOIN coat_type c ON c.coat_type_id = p.coat_type_id
                  WHERE p.pet_id = :id
+                 FOR UPDATE OF p
                 """, Map.of("id", petId),
                 (rs, i) -> new PetInfo(rs.getLong("guardian_id"), rs.getString("status"), rs.getString("coat_code")))
                 .stream().findFirst();
@@ -64,9 +65,12 @@ public class JdbcReservationRepository implements ReservationRepository {
 
     @Override
     public List<Booked> lockBookedOn(LocalDate date) {
-        // FOR UPDATE: 같은 날 예약을 만들거나 옮기는 저장을 한 줄로 세운다. 그날 '예약됨' 행이 없으면 간격 잠금만 걸리고
-        // 간격 잠금끼리는 함께 잡혀, 같은 날 동시 저장 두 건이 INSERT에서 교착한다. InnoDB가 한쪽을 되돌리므로 두 번 잡히지는
-        // 않고, 되돌린 쪽은 서비스가 RESERVATION_CONFLICT로 바꾼다 (PR #458 CodeRabbit 리뷰, DB 설계 4-16 아래)
+        // 예약 쓰기를 늘 있는 행 하나(예약 설정 '여는 시각')로 먼저 줄 세운다. 그날 '예약됨' 행이 없으면 아래 FOR UPDATE는
+        // 간격 잠금만 걸고, 간격 잠금끼리는 함께 잡혀 동시 저장 두 건이 INSERT에서 교착했다. 겹치지 않는 예약도 한쪽이
+        // 충돌로 되돌려지므로 먼저 줄을 세워 교착을 없앤다 (PR #455 · #457 CodeRabbit 리뷰, DB 설계 4-16 아래).
+        // 병원 하나의 예약 저장은 드물어 기다림은 짧다. 남은 잠금 시간 초과는 서비스가 RESERVATION_CONFLICT로 바꾼다
+        jdbc.query("SELECT setting_key FROM setting WHERE setting_key = 'RESERVATION_OPEN_TIME' FOR UPDATE",
+                Map.of(), (rs, i) -> rs.getString(1));
         return jdbc.query("""
                 SELECT reservation_id, service_type, start_time, end_time, groomer_staff_id, pet_id
                   FROM reservation

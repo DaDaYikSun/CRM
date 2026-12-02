@@ -84,11 +84,12 @@ class ReservationRulesTest {
     }
 
     @Test
-    void 같은_아이_같은_서비스_같은_날은_하나만() {
+    void 같은_아이_같은_서비스는_시간이_겹칠_때만() {
         List<Booked> day = List.of(new Booked(1, "GROOMING", t("10:00"), t("11:00"), null, 12L));
-        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", null)).isTrue();
-        assertThat(ReservationRules.duplicateForPet(day, 12L, "VACCINE", null)).isFalse();
-        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", 1L)).isFalse(); // 자기 자신
-        assertThat(ReservationRules.duplicateForPet(day, 13L, "GROOMING", null)).isFalse();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", t("10:30"), t("11:30"), null)).isTrue();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", t("11:00"), t("12:00"), null)).isFalse();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, "VACCINE", t("10:00"), t("10:30"), null)).isFalse();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", t("10:00"), t("11:00"), 1L)).isFalse(); // 자기 자신
+        assertThat(ReservationRules.duplicateForPet(day, 13L, "GROOMING", t("10:00"), t("11:00"), null)).isFalse();
     }
 }

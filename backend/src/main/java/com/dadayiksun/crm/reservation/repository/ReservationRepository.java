@@ -19,6 +19,7 @@ public interface ReservationRepository {
     record PetInfo(long guardianId, String status, String coatCode) {
     }
 
+    /** 아이 행을 잠가 읽는다: 예약 저장이 끝날 때까지 무지개다리 전환이 끼어들지 못한다 (PR #466 CodeRabbit 리뷰, POL-END-001) */
     Optional<PetInfo> pet(long petId);
 
     boolean isActiveGroomer(long staffId);
