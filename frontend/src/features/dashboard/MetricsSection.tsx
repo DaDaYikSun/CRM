@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TextField } from "@/components/ui/TextField";
-import { getMetrics, type Metrics } from "@/lib/api/dashboard";
+import { getMetrics, getTrends, type Metrics } from "@/lib/api/dashboard";
 import { loadFailure, type Failure } from "@/lib/api/failure";
+import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { METRICS_COPY, hasContacts, methodRows, resultRows, revisitCards, type ConversionRow } from "./metrics";
-import { TrendSection } from "./TrendSection";
+import { DistributionBars, TrendChart } from "./TrendSection";
+import { hasTrendData } from "./trendChart";
 import {
   PERIOD_GUIDE,
   PERIOD_OPTIONS,
@@ -22,8 +24,10 @@ import {
 } from "./period";
 import styles from "./dashboard.module.css";
 
-// S-02 ② 재방문 지표 · ③ 연락 효과 (FR-DASH-002 · 003, 화면 설계 SCR-S02-02 · 03, #157).
+// S-02 ② 재방문 지표 · ③ 연락 효과 · 추이 · 분포 (FR-DASH-002 · 003 · 005 · 007 · 008, 화면 설계 SCR-S02-02 · 03, #157 · #176 · #185).
 // 기간은 처음 '이번 달'. 이번 달 / 지난 3개월 / 직접 선택으로 바꾸면 페이지 이동 없이 다시 계산한다 (FR-DASH-005, #176).
+// 카드 모양은 팀 캔버스 S-02 (#399): 기간 줄 · 큰 카드(추이 위 + 지표 4칸 아래) · 가운데 카드 3개(분포 · 결과별 · 방법별).
+// 카드마다 격자 자리 이름(areaPeriod · areaMain · areaDistribution · areaResult · areaMethod)을 붙인다. 페이지 격자는 #398.
 const LOADING = METRICS_COPY.loading;
 
 /** "62.1%" → 막대 너비 "62.1%". 막대 길이(모양)에만 쓴다. 숫자는 metrics.ts가 낸 글자 그대로 보인다 */
@@ -31,63 +35,60 @@ function barWidth(rate: string): string {
   return `${Math.min(100, Math.max(0, parseFloat(rate) || 0))}%`;
 }
 
-// 결과 유형별: 표는 그대로 두고 전환율 칸에 막대를 곁들인다 (디자인 캔버스 Main, #394). 막대는 화면 읽기에서 숨김
-function ConversionTable({ caption, rows }: { caption: string; rows: ConversionRow[] }) {
+/** 흰 카드 하나: 제목 + 내용 */
+function Card({ id, title, area, busy, children }: { id: string; title: string; area: string; busy?: boolean; children: ReactNode }) {
   return (
-    <table className={`${styles.table} ${styles.conversionTable}`}>
-      <caption className={styles.caption}>{caption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">구분</th>
-          <th scope="col">전환율</th>
-          <th scope="col">전환 / 연락</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.label}>
-            <th scope="row">{r.label}</th>
-            <td>
-              {r.rate === null ? (
-                <span className={styles.muted}>{METRICS_COPY.empty}</span>
-              ) : (
-                <span className={styles.rateCell}>
-                  <span className={styles.barTrack} aria-hidden="true">
-                    <span className={styles.barFill} style={{ width: barWidth(r.rate) }} />
-                  </span>
-                  <strong className={styles.rateText}>{r.rate}</strong>
-                </span>
-              )}
-            </td>
-            <td className={styles.muted}>{r.count}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <section className={`${styles.panel} ${area}`} aria-labelledby={id} aria-busy={busy || undefined}>
+      <h2 id={id} className={styles.sectionTitle}>
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }
 
-// 방법별: 방법마다 큰 숫자 칸 (디자인 캔버스 Main, #394). 표였을 때의 칸 이름은 화면 읽기용으로 숨겨 둔다
-function MethodBoxes({ title, rows }: { title: string; rows: ConversionRow[] }) {
+// 결과 유형별: 결과마다 가로 막대 + "82% (37/45)" (캔버스 S-02, #399). 막대는 화면 읽기에서 숨김
+function ResultBars({ rows }: { rows: ConversionRow[] }) {
   return (
-    <>
-      <h3 className={styles.caption}>{title}</h3>
-      <ul className={styles.methodBoxes}>
-        {rows.map((r) => (
-          <li key={r.label} className={styles.methodBox}>
-            <span className={styles.methodLabel}>{r.label}</span>
-            <span className={styles.visuallyHidden}>전환율 </span>
-            {r.rate === null ? (
-              <span className={styles.muted}>{METRICS_COPY.empty}</span>
-            ) : (
-              <strong className={styles.methodRate}>{r.rate}</strong>
+    <ul className={styles.resultList}>
+      {rows.map((r, i) => (
+        <li key={r.label} className={styles.resultRow}>
+          <span className={styles.resultLabel}>{r.label}</span>
+          <span className={styles.barTrack} aria-hidden="true">
+            {r.rate !== null && (
+              <span className={`${styles.barFill} ${i === 0 ? styles.barFillStrong : ""}`} style={{ width: barWidth(r.rate) }} />
             )}
-            <span className={styles.visuallyHidden}> 전환 / 연락 </span>
-            <span className={styles.methodCount}>{r.count}</span>
-          </li>
-        ))}
-      </ul>
-    </>
+          </span>
+          {r.rate === null ? (
+            <span className={styles.resultValue}>{METRICS_COPY.empty}</span>
+          ) : (
+            <span className={styles.resultValue}>
+              <strong>{r.rate}</strong> ({r.fraction})
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// 방법별: 방법마다 큰 숫자 칸 + "N건 중 N건 전환" (캔버스 S-02, #399)
+function MethodBoxes({ rows }: { rows: ConversionRow[] }) {
+  return (
+    <ul className={styles.methodBoxes}>
+      {rows.map((r) => (
+        <li key={r.label} className={styles.methodBox}>
+          <span className={styles.methodLabel}>{r.label}</span>
+          <span className={styles.visuallyHidden}>전환율 </span>
+          {r.rate === null ? (
+            <span className={styles.muted}>{METRICS_COPY.empty}</span>
+          ) : (
+            <strong className={styles.methodRate}>{r.rate}</strong>
+          )}
+          <span className={styles.methodCount}>{r.outOf}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -119,6 +120,8 @@ export function MetricsSection() {
   const [error, setError] = useState<Failure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  // 추이 · 분포는 큰 카드와 가운데 카드가 같이 쓴다. 한 번만 부른다 (#185 API)
+  const trends = useQueryWithRetry(() => getTrends(period.from, period.to), [period.from, period.to]);
 
   useEffect(() => {
     let stale = false;
@@ -152,13 +155,49 @@ export function MetricsSection() {
     if (!error) setPeriod({ ...draft });
   }
 
+  const retryMetrics = error?.retry
+    ? () => {
+        heading.current?.focus();
+        setAttempt((n) => n + 1);
+      }
+    : undefined;
+
+  /** 추이 · 분포 칸의 불러오는 중 · 실패 · 빈 상태. 그릴 수 있으면 null (지표 카드보다 늦게 올 수 있어 따로 둔다, PR #257 리뷰) */
+  function trendState(): ReactNode {
+    if (trends.failure && !trends.data) {
+      return (
+        <ErrorState
+          message={trends.failure.message}
+          onRetry={trends.failure.retry ? trends.retry : undefined}
+          retrying={trends.loading}
+        />
+      );
+    }
+    if (!trends.data) {
+      return (
+        <p className={styles.status} role="status">
+          {LOADING}
+        </p>
+      );
+    }
+    if (!hasTrendData(trends.data.weeks, trends.data.distribution)) return <p className={styles.empty}>{METRICS_COPY.empty}</p>;
+    return null;
+  }
+  const trendFallback = trendState();
+
   return (
     <>
-      <section className={styles.section} aria-labelledby="revisit-heading">
+      {/* 기간 줄: 제목 · 기간 · 기간 선택 (캔버스 S-02 위쪽) */}
+      <div className={`${styles.periodBar} ${styles.areaPeriod}`}>
         <div className={styles.sectionHead}>
           <h2 id="revisit-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
             재방문 지표
           </h2>
+          {metrics && (
+            <p className={styles.period}>
+              기간: {metrics.from} ~ {metrics.to}
+            </p>
+          )}
           <div className={styles.periodPicker}>
             <SegmentedControl label="기간" options={PERIOD_OPTIONS} value={kind} onChange={choose} />
             <span className={styles.periodGuide}>{PERIOD_GUIDE}</span>
@@ -187,77 +226,74 @@ export function MetricsSection() {
             </Button>
           </form>
         )}
-        {metrics && (
-          <p className={styles.period}>
-            기간: {metrics.from} ~ {metrics.to}
-          </p>
-        )}
-        {error ? (
-          <ErrorState
-            message={error.message}
-            onRetry={
-              error.retry
-                ? () => {
-                    heading.current?.focus();
-                    setAttempt((n) => n + 1);
-                  }
-                : undefined
-            }
-          />
-        ) : (
-          <>
-            <div className={styles.cards} aria-busy={metrics === null}>
-              {(metrics ? revisitCards(metrics) : null)?.map((c) => (
-                <div key={c.label} className={styles.card}>
-                  <span className={styles.metricLabel}>{c.label}</span>
-                  {c.value === null ? (
-                    <span className={styles.empty}>{METRICS_COPY.empty}</span>
-                  ) : (
-                    <>
-                      <strong className={styles.metricValue}>{c.value}</strong>
-                      {c.detail && <span className={styles.detail}>{c.detail}</span>}
-                    </>
-                  )}
-                </div>
-              )) ??
-                [0, 1, 2, 3].map((i) => (
-                  <div key={i} className={styles.card} aria-hidden="true">
-                    <span className={styles.skeleton} />
+      </div>
+
+      {/* 큰 카드: 위 추이, 아래 지표 4칸 */}
+      <Card id="trend-heading" title="재방문율 추이" area={styles.areaMain} busy={trends.loading || metrics === null}>
+        {trendFallback ?? (trends.data && <TrendChart data={trends.data} />)}
+        <div className={styles.metricRow}>
+          {error ? (
+            <ErrorState message={error.message} onRetry={retryMetrics} />
+          ) : (
+            <>
+              <div className={styles.metricGrid}>
+                {(metrics ? revisitCards(metrics) : null)?.map((c) => (
+                  <div key={c.label} className={styles.metricCell}>
+                    <span className={styles.metricLabel}>{c.label}</span>
+                    {c.value === null ? (
+                      <span className={styles.empty}>{METRICS_COPY.empty}</span>
+                    ) : (
+                      <>
+                        <strong className={styles.metricValue}>{c.value}</strong>
+                        {c.detail && <span className={styles.detail}>{c.detail}</span>}
+                      </>
+                    )}
                   </div>
-                ))}
-            </div>
-            {metrics === null && (
-              <p className={styles.status} role="status">
-                {LOADING}
-              </p>
-            )}
-          </>
-        )}
-      </section>
+                )) ??
+                  [0, 1, 2, 3].map((i) => (
+                    <div key={i} className={styles.metricCell} aria-hidden="true">
+                      <span className={styles.skeleton} />
+                    </div>
+                  ))}
+              </div>
+              {metrics === null && (
+                <p className={styles.status} role="status">
+                  {LOADING}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </Card>
+
+      <Card id="distribution-heading" title="예정일 대비 실제 방문 분포" area={styles.areaDistribution} busy={trends.loading}>
+        {trendFallback ?? (trends.data && <DistributionBars data={trends.data} />)}
+      </Card>
 
       {metrics && (
-        <section className={styles.section} aria-labelledby="conversion-heading">
-          <h2 id="conversion-heading" className={styles.sectionTitle}>
-            연락 효과
-          </h2>
-          {hasContacts(metrics) ? (
-            <div className={styles.tables}>
-              <div className={styles.panel}>
-                <ConversionTable caption="연락 결과별 재방문 전환" rows={resultRows(metrics)} />
+        <>
+          <Card id="result-heading" title="연락 결과별 재방문 전환" area={styles.areaResult}>
+            {hasContacts(metrics) ? (
+              <>
+                <ResultBars rows={resultRows(metrics)} />
                 <p className={styles.note}>{METRICS_COPY.resultNote}</p>
-              </div>
-              <div className={styles.panel}>
-                <MethodBoxes title="연락 방법별 전환" rows={methodRows(metrics)} />
+              </>
+            ) : (
+              <p className={styles.empty}>{METRICS_COPY.empty}</p>
+            )}
+          </Card>
+          <Card id="method-heading" title="연락 방법별 전환" area={styles.areaMethod}>
+            {hasContacts(metrics) ? (
+              <>
+                <MethodBoxes rows={methodRows(metrics)} />
                 <p className={styles.note}>{METRICS_COPY.methodNote}</p>
-              </div>
-            </div>
-          ) : (
-            <p className={styles.empty}>{METRICS_COPY.empty}</p>
-          )}
-        </section>
+              </>
+            ) : (
+              <p className={styles.empty}>{METRICS_COPY.empty}</p>
+            )}
+          </Card>
+        </>
       )}
-
-      <TrendSection period={period} />
     </>
   );
 }
