@@ -50,6 +50,9 @@ public interface ReservationRepository {
 
     void cancel(long reservationId, String status, LocalDateTime at, long staffId);
 
+    /** 노쇼 표시 (POL-RSV-010, #436). 데스크가 직접 하고 자동으로 바꾸지 않는다 */
+    void markNoShow(long reservationId, LocalDateTime at, long staffId);
+
     /** 예약표 한 줄 (API 설계 3-11) */
     record Line(long reservationId, long petId, String petName, String guardianName, String phoneLast4,
             String serviceType, LocalDate reservedOn, LocalTime start, LocalTime end, Long groomerStaffId,

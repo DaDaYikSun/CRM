@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +19,7 @@ import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationRules;
 import com.dadayiksun.crm.reservation.domain.ReservationSettings;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.Groomer;
@@ -49,12 +51,14 @@ public class ReservationService implements ReservationCommands {
     private final ReservationRepository reservations;
     private final ReservationSettingsReader settingsReader;
     private final KstClock clock;
+    private final ApplicationEventPublisher events;
 
     public ReservationService(ReservationRepository reservations, ReservationSettingsReader settingsReader,
-            KstClock clock) {
+            KstClock clock, ApplicationEventPublisher events) {
         this.reservations = reservations;
         this.settingsReader = settingsReader;
         this.clock = clock;
+        this.events = events;
     }
 
     @Override
@@ -123,6 +127,28 @@ public class ReservationService implements ReservationCommands {
         String status = cur.reservedOn().equals(now.toLocalDate()) ? "CANCELED_SAME_DAY" : "CANCELED";
         reservations.cancel(reservationId, status, now, staffId);
         return status;
+    }
+
+    /**
+     * 노쇼 표시 (POL-RSV-010, FR-RSV-004, #436). '예약됨'만. 시작 + 30분 전에도 데스크가 표시할 수 있다 (자동으로 바꾸지 않을 뿐,
+     * API 설계 3-11 [제안]). '노쇼 표시됨'을 내면 contact가 열린 주기를 다음 날 연락 대상으로 돌린다. 다음 연락일을 돌려준다
+     */
+    @Transactional
+    public LocalDate markNoShow(long reservationId, long staffId) {
+        ReservationRepository.Current cur = reservations.lockById(reservationId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (!"BOOKED".equals(cur.status())) {
+            throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
+        }
+        LocalDateTime now = clock.now();
+        reservations.markNoShow(reservationId, now, staffId);
+        List<Long> types = "VACCINE".equals(cur.serviceType())
+                ? reservations.vaccineTypes(List.of(reservationId)).stream()
+                        .map(ReservationRepository.VaccineTypeName::vaccineTypeId).toList()
+                : List.of();
+        events.publishEvent(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), types,
+                now.toLocalDate()));
+        return now.toLocalDate().plusDays(1);
     }
 
     /** 예약표 (취소 · 노쇼 포함, 날짜 · 시작 순). from ~ to는 7일까지 */

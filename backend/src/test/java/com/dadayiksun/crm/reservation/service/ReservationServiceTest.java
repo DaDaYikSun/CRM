@@ -41,7 +41,8 @@ class ReservationServiceTest {
     private final ReservationRepository repo = mock(ReservationRepository.class);
     private final ReservationSettingsReader settings = mock(ReservationSettingsReader.class);
     private final KstClock clock = new KstClock(Clock.fixed(Instant.parse("2026-12-03T00:00:00Z"), ZoneId.of("UTC")));
-    private final ReservationService service = new ReservationService(repo, settings, clock);
+    private final java.util.List<Object> published = new java.util.ArrayList<>();
+    private final ReservationService service = new ReservationService(repo, settings, clock, published::add);
 
     @BeforeEach
     void setUp() {
@@ -132,6 +133,24 @@ class ReservationServiceTest {
 
         assertThat(end).isEqualTo(LocalTime.of(14, 0));
         verify(repo).updateTime(41L, FRI, LocalTime.of(12, 0), LocalTime.of(14, 0), 5L, "엉킴", 3L);
+    }
+
+    @Test
+    void 노쇼는_예약됨만_표시하고_예약한_접종_종류를_담아_이벤트를_내고_다음_날을_돌려준다() {
+        when(repo.lockById(51L)).thenReturn(Optional.of(new ReservationRepository.Current(51L, 12L, "VACCINE", FRI,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), null, "BOOKED")));
+        when(repo.vaccineTypes(List.of(51L))).thenReturn(List.of(new ReservationRepository.VaccineTypeName(51L, 1L, "종합백신"),
+                new ReservationRepository.VaccineTypeName(51L, 4L, "심장사상충")));
+
+        assertThat(service.markNoShow(51L, 3L)).isEqualTo(LocalDate.of(2026, 12, 4)); // 오늘(12/3) + 1
+        verify(repo).markNoShow(eq(51L), any(), eq(3L));
+        assertThat(published).containsExactly(new com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent(
+                51L, 12L, "VACCINE", List.of(1L, 4L), LocalDate.of(2026, 12, 3)));
+
+        when(repo.lockById(52L)).thenReturn(Optional.of(new ReservationRepository.Current(52L, 12L, "VACCINE", FRI,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), null, "CANCELED")));
+        assertThatThrownBy(() -> service.markNoShow(52L, 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_NOT_BOOKED));
     }
 
     @Test

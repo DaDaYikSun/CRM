@@ -28,6 +28,14 @@ public final class ContactFakes {
     }
 
     public static class Query implements ContactQuery {
+        /** 노쇼 리스너가 찾을 열린 주기 id (#436) */
+        public final List<Long> noShowSchedules = new ArrayList<>();
+
+        @Override
+        public List<Long> openScheduleIdsOf(long petId, String serviceType, Collection<Long> vaccineTypeIds) {
+            return noShowSchedules;
+        }
+
         public ContactPanelResponse.Guardian guardian;
         public final List<PanelItem> panelItems = new ArrayList<>();
         public ContactPanelResponse.TodayContact todayContact;
