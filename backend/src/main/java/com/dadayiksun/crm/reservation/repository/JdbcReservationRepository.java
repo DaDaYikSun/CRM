@@ -64,13 +64,17 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
-    public List<Booked> lockBookedOn(LocalDate date) {
-        // 예약 쓰기를 늘 있는 행 하나(예약 설정 '여는 시각')로 먼저 줄 세운다. 그날 '예약됨' 행이 없으면 아래 FOR UPDATE는
-        // 간격 잠금만 걸고, 간격 잠금끼리는 함께 잡혀 동시 저장 두 건이 INSERT에서 교착했다. 겹치지 않는 예약도 한쪽이
-        // 충돌로 되돌려지므로 먼저 줄을 세워 교착을 없앤다 (PR #455 · #457 CodeRabbit 리뷰, DB 설계 4-16 아래).
+    public void lockReservationWrites() {
+        // 예약 쓰기를 늘 있는 행 하나(예약 설정 '여는 시각')로 먼저 줄 세운다. 그날 '예약됨' 행이 없으면 날짜 행 FOR UPDATE는
+        // 간격 잠금만 걸고, 간격 잠금끼리는 함께 잡혀 동시 저장 두 건이 INSERT에서 교착했다 (PR #455 · #457 CodeRabbit 리뷰).
+        // 만들기 · 고치기가 다른 어떤 행보다 이 행을 먼저 잡아야 서로 다른 순서로 잠가 교착하지 않는다 (PR #459 · #462 리뷰).
         // 병원 하나의 예약 저장은 드물어 기다림은 짧다. 남은 잠금 시간 초과는 서비스가 RESERVATION_CONFLICT로 바꾼다
         jdbc.query("SELECT setting_key FROM setting WHERE setting_key = 'RESERVATION_OPEN_TIME' FOR UPDATE",
                 Map.of(), (rs, i) -> rs.getString(1));
+    }
+
+    @Override
+    public List<Booked> lockBookedOn(LocalDate date) {
         return jdbc.query("""
                 SELECT reservation_id, service_type, start_time, end_time, groomer_staff_id, pet_id
                   FROM reservation

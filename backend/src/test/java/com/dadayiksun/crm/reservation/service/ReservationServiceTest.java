@@ -149,6 +149,20 @@ class ReservationServiceTest {
     }
 
     @Test
+    void 만들기와_고치기는_설정_행을_다른_잠금보다_먼저_잡는다() {
+        // 순서가 다르면 만들기(아이 → 날짜 행)와 고치기(예약 행 → …)가 서로 기다려 교착한다 (PR #459 · #462 CodeRabbit 리뷰)
+        when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, "GROOMING", FRI,
+                LocalTime.of(11, 0), LocalTime.of(13, 0), 5L, "BOOKED")));
+        service.update(41L, grooming("12:00", 5L), 3L);
+        service.create(grooming("15:00", 5L), null, 3L);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(repo);
+        order.verify(repo).lockReservationWrites();
+        order.verify(repo).lockById(41L);
+        order.verify(repo).lockReservationWrites();
+        order.verify(repo).pet(12L);
+    }
+
+    @Test
     void 같은_아이_같은_서비스는_시간이_겹칠_때만_겹침이고_하루_여러_건은_받는다() {
         when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(9, "GROOMING", LocalTime.of(11, 30),
                 LocalTime.of(12, 30), null, 12L), new Booked(10, "GROOMING", LocalTime.of(15, 0),
