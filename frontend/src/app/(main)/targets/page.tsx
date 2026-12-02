@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageGuide } from "@/components/ui/PageGuide";
+import { fetchSettings } from "@/lib/api/customer";
 import { getTargetSummary, getTargets, type TargetSummary, type TargetTab } from "@/lib/api/target";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
-import { pagerSummary, prevPage } from "@/features/target/lineInfo";
+import { missedGuide, pagerSummary, prevPage } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -53,6 +54,8 @@ function Targets() {
   // 탭 · 쪽이 바뀌면 이전 줄을 바로 숨긴다. 저장 뒤 다시 부를 때(reload)는 그대로 두어 목록이 깜빡이지 않는다
   const data = lines.data?.shown === shown ? lines.data.result : null;
   const summary = counts.data;
+  // 누락 탭 기준 안내용. 실패하면 안내만 숨긴다 (#415)
+  const settings = useQueryWithRetry(() => fetchSettings(), []);
   const error = lines.failure;
   const heading = useRef<HTMLHeadingElement>(null);
   // [다시 시도]를 누르면 그 버튼이 사라지므로 포커스를 제목으로 옮겨 잃지 않게 한다 (PR #213 리뷰)
@@ -106,6 +109,9 @@ function Targets() {
           );
         })}
       </nav>
+      {tab === "missed" && settings.data && (
+        <p className={styles.sortNote}>{missedGuide(settings.data.missThresholdDays)}</p>
+      )}
       {error && (
         <ErrorState message={error.message} onRetry={error.retry ? retry : undefined} />
       )}

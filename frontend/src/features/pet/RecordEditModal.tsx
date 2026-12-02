@@ -23,6 +23,7 @@ import {
   type EditForm,
 } from "./recordEditRules";
 import styles from "./recordEdit.module.css";
+import { PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 
 // S-07 기록 수정 창 (FR-COM-004, POL-DATA-006, 화면 설계 SCR-COM-15 · SCR-S07-02 · 04, #178).
 // [수정]은 서버 editable이 true인 줄에만 보인다. 서버도 같은 조건으로 막는다 (403 EDIT_NOT_ALLOWED, NFR-SEC-002).
@@ -101,6 +102,7 @@ export function RecordEditModal({
             type="tel"
             value={form.broughtBy}
             maxLength={13}
+            placeholder={PHONE_PLACEHOLDER}
             autoComplete="off"
             error={isBroughtByValid(form.broughtBy) ? undefined : RECORD_EDIT_COPY.valueCheck}
             onChange={(v) => set({ broughtBy: v })}

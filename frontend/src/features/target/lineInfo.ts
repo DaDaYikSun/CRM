@@ -34,3 +34,8 @@ export function prevPage(page: number, data: PageData<unknown> | null): number |
   if (page <= 1) return null;
   return data ? Math.max(1, Math.min(page - 1, Math.ceil(data.total / data.size))) : page - 1;
 }
+
+/** 정책 4-4 'S-03 누락 탭' 기준 안내 (#415). 일수는 설정값(누락 기준, POL-MISS-001)을 넣는다. 판정 시각은 K20 */
+export function missedGuide(missThresholdDays: number): string {
+  return `예정일에서 누락 기준(${missThresholdDays}일)이 지나도록 그 서비스로 오지 않은 아이입니다. 매일 0시에 판정합니다.`;
+}
