@@ -73,4 +73,22 @@ class ReservationRulesTest {
         assertThat(ReservationRules.conflicts(two, "VACCINE", null, t("10:00"), t("10:30"), 2, null)).isTrue();
         assertThat(ReservationRules.conflicts(two, "VACCINE", null, t("10:30"), t("11:00"), 2, null)).isFalse();
     }
+
+    @Test
+    void 접종_정원은_칸마다_센다() {
+        // 접종 60분 설정에서 10:00~10:30, 10:30~11:00이 있으면 새 10:00~11:00은 칸마다 2건 → 정원 2면 막힘 (PR #458 리뷰)
+        List<Booked> split = List.of(new Booked(1, "VACCINE", t("10:00"), t("10:30"), null),
+                new Booked(2, "VACCINE", t("10:30"), t("11:00"), null));
+        assertThat(ReservationRules.conflicts(split, "VACCINE", null, t("10:00"), t("11:00"), 2, null)).isFalse();
+        assertThat(ReservationRules.conflicts(split, "VACCINE", null, t("10:00"), t("11:00"), 1, null)).isTrue();
+    }
+
+    @Test
+    void 같은_아이_같은_서비스_같은_날은_하나만() {
+        List<Booked> day = List.of(new Booked(1, "GROOMING", t("10:00"), t("11:00"), null, 12L));
+        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", null)).isTrue();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, "VACCINE", null)).isFalse();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", 1L)).isFalse(); // 자기 자신
+        assertThat(ReservationRules.duplicateForPet(day, 13L, "GROOMING", null)).isFalse();
+    }
 }
