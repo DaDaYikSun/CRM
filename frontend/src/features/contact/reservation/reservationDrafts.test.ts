@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelItem } from "@/lib/api/contact";
-import { bookedGroups, hasIncompleteReservation, toReservationDrafts } from "./reservationDrafts";
+import { bookedGroups, hasIncompleteReservation, staleReservationKeys, toReservationDrafts } from "./reservationDrafts";
 
 const item = (scheduleId: number, serviceType: "VACCINE" | "GROOMING"): PanelItem => ({
   scheduleId,
@@ -45,5 +45,17 @@ describe("toReservationDrafts · hasIncompleteReservation (POL-RSV-011)", () => 
   });
   it("날짜만 고르고 시간을 비우면 저장을 막는다", () => {
     expect(hasIncompleteReservation(groups, { "1:VACCINE": { reservedOn: "2026-12-09", startTime: "", groomerStaffId: "" } })).toBe(true);
+  });
+});
+
+describe("staleReservationKeys (고른 뒤 지난 시각, POL-RSV-021)", () => {
+  const g = [{ key: "1:GROOMING", petId: 1, petName: "보리", serviceType: "GROOMING" as const, scheduleIds: [5] }];
+  const at = (reservedOn: string, startTime: string) => ({ "1:GROOMING": { reservedOn, startTime, groomerStaffId: "" } });
+  it("오늘 지금 이전 · 같은 시각은 지난 것, 뒤 시각과 다른 날은 아니다", () => {
+    expect(staleReservationKeys(g, at("2026-12-02", "10:30"), "2026-12-02", "10:31")).toEqual(["1:GROOMING"]);
+    expect(staleReservationKeys(g, at("2026-12-02", "10:30"), "2026-12-02", "10:30")).toEqual(["1:GROOMING"]);
+    expect(staleReservationKeys(g, at("2026-12-02", "11:00"), "2026-12-02", "10:31")).toEqual([]);
+    expect(staleReservationKeys(g, at("2026-12-03", "09:00"), "2026-12-02", "10:31")).toEqual([]);
+    expect(staleReservationKeys(g, at("", ""), "2026-12-02", "10:31")).toEqual([]);
   });
 });

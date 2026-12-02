@@ -53,11 +53,15 @@ import {
   bookedGroups,
   EMPTY_RESERVATION,
   hasIncompleteReservation,
+  staleReservationKeys,
   toReservationDrafts,
   type ReservationInput,
 } from "./reservation/reservationDrafts";
 import { nowKstHhmm } from "./reservation/reservationSlots";
 import styles from "./contact.module.css";
+
+/** 지난 시각 예약: 서버 RESERVATION_OUT_OF_HOURS와 같은 문구 (정책 4-2 공통 입력 오류) */
+const RESERVATION_TIME_PASSED = "입력한 값을 확인해 주세요.";
 
 // CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
 // 입력 칸은 결과와 상관없이 늘 보인다 (#153 결정). 후속 처리 결과 안내는 #154, [문자 보내기]는 #174, 같은 집 일괄 적용은 #179.
@@ -243,6 +247,14 @@ export function ContactPanel({
   async function save() {
     if (!panel) return;
     dialog.current?.close();
+    const stale = staleReservationKeys(booked, reservationInputs, todayKst(), nowKstHhmm());
+    if (stale.length > 0) {
+      const cleared = { ...reservationInputs };
+      for (const k of stale) cleared[k] = { ...cleared[k], startTime: "" };
+      setReservationInputs(cleared);
+      setSaveError(RESERVATION_TIME_PASSED);
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
