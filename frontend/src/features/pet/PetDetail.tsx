@@ -75,7 +75,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
     <div className={styles.page}>
       {siblings.length > 0 && (
         <nav className={styles.tabs} aria-label="같은 집 아이">
-          <span className={`${styles.tab} ${styles.tabCurrent}`} aria-current="page">{pet.name}</span>
+          <span className={`${styles.tab} ${styles.tabCurrent}`} aria-current="page">{pet.name}{rainbow && ` (${PET_COPY.rainbow})`}</span>
           {siblings.map((s) => (
             <Link key={s.petId} href={`/pets/${s.petId}`} className={styles.tab}>
               {s.name}{s.status === "RAINBOW" && ` (${PET_COPY.rainbow})`}
