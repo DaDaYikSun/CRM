@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelItem } from "@/lib/api/contact";
-import { canSave, defaultNextContactDate, formatPhone, historyPager, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, savedToast, secondDayCopy } from "./contactRules";
+import { canSave, defaultNextContactDate, formatPhone, historyPager, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, savedToast, secondDayCopy, todayContactMessage } from "./contactRules";
 
 const TODAY = "2026-11-25";
 
@@ -124,5 +124,12 @@ describe("지난 연락 쪽 버튼 (#326)", () => {
   it("조회가 실패해도 1쪽이 아니면 [이전]은 남는다", () => {
     expect(historyPager(2, null)).toEqual({ prev: true, next: false });
     expect(historyPager(1, null)).toEqual({ prev: false, next: false });
+  });
+});
+
+describe("todayContactMessage (정책 4-2 '오늘 이미 연락함', POL-CNT-006, #396)", () => {
+  it("이름 끝 받침과 상관없이 '님이'로 자연스럽다", () => {
+    expect(todayContactMessage("오데스크", "09:36")).toBe("오늘 오데스크 님이 09:36에 연락했습니다.");
+    expect(todayContactMessage("한실장", "14:50")).toBe("오늘 한실장 님이 14:50에 연락했습니다.");
   });
 });

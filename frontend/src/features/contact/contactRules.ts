@@ -52,7 +52,7 @@ export function savedToast(followUp: SaveContactFollowUp): string {
 
 /** 정책 4-2 '오늘 이미 연락함' (POL-CNT-006) */
 export function todayContactMessage(staffName: string, time: string): string {
-  return `오늘 ${staffName}이 ${time}에 연락했습니다.`;
+  return `오늘 ${staffName} 님이 ${time}에 연락했습니다.`;
 }
 
 /** 2일차 알림 줄 · 확인 창 (정책 4-2 · 4-4, SCR-S04-04). 수신 동의가 없으면 문자를 보낸다는 문구는 쓰지 않는다 (T4) */
