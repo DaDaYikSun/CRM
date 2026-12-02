@@ -57,7 +57,7 @@
 | 종류 | `feat` `fix` `docs` `chore` `refactor` `test` `design` | 커밋 종류와 같다 |
 | 우선순위 | `P1` `P2` `P3` | 요구사항 명세서 우선순위 |
 | 영역 | `frontend` `backend` `db` `infra` | 어느 폴더를 고치나 |
-| 업무 | `AUTH` `CUS` `SRCH` `VIS` `CYC` `TGT` `CNT` `RSV` `DASH` `RPT` `ADM` `COM` `DATA` | 요구사항 명세서 업무 코드 (`RSV` 예약은 팀 결정 K26) |
+| 업무 | `AUTH` `CUS` `SRCH` `VIS` `CYC` `TGT` `CNT` `DASH` `RPT` `ADM` `COM` `DATA` | 요구사항 명세서 업무 코드 |
 | 상태 | `blocked` `논의 필요` `v2` | 막힘, 팀 결정 필요, MVP 뒤로 미룸 |
 
 라벨은 아래 명령으로 한 번에 만든다 (GitHub CLI 로그인 필요, 저장소 관리자 1명이 한 번만).
