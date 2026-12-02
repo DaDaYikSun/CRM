@@ -550,8 +550,8 @@
   word-break: keep-all; /* "접종 +0.6일 · 미용 -0.5일"이 숫자 중간에서 끊기지 않게 */
 }
 
-/* 좁으면 두 칸씩 (768px 가로 넘침 없음) */
-@media (max-width: 900px) {
+/* 좁으면 두 칸씩: 큰 카드가 오른쪽 칸과 나란해 좁아지는 1101~1280px(PR #404 리뷰)과, 900px 이하 */
+@media (min-width: 1101px) and (max-width: 1280px), (max-width: 900px) {
   .metricGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: var(--spacing-16);
