@@ -1,0 +1,231 @@
+package com.dadayiksun.crm.reservation.service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.dadayiksun.crm.common.error.ApiException;
+import com.dadayiksun.crm.common.error.ErrorCode;
+import com.dadayiksun.crm.common.response.ErrorResponse;
+import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.reservation.domain.ReservationRules;
+import com.dadayiksun.crm.reservation.domain.ReservationSettings;
+import com.dadayiksun.crm.reservation.dto.ReservationDtos.Groomer;
+import com.dadayiksun.crm.reservation.dto.ReservationDtos.ReservationLine;
+import com.dadayiksun.crm.reservation.dto.ReservationDtos.SettingsResponse;
+import com.dadayiksun.crm.reservation.dto.ReservationDtos.VaccineType;
+import com.dadayiksun.crm.reservation.repository.ReservationRepository;
+
+/**
+ * 예약 만들기 · 고치기 · 취소 · 예약표 (FR-RSV-001~003, API 설계 3-11, #431). 날짜 · 시각은 한국 시간.
+ *
+ * <ul>
+ *   <li>끝 시각은 서버가 정한다: 접종은 설정값, 미용은 아이 털 유형의 설정값 (POL-RSV-006). 설정을 바꿔도 잡힌 예약은 그대로</li>
+ *   <li>30분 칸 · 영업시간 · 쉬는 요일 · 지난 시간 · 2개월 → RESERVATION_OUT_OF_HOURS (POL-RSV-004 · 005 · 021)</li>
+ *   <li>겹침은 그 날짜 '예약됨' 행을 잠근 뒤 센다 → RESERVATION_CONFLICT (POL-RSV-007 · 008, DB 설계 4-16 아래)</li>
+ *   <li>지우지 않고 상태로 남긴다. 예약 날짜 당일 취소는 '당일 취소' (POL-RSV-009)</li>
+ *   <li>역할 검사: 만들기 · 고치기 · 취소는 데스크 · 관리자 (RoleAccessRules 기본, POL-RSV-002). 미용사 예약표 보기는 #432</li>
+ * </ul>
+ */
+@Service
+public class ReservationService implements ReservationCommands {
+
+    static final int MEMO_MAX = 200; // reservation.memo VARCHAR(200)
+    /** 예약표 한 번에 보는 날 수 (주간 = 7일, API 설계 3-11 [제안]) */
+    static final int MAX_RANGE_DAYS = 7;
+    private static final Set<String> SERVICE_TYPES = Set.of("VACCINE", "GROOMING");
+    private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+
+    private final ReservationRepository reservations;
+    private final ReservationSettingsReader settingsReader;
+    private final KstClock clock;
+
+    public ReservationService(ReservationRepository reservations, ReservationSettingsReader settingsReader,
+            KstClock clock) {
+        this.reservations = reservations;
+        this.settingsReader = settingsReader;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public Created create(Draft d, Long contactLogId, long staffId) {
+        List<ErrorResponse.FieldError> errors = new ArrayList<>();
+        if (d.serviceType() == null || d.serviceType().isBlank()) {
+            errors.add(new ErrorResponse.FieldError("serviceType", ErrorCode.required("구분")));
+        } else if (!SERVICE_TYPES.contains(d.serviceType())) {
+            errors.add(invalid("serviceType"));
+        }
+        String memo = checkFields(d, d.serviceType(), errors);
+        throwIfAny(errors);
+
+        ReservationRepository.PetInfo pet = reservations.pet(d.petId())
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if ("RAINBOW".equals(pet.status())) {
+            throw new ApiException(ErrorCode.PET_RAINBOW);
+        }
+        LocalTime end = checkTime(d.serviceType(), pet.coatCode(), d.reservedOn(), d.startTime(), d.groomerStaffId(),
+                null);
+        long id = reservations.insert(new ReservationRepository.NewRow(d.petId(), pet.guardianId(), d.serviceType(),
+                d.reservedOn(), d.startTime(), end, groomerOf(d), memo, contactLogId, staffId));
+        if ("VACCINE".equals(d.serviceType())) {
+            reservations.replaceVaccineTypes(id, d.vaccineTypeIds());
+        }
+        return new Created(id, end);
+    }
+
+    /** 날짜 · 시각 · 담당 미용사 · 메모 · 접종 종류를 고친다. 아이 · 서비스는 바꾸지 않는다 (API 설계 3-11) */
+    @Transactional
+    public LocalTime update(long reservationId, Draft d, long staffId) {
+        ReservationRepository.Current cur = reservations.lockById(reservationId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (!"BOOKED".equals(cur.status())) {
+            throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
+        }
+        List<ErrorResponse.FieldError> errors = new ArrayList<>();
+        String memo = checkFields(d, cur.serviceType(), errors);
+        throwIfAny(errors);
+        ReservationRepository.PetInfo pet = reservations.pet(cur.petId())
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if ("RAINBOW".equals(pet.status())) {
+            throw new ApiException(ErrorCode.PET_RAINBOW);
+        }
+        Draft fixed = new Draft(cur.petId(), cur.serviceType(), d.vaccineTypeIds(), d.reservedOn(), d.startTime(),
+                d.groomerStaffId(), d.memo());
+        LocalTime end = checkTime(cur.serviceType(), pet.coatCode(), d.reservedOn(), d.startTime(),
+                groomerOf(fixed), reservationId);
+        reservations.updateTime(reservationId, d.reservedOn(), d.startTime(), end, groomerOf(fixed), memo, staffId);
+        if ("VACCINE".equals(cur.serviceType())) {
+            reservations.replaceVaccineTypes(reservationId, d.vaccineTypeIds());
+        }
+        return end;
+    }
+
+    /** 취소. 예약 날짜가 오늘(한국 날짜)이면 '당일 취소' (POL-RSV-009) */
+    @Transactional
+    public String cancel(long reservationId, long staffId) {
+        ReservationRepository.Current cur = reservations.lockById(reservationId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (!"BOOKED".equals(cur.status())) {
+            throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
+        }
+        LocalDateTime now = clock.now();
+        String status = cur.reservedOn().equals(now.toLocalDate()) ? "CANCELED_SAME_DAY" : "CANCELED";
+        reservations.cancel(reservationId, status, now, staffId);
+        return status;
+    }
+
+    /** 예약표 (취소 · 노쇼 포함, 날짜 · 시작 순). from ~ to는 7일까지 */
+    @Transactional(readOnly = true)
+    public List<ReservationLine> lines(LocalDate from, LocalDate to, String serviceType, Long vaccineTypeId) {
+        if (from == null || to == null || to.isBefore(from) || ChronoUnit.DAYS.between(from, to) >= MAX_RANGE_DAYS) {
+            throwIfAny(List.of(invalid("from")));
+        }
+        if (serviceType != null && !SERVICE_TYPES.contains(serviceType)) {
+            throwIfAny(List.of(invalid("serviceType")));
+        }
+        List<ReservationRepository.Line> rows = reservations.lines(from, to, serviceType, vaccineTypeId);
+        Map<Long, List<VaccineType>> types = reservations
+                .vaccineTypes(rows.stream().map(ReservationRepository.Line::reservationId).toList()).stream()
+                .collect(Collectors.groupingBy(ReservationRepository.VaccineTypeName::reservationId,
+                        Collectors.mapping(v -> new VaccineType(v.vaccineTypeId(), v.name()), Collectors.toList())));
+        return rows.stream()
+                .map(r -> new ReservationLine(r.reservationId(), r.petId(), r.petName(), r.guardianName(),
+                        r.phoneLast4(), r.serviceType(), types.getOrDefault(r.reservationId(), List.of()),
+                        r.reservedOn(), HHMM.format(r.start()), HHMM.format(r.end()),
+                        r.groomerStaffId() == null ? null : new Groomer(r.groomerStaffId(), r.groomerName()),
+                        r.status(), r.memo(), r.fromContact()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SettingsResponse settings() {
+        ReservationSettings s = settingsReader.read();
+        return new SettingsResponse(HHMM.format(s.openTime()), HHMM.format(s.closeTime()),
+                s.closedDays().stream().sorted().map(day -> day.name().substring(0, 3)).toList(), s.vaccineMinutes(),
+                s.groomMinutes(), s.vaccinePerSlot());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Groomer> groomers() {
+        return reservations.activeGroomers().stream().map(g -> new Groomer(g.staffId(), g.name())).toList();
+    }
+
+    public static String hhmm(LocalTime t) {
+        return HHMM.format(t);
+    }
+
+    /** 칸 검사 (만들기 · 고치기 공통). 다듬은 메모를 돌려준다 */
+    private String checkFields(Draft d, String serviceType, List<ErrorResponse.FieldError> errors) {
+        if (d.reservedOn() == null) {
+            errors.add(new ErrorResponse.FieldError("reservedOn", ErrorCode.required("예약 날짜")));
+        }
+        if (d.startTime() == null) {
+            errors.add(new ErrorResponse.FieldError("startTime", ErrorCode.required("예약 시간")));
+        }
+        List<Long> types = d.vaccineTypeIds() == null ? List.of() : d.vaccineTypeIds();
+        if ("VACCINE".equals(serviceType)) {
+            // 접종은 종류 1개 이상 · 담당 미용사 없음 (POL-RSV-008 · 014)
+            if (types.isEmpty()) {
+                errors.add(new ErrorResponse.FieldError("vaccineTypeIds", ErrorCode.required("접종 종류")));
+            } else if (!reservations.allSelectableVaccineTypes(types)) {
+                errors.add(invalid("vaccineTypeIds"));
+            }
+            if (d.groomerStaffId() != null) {
+                errors.add(invalid("groomerStaffId"));
+            }
+        } else if ("GROOMING".equals(serviceType)) {
+            if (!types.isEmpty()) {
+                errors.add(invalid("vaccineTypeIds"));
+            }
+            if (d.groomerStaffId() != null && !reservations.isActiveGroomer(d.groomerStaffId())) {
+                errors.add(invalid("groomerStaffId"));
+            }
+        }
+        String memo = d.memo() == null || d.memo().isBlank() ? null : d.memo().strip();
+        if (memo != null && memo.codePointCount(0, memo.length()) > MEMO_MAX) {
+            errors.add(invalid("memo"));
+        }
+        return memo;
+    }
+
+    /** 끝 시각을 계산하고 영업시간 · 겹침을 본다. 그 날짜 '예약됨' 행을 잠근다 */
+    private LocalTime checkTime(String serviceType, String coatCode, LocalDate date, LocalTime start, Long groomer,
+            Long exceptId) {
+        ReservationSettings s = settingsReader.read();
+        LocalTime end = start.plusMinutes(ReservationRules.durationMinutes(s, serviceType, coatCode));
+        // 끝이 자정을 넘어 앞으로 돌면 영업시간 밖이다 (end > start 검사에 걸림)
+        if (!ReservationRules.isBookable(s, date, start, end, clock.now())) {
+            throw new ApiException(ErrorCode.RESERVATION_OUT_OF_HOURS);
+        }
+        List<ReservationRules.Booked> sameDay = reservations.lockBookedOn(date);
+        if (ReservationRules.conflicts(sameDay, serviceType, groomer, start, end, s.vaccinePerSlot(), exceptId)) {
+            throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
+        }
+        return end;
+    }
+
+    private static Long groomerOf(Draft d) {
+        return "GROOMING".equals(d.serviceType()) ? d.groomerStaffId() : null;
+    }
+
+    private static ErrorResponse.FieldError invalid(String field) {
+        return new ErrorResponse.FieldError(field, ErrorCode.VALIDATION_FALLBACK_MESSAGE);
+    }
+
+    private static void throwIfAny(List<ErrorResponse.FieldError> errors) {
+        if (!errors.isEmpty()) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, errors.get(0).message(), List.copyOf(errors));
+        }
+    }
+}
