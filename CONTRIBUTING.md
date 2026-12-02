@@ -66,7 +66,7 @@
 R=DaDaYikSun/CRM
 for l in feat:1d76db fix:d73a4a docs:0075ca chore:cfd3d7 refactor:a2eeef test:fbca04 design:f9a8d4 \
          P1:b60205 P2:d93f0b P3:fef2c0 frontend:7088d6 backend:3b4a80 db:5319e7 infra:0e8a16 \
-         AUTH:c9d3f4 CUS:c9d3f4 SRCH:c9d3f4 VIS:c9d3f4 CYC:c9d3f4 TGT:c9d3f4 CNT:c9d3f4 \
+         AUTH:c9d3f4 CUS:c9d3f4 SRCH:c9d3f4 VIS:c9d3f4 CYC:c9d3f4 TGT:c9d3f4 CNT:c9d3f4 RSV:c9d3f4 \
          DASH:c9d3f4 RPT:c9d3f4 ADM:c9d3f4 COM:c9d3f4 DATA:c9d3f4 blocked:000000 "논의 필요":f7cfd6 v2:ededed; do
   gh label create "${l%%:*}" --color "${l##*:}" --repo $R --force
 done
