@@ -32,8 +32,10 @@ public final class TargetRules {
             return false;
         }
         return switch (tab) {
-            case TODAY -> !c.missed() && !c.dueDate().isAfter(today) && (c.processedToday() || !excludedByContact(c, today));
-            case WEEK -> !c.missed() && !c.dueDate().isAfter(weekEnd) && (c.processedToday() || !excludedByContact(c, today));
+            case TODAY -> !c.missed() && (!c.dueDate().isAfter(today) || requeuedAfterNoShow(c, today))
+                    && (c.processedToday() || !excludedByContact(c, today));
+            case WEEK -> !c.missed() && (!c.dueDate().isAfter(weekEnd) || requeuedAfterNoShow(c, today))
+                    && (c.processedToday() || !excludedByContact(c, today));
             case MISSED -> c.missed() && !waitingNextContact(c, today)
                     && (c.contactState() == ContactState.BOOKED || !CLOSED_FOR_CYCLE.contains(c.contactState()));
         };
@@ -49,6 +51,14 @@ public final class TargetRules {
     /** POL-TGT-005 ~ 009 */
     static boolean excludedByContact(TargetCandidate c, LocalDate today) {
         return waitingNextContact(c, today) || CLOSED_FOR_CYCLE.contains(c.contactState());
+    }
+
+    /**
+     * 노쇼 뒤 다시 연락할 주기 (POL-RSV-010, POL-TGT-007의 예외, #436). 노쇼 표시가 연락 상태 NONE과 다음 연락일을 함께 남긴다
+     * (이 조합은 그때만 생긴다). 다음 연락일이 되면 예정일이 아직 멀어도 오늘 탭에 나온다 (PR #461 CodeRabbit 리뷰)
+     */
+    static boolean requeuedAfterNoShow(TargetCandidate c, LocalDate today) {
+        return c.contactState() == ContactState.NONE && c.nextContactDate() != null && !c.nextContactDate().isAfter(today);
     }
 
     /** 다음 연락 예정일이 오늘 뒤면 그날까지 빠진다 (당일이면 다시 올라옴) */

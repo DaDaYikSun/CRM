@@ -20,7 +20,13 @@ public final class ReservationRules {
     }
 
     /** 이미 잡힌 '예약됨' 예약 한 건 (겹침 검사용) */
-    public record Booked(long reservationId, String serviceType, LocalTime start, LocalTime end, Long groomerStaffId) {
+    public record Booked(long reservationId, String serviceType, LocalTime start, LocalTime end, Long groomerStaffId,
+            long petId) {
+
+        /** 아이를 보지 않는 검사용 */
+        public Booked(long reservationId, String serviceType, LocalTime start, LocalTime end, Long groomerStaffId) {
+            this(reservationId, serviceType, start, end, groomerStaffId, 0L);
+        }
     }
 
     /** 걸리는 시간(분): 접종은 설정값, 미용은 아이 털 유형의 설정값 (POL-RSV-006) */
@@ -62,8 +68,29 @@ public final class ReservationRules {
                 .filter(b -> b.start().isBefore(end) && start.isBefore(b.end()))
                 .toList();
         if ("VACCINE".equals(serviceType)) {
-            return overlapping.size() >= vaccinePerSlot;
+            // 칸마다 그 칸을 차지한 접종 예약 수를 센다: 겹친 예약을 모두 더하면 서로 다른 칸에 있는 두 건도 한 칸으로 세게 된다
+            // (PR #458 CodeRabbit 리뷰, POL-RSV-007 '한 칸에 2마리')
+            for (LocalTime slot = start; slot.isBefore(end); slot = slot.plusMinutes(SLOT_MINUTES)) {
+                LocalTime t = slot;
+                long inSlot = overlapping.stream().filter(b -> !b.start().isAfter(t) && t.isBefore(b.end())).count();
+                if (inSlot >= vaccinePerSlot) {
+                    return true;
+                }
+                if (slot.plusMinutes(SLOT_MINUTES).isBefore(slot)) {
+                    break; // 자정을 넘어 돌면 멈춘다
+                }
+            }
+            return false;
         }
         return groomerStaffId != null && overlapping.stream().anyMatch(b -> groomerStaffId.equals(b.groomerStaffId()));
+    }
+
+    /**
+     * 같은 아이 · 같은 서비스 · 같은 날 '예약됨'이 이미 있는가 (PR #455 · #458 CodeRabbit 리뷰). 하나만 받는다:
+     * 둘이면 그날 방문 기록이 어느 예약을 끝낼지 정할 수 없고 방문 연결(visit_id 유일)이 실패한다 (POL-RSV-012)
+     */
+    public static boolean duplicateForPet(List<Booked> sameDay, long petId, String serviceType, Long exceptId) {
+        return sameDay.stream().anyMatch(b -> b.petId() == petId && b.serviceType().equals(serviceType)
+                && (exceptId == null || b.reservationId() != exceptId));
     }
 }

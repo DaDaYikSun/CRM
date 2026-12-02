@@ -49,7 +49,8 @@ public class JdbcTargetCandidateQuery implements TargetCandidateQuery {
                         LIMIT 1)
               LEFT JOIN staff st ON st.staff_id = lc.created_by
              WHERE s.status = 'OPEN'
-               AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
+               AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL
+                    OR (s.contact_state = 'NONE' AND s.next_contact_date IS NOT NULL))  -- 노쇼 뒤 다시 연락 (#436)
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
