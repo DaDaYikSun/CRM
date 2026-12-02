@@ -35,7 +35,17 @@ export function prevPage(page: number, data: PageData<unknown> | null): number |
   return data ? Math.max(1, Math.min(page - 1, Math.ceil(data.total / data.size))) : page - 1;
 }
 
-/** 정책 4-4 'S-03 누락 탭' 기준 안내 (#415). 일수는 설정값(누락 기준, POL-MISS-001)을 넣는다. 판정 시각은 K20 */
+/** S-03 화면 문구 (정책 4-4). {일수}는 화면이 채운다 */
+export const TARGET_COPY = {
+  /**
+   * 4-4 'S-03 누락 탭 목록 위' (#415). 누락 기준은 주기를 만들 때 복사하므로(POL-MISS-001) 지금 설정값과
+   * 예전 주기의 기준이 다를 수 있음을 같이 적는다 (PR #419 리뷰). 판정 시각은 K20
+   */
+  missedGuide:
+    "예정일에서 누락 기준이 지나도록 그 서비스로 오지 않은 아이입니다. 누락 기준은 지금 {일수}일이고, 기준을 바꾸기 전에 잡힌 예정은 그때 기준으로 봅니다. 매일 0시에 판정합니다.",
+} as const;
+
+/** 누락 탭 기준 안내에 지금 설정값(B-03 누락 기준)을 넣는다 */
 export function missedGuide(missThresholdDays: number): string {
-  return `예정일에서 누락 기준(${missThresholdDays}일)이 지나도록 그 서비스로 오지 않은 아이입니다. 매일 0시에 판정합니다.`;
+  return TARGET_COPY.missedGuide.replace("{일수}", String(missThresholdDays));
 }

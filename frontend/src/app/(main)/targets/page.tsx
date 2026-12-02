@@ -54,8 +54,12 @@ function Targets() {
   // 탭 · 쪽이 바뀌면 이전 줄을 바로 숨긴다. 저장 뒤 다시 부를 때(reload)는 그대로 두어 목록이 깜빡이지 않는다
   const data = lines.data?.shown === shown ? lines.data.result : null;
   const summary = counts.data;
-  // 누락 탭 기준 안내용. 실패하면 안내만 숨긴다 (#415)
-  const settings = useQueryWithRetry(() => fetchSettings(), []);
+  // 누락 탭 기준 안내용이라 누락 탭에서만 부른다. 저장 뒤 목록을 다시 부를 때(reload) 같이 다시 읽어 지금 설정값을 보인다.
+  // 실패하면 안내만 숨긴다 (#415, PR #419 리뷰)
+  const settings = useQueryWithRetry(
+    () => (tab === "missed" ? fetchSettings() : Promise.resolve(null)),
+    [tab, reload],
+  );
   const error = lines.failure;
   const heading = useRef<HTMLHeadingElement>(null);
   // [다시 시도]를 누르면 그 버튼이 사라지므로 포커스를 제목으로 옮겨 잃지 않게 한다 (PR #213 리뷰)

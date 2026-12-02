@@ -47,7 +47,9 @@ describe("prevPage ([이전]이 갈 쪽, #326)", () => {
 
 describe("missedGuide (누락 탭 기준 안내, #415)", () => {
   it("설정한 누락 기준 일수를 넣는다", () => {
-    expect(missedGuide(14)).toBe("예정일에서 누락 기준(14일)이 지나도록 그 서비스로 오지 않은 아이입니다. 매일 0시에 판정합니다.");
-    expect(missedGuide(21)).toContain("누락 기준(21일)");
+    expect(missedGuide(14)).toBe(
+      "예정일에서 누락 기준이 지나도록 그 서비스로 오지 않은 아이입니다. 누락 기준은 지금 14일이고, 기준을 바꾸기 전에 잡힌 예정은 그때 기준으로 봅니다. 매일 0시에 판정합니다.",
+    );
+    expect(missedGuide(21)).toContain("지금 21일");
   });
 });
