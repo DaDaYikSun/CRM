@@ -220,8 +220,9 @@ public class JdbcContactQuery implements ContactQuery {
                 SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until, s.no_answer_count
                   FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
                  WHERE p.guardian_id = :id AND s.status = 'OPEN'
-                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL
-                    OR (s.contact_state IN ('NONE', 'NO_ANSWER') AND s.next_contact_date IS NOT NULL))  -- 노쇼 뒤 다시 연락 · 그 뒤 전화 안 받음 (#436)
+                   -- 같은 집 일괄 적용은 API 설계 3-6 범위만: 이번 주 일요일까지 또는 누락. 노쇼 뒤 다시 올라온 먼 예정은
+                   -- 그 아이를 직접 고를 때만 남긴다 (PR #466 CodeRabbit 리뷰, API 설계 7장 19번)
+                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
                  ORDER BY p.pet_id, s.due_date, s.schedule_id
                    FOR UPDATE OF s
                 """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), (rs, i) -> new HouseholdRule.Schedule(rs.getLong("schedule_id"),
