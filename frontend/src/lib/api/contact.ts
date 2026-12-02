@@ -1,6 +1,7 @@
 // 연락 패널 · 지난 연락 · 결과 저장 API (C13, API 설계 3-6). 공통 호출 함수만 쓴다.
 import type { PageData } from "@/types/common";
 import { api } from "./client";
+import type { ReservationDraft } from "./reservation";
 
 export type ContactResult = "BOOKED" | "NO_ANSWER" | "REFUSED" | "OTHER_HOSPITAL" | "WRONG_NUMBER";
 export type ContactMethod = "PHONE" | "SMS";
@@ -62,6 +63,8 @@ export interface SaveContactInput {
   items: { scheduleId: number; result: ContactResult }[];
   /** 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 남긴다 (FR-CNT-006, #179). 기본 false (POL-CNT-004) */
   applyToHousehold: boolean;
+  /** '예약함'에서 함께 잡는 예약 (#434, 계약 제안 #427). 예약 API(#431) 전에는 보내지 않는다 (RESERVATION_API_READY) */
+  reservations?: ReservationDraft[];
 }
 
 /** 결과별 후속 처리 (C14, #154). mockSms는 2일차로 끝낸 항목이 없거나 수신 동의가 없으면 null */

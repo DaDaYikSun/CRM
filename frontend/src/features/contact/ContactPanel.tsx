@@ -41,6 +41,22 @@ import {
 } from "./contactRules";
 import { ResultButtons } from "./ResultButtons";
 import { SmsPreviewDialog } from "./SmsPreviewDialog";
+import {
+  fetchGroomers,
+  fetchReservationSettings,
+  RESERVATION_API_READY,
+  type Groomer,
+  type ReservationSettings,
+} from "@/lib/api/reservation";
+import { ReservationFields } from "./reservation/ReservationFields";
+import {
+  bookedGroups,
+  EMPTY_RESERVATION,
+  hasIncompleteReservation,
+  toReservationDrafts,
+  type ReservationInput,
+} from "./reservation/reservationDrafts";
+import { nowKstHhmm } from "./reservation/reservationSlots";
 import styles from "./contact.module.css";
 
 // CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
@@ -85,6 +101,10 @@ export function ContactPanel({
   const [memo, setMemo] = useState("");
   // 같은 집 일괄 적용은 기본 꺼 둔다 (POL-CNT-004)
   const [applyToHousehold, setApplyToHousehold] = useState(false);
+  // '예약함'에서 함께 잡는 예약 (#434). RESERVATION_API_READY가 꺼져 있으면 부르지도, 그리지도, 보내지도 않는다
+  const [reservationInputs, setReservationInputs] = useState<Record<string, ReservationInput>>({});
+  const [reservationSettings, setReservationSettings] = useState<ReservationSettings | null>(null);
+  const [groomers, setGroomers] = useState<Groomer[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -130,6 +150,24 @@ export function ContactPanel({
   const pager = historyPager(historyPage, history);
 
   const items = panel?.pets.flatMap((p) => p.items) ?? [];
+
+  useEffect(() => {
+    if (!RESERVATION_API_READY) return;
+    let stale = false;
+    // 못 불러오면 예약 칸을 보이지 않고 지금처럼 '예약함'만 저장한다 (POL-RSV-011)
+    Promise.all([fetchReservationSettings(), fetchGroomers()])
+      .then(([s, g]) => {
+        if (stale) return;
+        setReservationSettings(s);
+        setGroomers(g);
+      })
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, []);
+  const booked = RESERVATION_API_READY && reservationSettings && panel ? bookedGroups(panel.pets, results) : [];
+  const reservationIncomplete = hasIncompleteReservation(booked, reservationInputs);
 
   // 문자 키는 보낼 항목 목록에 묶는다: 목록이 바뀌면 새 키, 같은 목록을 다시 보내면 같은 키 (K15, PR #245 리뷰).
   // 응답을 못 받은 뒤 목록이 바뀌었는데 같은 키로 보내면 서버가 처음 응답만 돌려줘 새 항목이 기록되지 않는다
@@ -215,12 +253,15 @@ export function ContactPanel({
           nextContactDate: nextDate || null,
           items: items.map((i) => ({ scheduleId: i.scheduleId, result: results[i.scheduleId] as ContactResult })),
           applyToHousehold,
+          // 스위치가 꺼져 있으면 칸 자체가 없어 본문이 지금과 같다 (#434)
+          ...(booked.length > 0 ? { reservations: toReservationDrafts(booked, reservationInputs) } : {}),
         },
         idempotencyKey,
       );
       setToast(savedToast(saved.followUp));
       setIdempotencyKey(newIdempotencyKey());
       setResults({});
+      setReservationInputs({});
       setApplyToHousehold(false);
       setNextDate("");
       setNextDateTouched(false);
@@ -322,6 +363,21 @@ export function ContactPanel({
                 )}
               </ul>
 
+              {reservationSettings &&
+                booked.map((group) => (
+                  <ReservationFields
+                    key={group.key}
+                    group={group}
+                    settings={reservationSettings}
+                    groomers={groomers}
+                    today={today}
+                    nowHhmm={nowKstHhmm()}
+                    value={reservationInputs[group.key] ?? EMPTY_RESERVATION}
+                    onChange={(next) => setReservationInputs({ ...reservationInputs, [group.key]: next })}
+                    disabled={saving}
+                  />
+                ))}
+
               <SegmentedControl<ContactMethod>
                 label="연락 방법"
                 options={[
@@ -373,7 +429,7 @@ export function ContactPanel({
 
               {saveError && <Notice tone="danger">{saveError}</Notice>}
               {/* 결과 저장과 문자 보내기는 한쪽이 진행 중이면 다른 쪽을 끈다 (PR #245 리뷰) */}
-              <Button type="submit" size="lg" loading={saving} disabled={smsSending || !canSave(items, results, memo)}>
+              <Button type="submit" size="lg" loading={saving} disabled={smsSending || !canSave(items, results, memo) || reservationIncomplete}>
                 연락 결과 저장
               </Button>
 
