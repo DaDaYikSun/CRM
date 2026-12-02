@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Notice } from "@/components/ui/Notice";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
@@ -85,9 +86,12 @@ export function ReservationModal({
   );
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<SearchItem[]>([]);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [key] = useState(newIdempotencyKey);
+  // 같은 본문이면 같은 키, 본문을 고치면 새 키: 응답만 잃은 뒤 고쳐 다시 저장해도 고친 내용이 빠지지 않는다 (K15, PR #466 CodeRabbit 리뷰)
+  const lastSent = useRef<{ body: string; key: string } | null>(null);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -95,6 +99,7 @@ export function ReservationModal({
 
   // 아이 고르기: 위쪽 바 검색과 같은 미리보기 API (FR-SRCH-001). 무지개다리 아이는 예약할 수 없다 (POL-END-002)
   useEffect(() => {
+    setSearchFailed(false);
     if (mode.kind !== "create" || query.trim() === "") {
       setFound([]);
       return;
@@ -103,13 +108,18 @@ export function ReservationModal({
     const timer = setTimeout(() => {
       searchPreview(query.trim())
         .then((items) => !stale && setFound(items.filter((i) => i.status === "ACTIVE")))
-        .catch(() => !stale && setFound([]));
+        // 실패를 '결과 없음'으로 보이지 않는다: 오류와 [다시 시도] (POL-ERR-001, PR #466 CodeRabbit 리뷰)
+        .catch(() => {
+          if (stale) return;
+          setFound([]);
+          setSearchFailed(true);
+        });
     }, 300);
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [query, mode.kind]);
+  }, [query, mode.kind, searchAttempt]);
 
   const set = (patch: Partial<FormValue>) => setValue((v) => ({ ...v, ...patch }));
   // 미용은 털 유형마다 걸리는 시간이 달라 끝 시각 검사는 서버가 한다 (POL-RSV-006). 여기는 한 칸이 들어가는 시각만
@@ -148,7 +158,14 @@ export function ReservationModal({
       vaccineTypeIds: value.serviceType === "VACCINE" ? value.vaccineTypeIds : [],
       memo: value.memo.trim() || null,
     };
-    void run(() => (mode.kind === "create" ? createReservation(input, key) : updateReservation(mode.line.reservationId, input)));
+    if (mode.kind === "view") {
+      void run(() => updateReservation(mode.line.reservationId, input));
+      return;
+    }
+    const body = JSON.stringify(input);
+    const key = lastSent.current?.body === body ? lastSent.current.key : newIdempotencyKey();
+    lastSent.current = { body, key };
+    void run(() => createReservation(input, key));
   }
 
   const line = mode.kind === "view" ? mode.line : null;
@@ -230,6 +247,7 @@ export function ReservationModal({
                 ) : (
                   <>
                     <TextField label="아이" value={query} onChange={setQuery} />
+                    {searchFailed && <ErrorState onRetry={() => setSearchAttempt((n) => n + 1)} />}
                     {found.length > 0 && (
                       <ul className={styles.found}>
                         {found.map((i) => (

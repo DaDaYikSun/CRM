@@ -30,24 +30,32 @@ import styles from "./reservation.module.css";
 // 화면 이름 · 칸 이름만 쓰고, 안내 문장은 화면 설계 뒤 정책 4-4에 들어오면 더한다 (정책 2-10 머리).
 type View = "DAY" | "WEEK";
 
+/** 예약 없는 날: 정책 4장 표에 없는 빈 상태라 POL-ERR-008 공통 문구 */
+const EMPTY_DAY = "아직 기록이 없습니다.";
+
 export function ReservationScreen({ role }: { role: Role }) {
   const canWrite = role === "ADMIN" || role === "DESK";
-  const today = todayKst();
+  // '확인 필요'(시작 + 30분)가 화면을 그대로 두어도 바뀌게 30초마다 지금 시각을 다시 읽는다 (POL-RSV-010, PR #466 CodeRabbit 리뷰)
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const today = todayKst(now);
   const [date, setDate] = useState(today);
   const [view, setView] = useState<View>("DAY");
   const [filter, setFilter] = useState<ServiceFilter>("ALL");
   const [vaccineTypeId, setVaccineTypeId] = useState("");
   const [reload, setReload] = useState(0);
   const [modal, setModal] = useState<ModalMode | null>(null);
-  const [settings, setSettings] = useState<ReservationSettings | null>(null);
-  const [groomers, setGroomers] = useState<Groomer[]>([]);
-  const [vaccineTypes, setVaccineTypes] = useState<VaccineTypeOption[]>([]);
-
-  useEffect(() => {
-    fetchReservationSettings().then(setSettings).catch(() => setSettings(null));
-    fetchGroomers().then(setGroomers).catch(() => setGroomers([]));
-    fetchVaccineTypes().then(setVaccineTypes).catch(() => setVaccineTypes([]));
-  }, []);
+  // 설정 · 미용사 · 접종 종류는 함께 불러오고, 실패하면 빈 선택지로 숨기지 않고 오류와 [다시 시도]를 보인다 (POL-ERR-001, PR #466 CodeRabbit 리뷰)
+  const options = useQueryWithRetry(
+    () => Promise.all([fetchReservationSettings(), fetchGroomers(), fetchVaccineTypes()]),
+    [],
+  );
+  const settings: ReservationSettings | null = options.data?.[0] ?? null;
+  const groomers: Groomer[] = options.data?.[1] ?? [];
+  const vaccineTypes: VaccineTypeOption[] = options.data?.[2] ?? [];
 
   const range = view === "DAY" ? { start: date, end: date } : weekOf(date);
   const service = filter === "ALL" ? undefined : filter;
@@ -56,7 +64,7 @@ export function ReservationScreen({ role }: { role: Role }) {
     () => getReservations(range.start, range.end, service, typeId),
     [range.start, range.end, service, typeId, reload],
   );
-  const nowHhmm = nowKstHhmm();
+  const nowHhmm = nowKstHhmm(now);
   const days = byDay(lines.data ?? []);
   const step = view === "DAY" ? 1 : 7;
 
@@ -103,6 +111,7 @@ export function ReservationScreen({ role }: { role: Role }) {
         )}
       </div>
 
+      {options.failure && <ErrorState message={options.failure.message} onRetry={options.failure.retry ? options.retry : undefined} />}
       {lines.failure && <ErrorState message={lines.failure.message} onRetry={lines.failure.retry ? lines.retry : undefined} />}
 
       {view === "DAY" && settings && (
@@ -132,7 +141,7 @@ export function ReservationScreen({ role }: { role: Role }) {
               </h2>
               <div className={styles.slotBlocks}>
                 {(days.get(d) ?? []).map(block)}
-                {(days.get(d) ?? []).length === 0 && <p className={styles.empty}>-</p>}
+                {(days.get(d) ?? []).length === 0 && <p className={styles.empty}>{EMPTY_DAY}</p>}
               </div>
             </div>
           ))}

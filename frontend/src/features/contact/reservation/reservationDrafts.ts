@@ -64,3 +64,21 @@ export function toReservationDrafts(groups: BookedGroup[], inputs: Record<string
     ];
   });
 }
+
+/**
+ * 고른 뒤 시간이 지나 오늘 지난 시각이 된 예약 칸 (PR #466 CodeRabbit 리뷰, POL-RSV-021). 보내면 서버가 거절하고
+ * 연락 기록까지 되돌리므로, 저장 전에 그 시간을 비우고 다시 고르게 한다
+ */
+export function staleReservationKeys(
+  groups: BookedGroup[],
+  inputs: Record<string, ReservationInput>,
+  today: string,
+  nowHhmm: string,
+): string[] {
+  return groups
+    .filter((g) => {
+      const v = inputs[g.key];
+      return v !== undefined && v.reservedOn === today && v.startTime !== "" && v.startTime <= nowHhmm;
+    })
+    .map((g) => g.key);
+}
