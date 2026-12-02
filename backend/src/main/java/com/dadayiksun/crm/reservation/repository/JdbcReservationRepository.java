@@ -64,17 +64,18 @@ public class JdbcReservationRepository implements ReservationRepository {
 
     @Override
     public List<Booked> lockBookedOn(LocalDate date) {
-        // FOR UPDATE: 같은 날 예약을 만들거나 옮기는 저장을 한 줄로 세운다. 그날 행이 없어도 idx_reservation_day의
-        // 간격 잠금이 걸려 같은 날 동시 저장 두 건이 둘 다 겹침 검사를 통과하지 않는다 (DB 설계 4-16 아래)
+        // FOR UPDATE: 같은 날 예약을 만들거나 옮기는 저장을 한 줄로 세운다. 그날 '예약됨' 행이 없으면 간격 잠금만 걸리고
+        // 간격 잠금끼리는 함께 잡혀, 같은 날 동시 저장 두 건이 INSERT에서 교착한다. InnoDB가 한쪽을 되돌리므로 두 번 잡히지는
+        // 않고, 되돌린 쪽은 서비스가 RESERVATION_CONFLICT로 바꾼다 (PR #458 CodeRabbit 리뷰, DB 설계 4-16 아래)
         return jdbc.query("""
-                SELECT reservation_id, service_type, start_time, end_time, groomer_staff_id
+                SELECT reservation_id, service_type, start_time, end_time, groomer_staff_id, pet_id
                   FROM reservation
                  WHERE reserved_on = :date AND status = 'BOOKED'
                  FOR UPDATE
                 """, Map.of("date", Date.valueOf(date)),
                 (rs, i) -> new Booked(rs.getLong("reservation_id"), rs.getString("service_type"),
                         rs.getTime("start_time").toLocalTime(), rs.getTime("end_time").toLocalTime(),
-                        nullableLong(rs, "groomer_staff_id")));
+                        nullableLong(rs, "groomer_staff_id"), rs.getLong("pet_id")));
     }
 
     @Override
