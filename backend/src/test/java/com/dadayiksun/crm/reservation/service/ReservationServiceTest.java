@@ -135,6 +135,33 @@ class ReservationServiceTest {
     }
 
     @Test
+    void 메모만_고치면_저장된_끝_시각을_두고_설정이_바뀌어도_그대로() {
+        // 저장 때 60분(11:00~12:00)이었고 지금 설정(장모)은 120분
+        when(repo.lockById(44L)).thenReturn(Optional.of(new ReservationRepository.Current(44L, 12L, "GROOMING", FRI,
+                LocalTime.of(11, 0), LocalTime.of(12, 0), 5L, "BOOKED")));
+
+        LocalTime end = service.update(44L, grooming("11:00", 5L), 3L);
+
+        assertThat(end).isEqualTo(LocalTime.of(12, 0));
+        verify(repo).updateTime(44L, FRI, LocalTime.of(11, 0), LocalTime.of(12, 0), 5L, "엉킴", 3L);
+    }
+
+    @Test
+    void 같은_아이_같은_서비스_같은_날_예약이_있으면_겹침() {
+        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(9, "GROOMING", LocalTime.of(15, 0),
+                LocalTime.of(16, 0), null, 12L)));
+        assertThatThrownBy(() -> service.create(grooming("11:00", 5L), null, 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_CONFLICT));
+    }
+
+    @Test
+    void 같은_날_동시_저장이_교착으로_되돌려지면_500이_아니라_겹침() {
+        when(repo.insert(any())).thenThrow(new org.springframework.dao.DeadlockLoserDataAccessException("deadlock", null));
+        assertThatThrownBy(() -> service.create(grooming("11:00", 5L), null, 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_CONFLICT));
+    }
+
+    @Test
     void 쉬는_요일_설정을_읽는다() {
         assertThat(ReservationSettingsReader.closedDays("SUN")).containsExactly(DayOfWeek.SUNDAY);
         assertThat(ReservationSettingsReader.closedDays("SAT, SUN")).containsExactlyInAnyOrder(DayOfWeek.SATURDAY,
