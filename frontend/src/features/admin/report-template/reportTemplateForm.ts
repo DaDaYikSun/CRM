@@ -20,14 +20,25 @@ export const FOOTER_MAX = 300;
 export const CARE_MAX = 500;
 /** 안내 줄 수 상한 (서버 ReportTemplateService.CARE_MAX_LINES와 같게, A4 한 장, PR #420 리뷰) */
 export const CARE_MAX_LINES = 5;
+/** 감기는 줄도 세려고 한 줄을 50자마다 한 줄로 센다 (서버 CARE_LINE_CHARS와 같게, PR #420 리뷰) */
+export const CARE_LINE_CHARS = 50;
 
-/** 줄 수를 넘으면 정책 4-2 값 형식 오류 문구. 서버도 같은 검사를 한다 */
+/** 서버 Java 정규식 \R과 같은 줄바꿈: CRLF, LF, VT, FF, CR, NEL, LS, PS (PR #420 리뷰) */
+const LINE_BREAK = /\r\n|[\n\u000B\u000C\r\u0085\u2028\u2029]/;
+
+/** 리포트에 보일 줄 수. 줄마다 50자를 한 줄로 센다 (빈 줄도 한 줄). 서버 ReportTemplateService.careLines와 같은 규칙 */
+export function careLines(care: string): number {
+  return care
+    .split(LINE_BREAK)
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil([...line].length / CARE_LINE_CHARS)), 0);
+}
+
+/** 글자 수 · 줄 수를 넘으면 정책 4-2 값 형식 오류 문구. 서버도 같은 검사를 한다 */
 export function careNoteError(form: ReportTemplate): string | undefined {
   const care = form.careNote?.trim() ?? "";
   // 글자 수는 서버(codePointCount)와 같게 코드 포인트로 센다: 이모지도 한 글자 (PR #420 리뷰)
   const tooLong = [...care].length > CARE_MAX;
-  const tooManyLines = care.split(/\r\n|\r|\n/).length > CARE_MAX_LINES;
-  return care !== "" && (tooLong || tooManyLines) ? "입력한 값을 확인해 주세요." : undefined;
+  return care !== "" && (tooLong || careLines(care) > CARE_MAX_LINES) ? "입력한 값을 확인해 주세요." : undefined;
 }
 
 /** 담을 항목 4가지 이름 (FR-ADM-009 · POL-RPT-001 순서) */

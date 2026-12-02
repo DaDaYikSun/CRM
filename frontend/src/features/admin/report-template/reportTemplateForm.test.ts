@@ -10,6 +10,7 @@ import {
   sectionError,
   titleError,
   toInput,
+  careLines,
   careNoteError,
 } from "./reportTemplateForm";
 
@@ -71,9 +72,20 @@ describe("careNoteError (병원 공통 안내 500자 · 5줄까지, PR #420 리�
     expect(careNoteError({ ...base, careNote: Array(5).fill("가").join("\n") })).toBeUndefined();
     expect(careNoteError({ ...base, careNote: Array(6).fill("가").join("\n") })).toBe("입력한 값을 확인해 주세요.");
   });
-  it("글자 수는 서버처럼 코드 포인트로: 이모지 포함 500자는 통과, 501자는 오류", () => {
-    expect(careNoteError({ ...base, careNote: "가".repeat(499) + "🐶" })).toBeUndefined();
-    expect(careNoteError({ ...base, careNote: "가".repeat(500) + "🐶" })).toBe("입력한 값을 확인해 주세요.");
+  it("감기는 줄도 센다: 50자마다 한 줄, 합쳐 5줄까지 (PR #420 리뷰)", () => {
+    expect(careLines("가".repeat(250))).toBe(5);
+    expect(careNoteError({ ...base, careNote: "가".repeat(250) })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: "가".repeat(251) })).toBe("입력한 값을 확인해 주세요.");
+    // 100자 줄 5개 = 10줄 → 오류 (줄바꿈 5줄이어도)
+    expect(careNoteError({ ...base, careNote: Array(5).fill("가".repeat(100)).join("\n") })).toBe("입력한 값을 확인해 주세요.");
+  });
+  it("줄바꿈은 서버 \\R과 같게 U+2028 · CRLF도 센다", () => {
+    expect(careLines(Array(6).fill("가").join("\u2028"))).toBe(6);
+    expect(careLines(Array(5).fill("가").join("\r\n"))).toBe(5);
+  });
+  it("글자는 서버처럼 코드 포인트로 센다: 이모지 포함 250자(5줄)는 통과, 251자는 오류", () => {
+    expect(careNoteError({ ...base, careNote: "가".repeat(249) + "🐶" })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: "가".repeat(250) + "🐶" })).toBe("입력한 값을 확인해 주세요.");
     expect(careNoteError({ ...base, careNote: null })).toBeUndefined();
   });
 });

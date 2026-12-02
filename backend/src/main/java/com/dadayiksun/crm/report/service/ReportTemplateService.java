@@ -38,6 +38,11 @@ public class ReportTemplateService {
     static final int CARE_MAX = 500;
     /** 안내 줄 수 상한. A4 한 장에 들어가게 (POL-RPT-003 고정값, 지난 이력 12줄 · 연락 5줄과 같은 방식, PR #420 리뷰) */
     static final int CARE_MAX_LINES = 5;
+    /**
+     * 화면에서 감기는 줄도 세려고, 한 줄을 이 글자 수마다 한 줄로 센다. A4 본문 폭(186mm) · 9.5pt에 55자 안팎이 들어가
+     * 여유를 두었다 (PR #420 리뷰: 줄바꿈 없이 긴 줄이 감겨 두 장이 되지 않게)
+     */
+    static final int CARE_LINE_CHARS = 50;
     /** 지난 이력 기간은 최근 1년 · 최근 2년 · 전체(null) 셋만 받는다. 그 밖의 개월 수는 서버도 받지 않는다 (POL-RPT-001, #285) */
     static final Set<Integer> HISTORY_MONTHS_CHOICES = Set.of(12, 24);
 
@@ -103,7 +108,7 @@ public class ReportTemplateService {
         }
         String care = form.careNote() == null || form.careNote().isBlank() ? null : form.careNote().strip();
         if (care != null && (care.codePointCount(0, care.length()) > CARE_MAX
-                || care.split("\\R", -1).length > CARE_MAX_LINES)) {
+                || careLines(care) > CARE_MAX_LINES)) {
             errors.add(invalid("careNote"));
         }
         if (!errors.isEmpty()) {
@@ -128,6 +133,16 @@ public class ReportTemplateService {
         m.put("footerNote", t.footerText());
         m.put("careNote", t.careNote());
         return m;
+    }
+
+    /** 리포트에 보일 줄 수: 줄바꿈(\R)으로 나눈 줄마다 50자를 한 줄로 센다 (빈 줄도 한 줄). 화면 careNoteError와 같은 규칙 */
+    static int careLines(String care) {
+        int lines = 0;
+        for (String line : care.split("\\R", -1)) {
+            int chars = line.codePointCount(0, line.length());
+            lines += Math.max(1, (chars + CARE_LINE_CHARS - 1) / CARE_LINE_CHARS);
+        }
+        return lines;
     }
 
     private static void unknownFields(String prefix, Map<String, Object> unknown, List<ErrorResponse.FieldError> errors) {

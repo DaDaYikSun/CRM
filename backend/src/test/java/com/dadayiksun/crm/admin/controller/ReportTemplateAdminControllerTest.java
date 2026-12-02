@@ -215,6 +215,13 @@ class ReportTemplateAdminControllerTest {
         putAs(Role.ADMIN, care501)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields[0].field").value("careNote"));
+        // 감기는 줄도 센다: 50자마다 한 줄, 합쳐 5줄까지 (PR #420 리뷰). 100자 줄 3개 = 6줄 → 400
+        String care3LongLines = "{\"title\":\"제목\",\"sections\":" + ALL_ON
+                + ",\"historyMonths\":12,\"footerNote\":null,\"careNote\":\"" + ("가".repeat(100) + "\\n").repeat(2)
+                + "가".repeat(100) + "\"}";
+        putAs(Role.ADMIN, care3LongLines)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields[0].field").value("careNote"));
         // 줄 수는 5줄까지 (A4 한 장, POL-RPT-003, PR #420 리뷰)
         String care6Lines = "{\"title\":\"제목\",\"sections\":" + ALL_ON
                 + ",\"historyMonths\":12,\"footerNote\":null,\"careNote\":\"" + "가\\n".repeat(5) + "가\"}";
