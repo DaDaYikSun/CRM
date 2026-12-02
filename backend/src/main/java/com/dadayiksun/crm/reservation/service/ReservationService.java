@@ -104,10 +104,13 @@ public class ReservationService implements ReservationCommands {
         Draft fixed = new Draft(cur.petId(), cur.serviceType(), d.vaccineTypeIds(), d.reservedOn(), d.startTime(),
                 d.groomerStaffId(), d.memo());
         // 날짜 · 시작 시각이 그대로면 저장된 끝 시각을 둔다: 메모 · 담당 미용사만 고쳐도 지금 설정으로 끝 시각이 바뀌지 않게
-        // (POL-RSV-006, PR #458 CodeRabbit 리뷰). 겹침은 담당 미용사가 바뀔 수 있어 늘 다시 본다
+        // (POL-RSV-006, PR #458 CodeRabbit 리뷰). 담당 미용사까지 그대로면 차지한 자리가 안 바뀌어 겹침 · 정원도 다시 보지 않는다:
+        // 정원을 줄인 뒤에도 이미 잡힌 예약의 메모 · 접종 종류는 고칠 수 있다 (POL-RSV-006, PR #466 CodeRabbit 리뷰)
         boolean sameTime = d.reservedOn().equals(cur.reservedOn()) && d.startTime().equals(cur.start());
-        LocalTime end = checkTime(cur.serviceType(), pet.coatCode(), cur.petId(), d.reservedOn(), d.startTime(),
-                groomerOf(fixed), reservationId, sameTime ? cur.end() : null);
+        boolean samePlace = sameTime && java.util.Objects.equals(groomerOf(fixed), cur.groomerStaffId());
+        LocalTime end = samePlace ? cur.end()
+                : checkTime(cur.serviceType(), pet.coatCode(), cur.petId(), d.reservedOn(), d.startTime(),
+                        groomerOf(fixed), reservationId, sameTime ? cur.end() : null);
         lockSafe(() -> {
             reservations.updateTime(reservationId, d.reservedOn(), d.startTime(), end, groomerOf(fixed), memo, staffId);
             return null;
@@ -224,7 +227,7 @@ public class ReservationService implements ReservationCommands {
         if (keptEnd == null && !ReservationRules.isBookable(s, date, start, end, clock.now())) {
             throw new ApiException(ErrorCode.RESERVATION_OUT_OF_HOURS);
         }
-        if (ReservationRules.duplicateForPet(sameDay, petId, serviceType, exceptId)
+        if (ReservationRules.duplicateForPet(sameDay, petId, serviceType, start, end, exceptId)
                 || ReservationRules.conflicts(sameDay, serviceType, groomer, start, end, s.vaccinePerSlot(), exceptId)) {
             throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
         }
