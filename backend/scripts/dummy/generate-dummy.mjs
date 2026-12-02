@@ -19,9 +19,9 @@ const OUT_DIR = resolve(HERE, '../../src/main/resources/db/dummy');
 // ---------------------------------------------------------------------
 // 설정
 // ---------------------------------------------------------------------
-// 씨앗: 매뉴얼 목표(누락률 3-4 · 결과별 전환 3-3 · 연락 700~1,300건)를 모두 만족하는 값으로 골랐다 (PR #238 리뷰, #320에서 끝 날짜 2026-11-30 기준으로 다시 고름).
+// 씨앗: 매뉴얼 목표(누락률 3-4 · 결과별 전환 3-3 · 연락 700~1,300건)와 누락 아이 60~100마리를 모두 만족하는 값으로 골랐다 (PR #238 리뷰, #410에서 끝 날짜 2026-12-01 기준으로 다시 고름).
 // 끝 날짜가 바뀌면 같은 씨앗이라도 데이터가 달라진다. 목표에서 벗어나면 DUMMY_SEED로 바꿔 본다 (README '시연 전 다시 넣기')
-const SEED = Number(process.env.DUMMY_SEED ?? 76);
+const SEED = Number(process.env.DUMMY_SEED ?? 25);
 const START = '2025-06-01';           // 데이터 기간 시작 (매뉴얼 2장)
 const CRM_START = seedSetting('CRM_START_DATE'); // CRM 도입일 (매뉴얼 3-4, V2 기본 데이터)
 // 정책 기준값은 기본 데이터(setting)에서 읽는다 (CLAUDE.md 3번)
@@ -47,13 +47,22 @@ const LATE_WITHIN_RATE = 0.15;
 const CONTACT_LATE_SHARE = { VACCINE: 1.0, GROOMING: 0.4 };
 const CONTACT_THIS_WEEK_SHARE = 0.12; // 도입 뒤 제때 올 아이 중 예정일 전에 미리 연락한 비율 (이번 주 탭)
 const REGULAR_GROOMER_MISS_FACTOR = 0.55; // 미용 꼬박꼬박 오는 아이는 접종 누락이 낮다 (가설 3)
+// 심장사상충 · 구충제를 병원에서 꾸준히 받는 아이 비율과, 그 아이들의 주기마다 누락 배수 (한 달 주기라 낮게 두어야 누락이 쌓이지 않는다)
+const PREVENTIVE_SHARE = 0.98;
+const PREVENTIVE_MISS_BASE = 0.03;
+const PREVENTIVE_LATE_BASE = 0.3; // 늦게 오는 일도 드물게: 한 달 주기라 늦은 주기가 오늘 탭을 채우지 않게
+const PREVENTIVE_CONTACT_BASE = 0.7; // 예방약 주기는 많아서 늦은 아이 연락을 일부만 남긴다 (연락 건수 · 결과별 전환 목표, 매뉴얼 3-3)
+// 적재하는 날(끝 날짜 다음 날 = 생성한 날) 오전에 이미 연락한 보호자 비율 (대시보드 '처리한 수', POL-MISS-009)
+const TODAY_DONE_SHARE = 0.35;
 
 // 연락 결과 비율과 전환 목표 (매뉴얼 3-3)
 const RESULT_WEIGHTS = [
   ['BOOKED', 35], ['NO_ANSWER', 30], ['REFUSED', 15], ['OTHER_HOSPITAL', 10], ['WRONG_NUMBER', 10],
 ];
+// 예약함 뒤 기준 안 방문 확률. 예정일 뒤 14일 안에 원래 올 아이(예방약 늦은 주기 등)는 이와 상관없이 전환이 되므로
+// 결과 전환율이 매뉴얼 3-3(80~90%)이 되게 낮게 둔다 (#410에서 0.76 → 0.55)
 const CONVERT_RATE = {
-  BOOKED: 0.76, REFUSED: 0.06, OTHER_HOSPITAL: 0.03, WRONG_NUMBER: 0,
+  BOOKED: 0.55, REFUSED: 0.06, OTHER_HOSPITAL: 0.03, WRONG_NUMBER: 0,
   NO_ANSWER_PHONE: 0.25, NO_ANSWER_SMS: 0.45,
 };
 
@@ -327,20 +336,21 @@ function smsBody(service, p, due, code) {
 // 마지막 연락 결과 (2일차까지 본 결과). 거절 · 다른 병원 · 번호 오류면 연락이 재방문으로 이어지지 않을 때 오지 않는다
 let lastContactResult = null;
 const NOT_COMING = ['REFUSED', 'OTHER_HOSPITAL', 'WRONG_NUMBER'];
+/** 연락 방법과 결과 (매뉴얼 3-3). 문자만 보내고 답이 없으면 결과 null */
+function methodAndResult(o) {
+  if (o.phone_status === 'WRONG') return { method: 'PHONE', result: 'WRONG_NUMBER' };
+  if (o.tag_sms_only) return { method: 'SMS', result: null };
+  const method = o.preferred_contact === 'SMS' && o.sms_agreed ? (chance(0.7) ? 'SMS' : 'PHONE') : 'PHONE';
+  const result = method === 'PHONE' ? weighted(RESULT_WEIGHTS.filter(([r]) => r !== 'WRONG_NUMBER')) : (chance(0.4) ? 'BOOKED' : null);
+  return { method, result };
+}
 function contactFor(p, service, code, due, day) {
   lastContactResult = null;
   const o = p._owner;
   const items = [{ p, code }];
   const groupId = uuid();
   const desk = pick(DESKS);
-  let result;
-  let method;
-  if (o.phone_status === 'WRONG') { method = 'PHONE'; result = 'WRONG_NUMBER'; }
-  else if (o.tag_sms_only) { method = 'SMS'; result = null; }
-  else {
-    method = o.preferred_contact === 'SMS' && o.sms_agreed ? (chance(0.7) ? 'SMS' : 'PHONE') : 'PHONE';
-    result = method === 'PHONE' ? weighted(RESULT_WEIGHTS.filter(([r]) => r !== 'WRONG_NUMBER')) : (chance(0.4) ? 'BOOKED' : null);
-  }
+  const { method, result } = methodAndResult(o);
   const rows = (m, r, d, note) => {
     for (const it of items) {
       cycleContacts.push(contacts.length);
@@ -467,27 +477,30 @@ const BASELINE_FROM = '2024-07-01'; // 등록 뒤 기록은 이날부터 (기간
 const GROOM_CAP = 10; // 매뉴얼 2장: 미용 오는 아이마다 3~10회
 let cycleContacts = []; // 지금 주기에서 만든 연락 행 (전환 기대값 계산용)
 const cycles = []; // { p, service, code, due, visit } 생성 때 기대 누락률을 세는 데 쓴다
+const openAfter = []; // 끝 날짜 뒤 예정의 열린 주기 (cycles에는 없다)
 
 /** 연락 결과로 이번 주기에 기준 안에 오지 않음: 한참 늦게 오거나 안 옴 */
-const notComing = (due) => (chance(0.5) ? addDays(due, randInt(MISS_THRESHOLD_DAYS + 1, 60)) : null);
+// comesBack: 예방약처럼 다음 달에도 오는 아이는 이번 주기만 늦게(기준 밖) 온다
+const notComing = (due, comesBack = false) => (comesBack || chance(0.5) ? addDays(due, randInt(MISS_THRESHOLD_DAYS + 1, 60)) : null);
 
 /**
  * 예정 하나(due)에 대한 실제 방문일을 정한다. 안 오면 null.
  * 도입 뒤 예정은 제때 안 왔으면 연락하고, 연락 결과에 따라 기준(14일) 안에 오게 한다.
  */
-function outcome(p, service, code, due, missBase) {
+// opts: missBase · lateBase · contactBase(누락 · 늦음 · 연락 확률 배수), comesBack(연락 결과로 안 와도 다음 주기엔 옴). simulate opts를 그대로 받는다
+function outcome(p, service, code, due, { missBase = 1, lateBase = 1, contactBase = 1, comesBack = false } = {}) {
   const after = !before(due, CRM_START);
   let missRate = CYCLE_MISS[service][after ? 'after' : 'before'] * missBase;
   if (p._groom === 'REGULAR' && service === 'VACCINE') missRate *= REGULAR_GROOMER_MISS_FACTOR;
   const r = rnd();
   let visit;
   if (r < missRate) visit = chance(0.55) ? addDays(due, randInt(MISS_THRESHOLD_DAYS + 1, 90)) : null; // 누락 (늦게 오거나 안 옴)
-  else if (r < missRate + LATE_WITHIN_RATE) visit = addDays(due, randInt(1, MISS_THRESHOLD_DAYS)); // 늦었지만 기준 안
+  else if (r < missRate + LATE_WITHIN_RATE * lateBase) visit = addDays(due, randInt(1, MISS_THRESHOLD_DAYS)); // 늦었지만 기준 안
   else visit = addDays(due, randInt(-3, 0)); // 제때
 
   // 도입 뒤: 예정일까지 안 왔으면 데스크가 연락 (오늘 탭)
   const notYet = visit === null || before(due, visit);
-  if (after && notYet && canContact(p._owner) && inData(due) && before(due, END) && chance(CONTACT_LATE_SHARE[service])) {
+  if (after && notYet && canContact(p._owner) && inData(due) && before(due, END) && chance(CONTACT_LATE_SHARE[service] * contactBase)) {
     const day = addDays(due, randInt(0, 2));
     // 연락은 그 주기의 방문보다 앞서야 한다. 방문 뒤 연락은 다음 주기에 붙으므로 만들지 않는다 (PR #226 CodeRabbit)
     if (!before(END, day) && !onHold(p, day) && (visit === null || before(day, visit))) {
@@ -495,14 +508,14 @@ function outcome(p, service, code, due, missBase) {
       // 연락이 재방문으로 이어지면 기준 안에 온다. 이어지지 않으면 원래 정해진 대로, 다만 거절 · 다른 병원 · 번호 오류면 기준 안에 오지 않는다
       // (전환 판정 #154는 연락 뒤 기준 안 방문을 전환으로 세므로, 결과별 전환율이 매뉴얼 3-3과 맞게)
       if (chance(conv)) visit = addDays(day, randInt(1, Math.max(1, Math.min(12, diffDays(day, addDays(due, MISS_THRESHOLD_DAYS))))));
-      else if (NOT_COMING.includes(lastContactResult)) visit = notComing(due);
+      else if (NOT_COMING.includes(lastContactResult)) visit = notComing(due, comesBack);
     }
-  } else if (after && !notYet && canContact(p._owner) && inData(due) && chance(CONTACT_THIS_WEEK_SHARE)) {
+  } else if (after && !notYet && canContact(p._owner) && inData(due) && chance(CONTACT_THIS_WEEK_SHARE * contactBase)) {
     // 도입 뒤: 이번 주 탭 — 예정일 전에 미리 연락 (예정일까지 아직 안 온 아이)
     const day = addDays(due, -randInt(1, 5));
     if (inData(day) && before(day, visit) && !onHold(p, day)) {
       const conv = contactFor(p, service, code, due, day); // 제때 올 아이라 방문은 그대로, 거절 · 다른 병원 · 번호 오류만 안 옴
-      if (NOT_COMING.includes(lastContactResult) && !chance(conv)) visit = notComing(due);
+      if (NOT_COMING.includes(lastContactResult) && !chance(conv)) visit = notComing(due, comesBack);
     }
   } else if (!after && notYet && canContact(p._owner) && chance(0.03) && inData(due)) {
     const day = addDays(due, randInt(0, 3));
@@ -551,7 +564,7 @@ function simulate(p, service, code, history, opts = {}) {
       continue;
     }
     cycleContacts = [];
-    let v = opts.forceLate?.(visits, due) ? addDays(due, randInt(MISS_THRESHOLD_DAYS + 20, MISS_THRESHOLD_DAYS + 60)) : outcome(p, service, code, due, opts.missBase ?? 1);
+    let v = opts.forceLate?.(visits, due) ? addDays(due, randInt(MISS_THRESHOLD_DAYS + 20, MISS_THRESHOLD_DAYS + 60)) : outcome(p, service, code, due, opts);
     if (v && (before(END, v) || !alive(p, v))) v = null;
     // 제때(예정일 며칠 전) 방문이 기록 시작일 · 등록일 앞으로 가지 않게. 등록일 전 방문은 적재기가 등록 전 과거 기록으로 넣어 주기가 어긋난다
     const lower = maxDate(floor, p._reg);
@@ -574,6 +587,8 @@ function simulate(p, service, code, history, opts = {}) {
     visits++;
     due = nextDue();
   }
+  // 끝 날짜 뒤가 예정일인 열린 주기 (적재하는 날의 오늘 · 이번 주 탭에 나올 수 있다)
+  if (due && before(END, due)) openAfter.push({ p, service, code, due, visit: null, contacts: [] });
 }
 
 /** 등록 전 과거 기록 (등록할 때 이전 병원 · 수첩에서 옮겨 적은 접종). 계산이 기초접종을 다 채운 것으로 보게 한다 (K24) */
@@ -603,23 +618,26 @@ for (const p of pets) {
     simulate(p, 'VACCINE', code, prior[code]);
   }
 
-  // 심장사상충 · 구충제: 규칙이 있어 모든 아이에게 예정이 생긴다. 병원에서 받는 아이(약 55% · 35%)는 주기대로 오고,
-  // 나머지는 첫 예정부터 오지 않는다 (열린 주기가 판정됨, 주요 접종이 아니라 누락률에는 안 들어감)
-  for (const [code, share] of [['HEARTWORM', 0.55], ['DEWORM', 0.35]]) {
-    const uses = chance(share);
-    simulate(p, 'VACCINE', code, [], uses ? { missBase: 1.0, floor: START } : { stop: () => true });
+  // 심장사상충 · 구충제: 규칙이 있어 모든 아이에게 예정이 생긴다. 대부분 아이(PREVENTIVE_SHARE)는 병원에서 꾸준히 받아
+  // 주기대로 오고(한 달 · 석 달 주기라 주기마다 누락 확률은 낮게), 나머지는 첫 예정부터 오지 않는다 (열린 주기가 판정됨,
+  // 주요 접종이 아니라 누락률에는 안 들어가지만 누락 탭 · 카드에는 나온다)
+  const usesPreventive = chance(PREVENTIVE_SHARE);
+  for (const code of ['HEARTWORM', 'DEWORM']) {
+    simulate(p, 'VACCINE', code, [], usesPreventive ? { missBase: PREVENTIVE_MISS_BASE, lateBase: PREVENTIVE_LATE_BASE, contactBase: PREVENTIVE_CONTACT_BASE, comesBack: true, floor: START } : { stop: () => true });
   }
 
   // 선택 접종 (코로나 장염 · 켄넬코프 · 인플루엔자): 규칙 행은 V5(#207). 그 종류 기록이 있는 아이만 예정이 생긴다 (#204).
-  // 기록은 접종 규칙 표 1-1 · 3장 값(시작 나이, 2회 14일 간격)으로 둔다
+  // 첫 기록은 접종 규칙 표 1-1 · 3장 값(시작 나이, 2회 14일 간격)으로 두고, 그 뒤 추가접종은 주요 접종처럼 주기대로 온다
+  // (기초 2회를 다 맞아야 다음 예정이 1년 뒤라 어른 아이도 2회를 둔다)
   for (const [code, startAge] of [['CORONA', 42], ['KENNEL', 70], ['INFLUENZA', 98]]) {
     if (!chance(p._puppy ? 0.5 : 0.15)) continue;
     let d = p._puppy ? addDays(birth, startAge + randInt(0, 3)) : randDate(maxDate(BASELINE_FROM, p._reg), addDays(END, -30));
+    const doses = [];
     for (let k = 0; k < 2 && !before(END, d) && alive(p, d); k++) {
-      if (!before(d, BASELINE_FROM)) addVaccination(p, code, d);
-      if (!p._puppy) break;
+      if (!before(d, BASELINE_FROM)) { addVaccination(p, code, d); doses.push(d); }
       d = addDays(d, 14 + randInt(0, 3));
     }
+    if (doses.length) simulate(p, 'VACCINE', code, doses);
   }
 
   // 미용: 미용 기록이 있는 아이만 예정이 생긴다 (POL-CYC-002, #338). 첫 방문은 예정 없이 오고, 그 뒤부터 주기를 돈다.
@@ -663,6 +681,52 @@ for (const o of owners.filter((x) => multiOwners.has(x.guardian_id) && canContac
   if (!b) continue;
   siblingContacts.push(contacts.length);
   contacts.push({ ...c, pet_id: b.pet_id });
+}
+
+// 적재하는 날 오전에 이미 한 연락 (대시보드 '오늘 할 일' 처리한 수, POL-MISS-009 · POL-TGT-010).
+// 끝 날짜 다음 날이 생성한 날(한국 시간)일 때만 넣는다. 그날 09:00~10:55 중 생성한 시각보다 이른 연락만 둔다 (미래 기록 없음, #320).
+// 그날 오늘 · 이번 주 탭에 나올 주기(누락 판정 전, 예정일이 이번 주 일요일까지, 이번 주기에 연락이 없던 것)가 있는 보호자 중
+// TODAY_DONE_SHARE만큼을 골라 보호자마다 한 번(한 묶음)에 그 보호자의 대상 항목을 모두 연락한다 (같은 보호자 같은 날 거듭 연락 없음, POL-CNT-006).
+// 전화 안 받음의 2일차는 다음 날이라 넣지 않는다 (POL-TGT-006)
+const LOAD_DAY = addDays(END, 1);
+const NOW_KST = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+const todayContacts = []; // contacts 번호 (기대 전환율 계산용)
+const todayStat = { owners: 0, pets: new Set(), candidates: new Set(), todayTab: new Set(), todayDone: new Set(), dropped: 0 };
+if (LOAD_DAY === NOW_KST.slice(0, 10)) {
+  const weekEnd = addDays(LOAD_DAY, (7 - new Date(toMs(LOAD_DAY)).getUTCDay()) % 7); // 이번 주 일요일 (월~일, POL-TGT-001)
+  const byOwner = new Map();
+  for (const c of [...cycles.filter((x) => x.visit === null), ...openAfter]) {
+    const { p } = c;
+    if (c.contacts.length || p.status === 'RAINBOW' || !canContact(p._owner) || onHold(p, LOAD_DAY)) continue;
+    if (before(addDays(c.due, MISS_THRESHOLD_DAYS), LOAD_DAY) || before(weekEnd, c.due)) continue; // 누락 판정됨 · 다음 주 예정
+    todayStat.candidates.add(p.pet_id);
+    if (!before(LOAD_DAY, c.due)) todayStat.todayTab.add(p.pet_id);
+    if (!byOwner.has(p._owner)) byOwner.set(p._owner, []);
+    byOwner.get(p._owner).push(c);
+  }
+  for (const [o, items] of byOwner) {
+    if (!chance(TODAY_DONE_SHARE)) continue;
+    const groupId = uuid();
+    const desk = pick(DESKS);
+    const { method, result } = methodAndResult(o);
+    const at = time(LOAD_DAY, randInt(9, 10), pick([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]));
+    const talked = method === 'PHONE' && result && result !== 'NO_ANSWER' && result !== 'WRONG_NUMBER' ? (chance(0.85) ? 'SELF' : 'FAMILY') : '';
+    if (at >= NOW_KST) { todayStat.dropped++; continue; } // 생성한 시각 뒤 연락은 미래 기록이다
+    const sms = items.find((c) => c.service === 'VACCINE') ?? items[0]; // 접종 · 미용이 섞이면 접종 문구 (T4)
+    for (const c of items) {
+      todayContacts.push(contacts.length);
+      todayStat.pets.add(c.p.pet_id);
+      if (!before(LOAD_DAY, c.due)) todayStat.todayDone.add(c.p.pet_id);
+      contacts.push({
+        contact_group_id: groupId, guardian_id: o.guardian_id, pet_id: c.p.pet_id, service_type: c.service,
+        vaccine_type_code: c.code ?? '', method, result: result ?? '', is_mock_sms: method === 'SMS' ? 1 : 0,
+        sms_template: method === 'SMS' ? sms.service : '', sms_body: method === 'SMS' ? smsBody(sms.service, sms.p, sms.due, sms.code) : '',
+        talked_with: talked, memo: '', next_contact_date: result === 'NO_ANSWER' ? addDays(LOAD_DAY, 1) : '',
+        contacted_at: at, created_by_login_id: desk,
+      });
+    }
+    todayStat.owners++;
+  }
 }
 
 // 기대 누락률 (POL-MISS-003 · 004, T15): 서비스별, 기간 안에 예정일이 된 주기 중 결과가 정해진 것만, 아이 기준.
@@ -724,7 +788,8 @@ for (const service of ['VACCINE', 'GROOMING']) {
   const stat = {};
   const out = [];
   const afterEnd = [...openAfterEnd.values()].map((rows) => ({ rows, visit: null, visitAt: null, due: END }));
-  for (const c of [...cycles, ...afterEnd]) {
+  const loadDay = todayContacts.map((i) => ({ rows: [contacts[i]], visit: null, visitAt: null, due: END })); // 적재하는 날 연락: 아직 방문 없음
+  for (const c of [...cycles, ...afterEnd, ...loadDay]) {
     // 적재기가 넣는 순서 (DummyTimeline.merge: 시각 → 연락 묶음 → 아이 번호). 같은 시각이면 뒤에 넣은 행이 contact_log_id가 크다
     const ordered = c.rows.sort((p1, p2) => (p1.contacted_at !== p2.contacted_at ? (p1.contacted_at < p2.contacted_at ? -1 : 1)
       : p1.contact_group_id !== p2.contact_group_id ? (p1.contact_group_id < p2.contact_group_id ? -1 : 1) : p1.pet_id - p2.pet_id));
@@ -752,8 +817,9 @@ for (const service of ['VACCINE', 'GROOMING']) {
     const conv = within && rows.length ? rows.reduce((a, b) => (a.contacted_at > b.contacted_at ? a : b)) : null;
     for (const x of rows) {
       if (process.env.DUMMY_CONV_OUT) out.push(`${x.contact_group_id}|${x.method}|${x.result}|${x.pet_id}|${x === conv ? 1 : 0}`);
-      // 대시보드처럼 도입 뒤 연락만, 무지개다리 아이의 연락은 뺀다 (JdbcDashboardMetricsQuery, p.status = 'ACTIVE')
-      if (before(x.contacted_at.slice(0, 10), CRM_START) || petStatus.get(x.pet_id) === 'RAINBOW') continue;
+      // 대시보드처럼 도입 뒤 ~ 끝 날짜 연락만, 무지개다리 아이의 연락은 뺀다 (JdbcDashboardMetricsQuery, p.status = 'ACTIVE').
+      // 적재하는 날 오전 연락은 아직 방문할 틈이 없어 전환 목표(매뉴얼 3-3)에 넣지 않는다 (DUMMY_CONV_OUT에는 있다)
+      if (before(x.contacted_at.slice(0, 10), CRM_START) || before(END, x.contacted_at.slice(0, 10)) || petStatus.get(x.pet_id) === 'RAINBOW') continue;
       const k = (x.result || '(문자만)') + ' ' + x.method;
       stat[k] ??= [0, 0];
       stat[k][0]++;
@@ -762,7 +828,18 @@ for (const service of ['VACCINE', 'GROOMING']) {
   }
   // DUMMY_CONV_OUT=파일 이면 연락 행마다 기대 전환(묶음|방법|결과|아이|0·1)을 써서 적재 뒤 DB와 행 단위로 대조할 수 있다
   if (process.env.DUMMY_CONV_OUT) writeFileSync(process.env.DUMMY_CONV_OUT, out.join(String.fromCharCode(10)));
-  console.log('기대 전환율 (도입 뒤): ' + Object.entries(stat).sort().map(([k, [n, m]]) => `${k} ${Math.round((1000 * m) / n) / 10}% (${m}/${n})`).join(', '));
+  console.log(`기대 전환율 (도입 뒤 ~ ${END}): ` + Object.entries(stat).sort().map(([k, [n, m]]) => `${k} ${Math.round((1000 * m) / n) / 10}% (${m}/${n})`).join(', '));
+}
+// 적재 뒤 누락으로 남는 아이 (열린 주기 중 판정된 것, 모든 종류, 무지개다리 뺌). 예방약 · 선택 접종도 누락 탭에 나온다
+{
+  const missedBy = {};
+  const all = new Set();
+  for (const c of cycles) {
+    if (c.visit !== null || c.p.status === 'RAINBOW' || !before(addDays(c.due, MISS_THRESHOLD_DAYS), JUDGE_DAY)) continue;
+    (missedBy[c.code ?? 'GROOMING'] ??= new Set()).add(c.p.pet_id);
+    all.add(c.p.pet_id);
+  }
+  console.log(`기대 누락 아이 ${all.size}마리: ` + Object.entries(missedBy).sort((a, b) => b[1].size - a[1].size).map(([k, s]) => `${k} ${s.size}`).join(', '));
 }
 // 미용을 다니는 아이만 (1회만 오고 끊긴 아이를 뺀 값, 참고용)
 const groomers = (p) => p._groom && p._groom !== 'FEW';
@@ -808,6 +885,10 @@ const files = {
 for (const [name, [rows, cols]] of Object.entries(files)) {
   writeFileSync(resolve(OUT_DIR, name), csv(rows, cols), 'utf8');
 }
+console.log(LOAD_DAY === NOW_KST.slice(0, 10)
+  ? `적재하는 날(${LOAD_DAY}) 오전 연락: 보호자 ${todayStat.owners}명 · 아이 ${todayStat.pets.size}마리 / 그날 탭 후보(연락 없던 주기) 오늘 ${todayStat.todayTab.size}(그중 연락 ${todayStat.todayDone.size}) · 이번 주 ${todayStat.candidates.size}마리`
+    + (todayStat.dropped ? ` — 생성한 시각(${NOW_KST.slice(11, 16)})보다 늦어 뺀 보호자 ${todayStat.dropped}명: 11시 뒤에 다시 만들면 다 들어간다` : '')
+  : `끝 날짜 다음 날(${LOAD_DAY})이 오늘이 아니라 적재하는 날 오전 연락은 넣지 않았다`);
 console.log(`끝 날짜 ${END}, 씨앗 ${SEED}`);
 console.log(`owners ${owners.length}, pets ${pets.length}, vaccinations ${vac.length}, groomings ${gro.length}, contacts ${con.length}, staff ${staff.length}`);
 console.log('breeds used:', [...new Set(pets.map((p) => p.breed_name))].join(', '));
