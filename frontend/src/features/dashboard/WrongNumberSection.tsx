@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { getWrongNumbers, type WrongNumberLine } from "@/lib/api/dashboard";
@@ -50,6 +51,8 @@ export function WrongNumberSection() {
         <h2 id="wrong-number-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
           번호 오류 보호자 모음
         </h2>
+        {/* 몇 명인지 제목 옆 배지 (디자인 캔버스 S-02, #398) */}
+        {data && data.total > 0 && <Badge tone="danger">{data.total}명</Badge>}
         <p className={styles.note}>{GUIDE}</p>
       </div>
       {error ? (
