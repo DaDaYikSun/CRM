@@ -253,6 +253,7 @@ export function ContactPanel({
       for (const k of stale) cleared[k] = { ...cleared[k], startTime: "" };
       setReservationInputs(cleared);
       setSaveError(RESERVATION_TIME_PASSED);
+      setSaving(false); // requestSave가 켠 저장 중을 풀어야 다시 고를 수 있다 (PR #459 CodeRabbit 리뷰)
       return;
     }
     setSaving(true);
