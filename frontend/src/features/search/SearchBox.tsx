@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { LOAD_FAILED_MESSAGE } from "@/lib/api/client";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { searchPreview, type SearchItem } from "@/lib/api/search";
 import { SearchResultRow } from "./SearchResultRow";
 import { registerHref } from "./registerHref";
@@ -20,6 +20,7 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<SearchItem[]>([]);
   const [done, setDone] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLFormElement>(null);
@@ -45,7 +46,7 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
       stale = true;
       clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, attempt]);
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -58,6 +59,7 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
   function submit(e: FormEvent) {
     e.preventDefault();
     setOpen(true);
+    if (failed) setAttempt((n) => n + 1); // 실패 뒤 Enter는 같은 검색어로 다시 부른다
   }
 
   const show = open && q.trim() !== "" && (failed || done);
@@ -86,9 +88,10 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
       {show && (
         <div className={styles.dropdown} onClick={() => setOpen(false)}>
           {failed ? (
-            <p role="alert" className={styles.error}>
-              {LOAD_FAILED_MESSAGE}
-            </p>
+            // 결과 페이지가 없어진 뒤로 같은 검색어를 다시 부를 곳은 여기뿐이다 (POL-ERR-001, PR #466 CodeRabbit 리뷰)
+            <div onClick={(e) => e.stopPropagation()}>
+              <ErrorState onRetry={() => setAttempt((n) => n + 1)} />
+            </div>
           ) : items.length > 0 ? (
             items.map((it) => <SearchResultRow key={it.petId} item={it} compact />)
           ) : (
