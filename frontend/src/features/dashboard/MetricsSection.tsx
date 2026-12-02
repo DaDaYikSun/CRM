@@ -60,7 +60,7 @@ function ResultBars({ rows }: { rows: ConversionRow[] }) {
             )}
           </span>
           {r.rate === null ? (
-            <span className={styles.resultValue}>{METRICS_COPY.empty}</span>
+            <span className={`${styles.resultValue} ${styles.resultEmpty}`}>{METRICS_COPY.empty}</span>
           ) : (
             <span className={styles.resultValue}>
               <strong>{r.rate}</strong> ({r.fraction})
