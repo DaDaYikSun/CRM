@@ -3,13 +3,13 @@ package com.dadayiksun.crm.reservation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.SQLException;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import com.dadayiksun.crm.support.RealDbTest;
 
@@ -69,18 +69,31 @@ class ReservationSchemaDbTest extends RealDbTest {
         assertThatThrownBy(() -> insert("""
                 INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time, created_by)
                 VALUES (?, ?, 'GROOMING', '2026-12-09', '10:15', '11:15', ?)
-                """, p, g, desk)).isInstanceOf(DataIntegrityViolationException.class);
+                """, p, g, desk)).satisfies(ReservationSchemaDbTest::isCheckViolation);
         // 접종 예약에는 담당 미용사가 없다 (POL-RSV-008)
         assertThatThrownBy(() -> insert("""
                 INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time,
                                          groomer_staff_id, created_by)
                 VALUES (?, ?, 'VACCINE', '2026-12-09', '10:00', '10:30', ?, ?)
-                """, p, g, groomer, desk)).isInstanceOf(DataIntegrityViolationException.class);
+                """, p, g, groomer, desk)).satisfies(ReservationSchemaDbTest::isCheckViolation);
         // 미용 예약은 담당 미용사를 둘 수 있고 끝이 시작보다 늦어야 한다
         assertThat(insert("""
                 INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time,
                                          groomer_staff_id, created_by)
                 VALUES (?, ?, 'GROOMING', '2026-12-09', '11:00', '12:00', ?, ?)
                 """, p, g, groomer, desk)).isPositive();
+    }
+
+    /**
+     * MySQL CHECK 위반(오류 3819)인가. Spring은 이 오류를 무결성 위반으로 분류하지 않아(SQLSTATE HY000) 예외 종류 대신
+     * 원인 체인의 MySQL 오류 코드로 본다 (PR #456 CodeRabbit 리뷰, CI 실패)
+     */
+    private static void isCheckViolation(Throwable e) {
+        Throwable t = e;
+        while (t != null && !(t instanceof SQLException)) {
+            t = t.getCause();
+        }
+        assertThat(t).as("SQLException 원인").isNotNull();
+        assertThat(((SQLException) t).getErrorCode()).isEqualTo(3819);
     }
 }
