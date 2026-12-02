@@ -74,6 +74,7 @@ public class ReservationService implements ReservationCommands {
         String memo = checkFields(d, d.serviceType(), errors);
         throwIfAny(errors);
 
+        lockWrites();
         ReservationRepository.PetInfo pet = reservations.pet(d.petId())
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if ("RAINBOW".equals(pet.status())) {
@@ -92,6 +93,7 @@ public class ReservationService implements ReservationCommands {
     /** 날짜 · 시각 · 담당 미용사 · 메모 · 접종 종류를 고친다. 아이 · 서비스는 바꾸지 않는다 (API 설계 3-11) */
     @Transactional
     public LocalTime update(long reservationId, Draft d, long staffId) {
+        lockWrites(); // 예약 행보다 먼저: 만들기(설정 → 아이 → 날짜 행)와 같은 순서 (PR #459 · #462 CodeRabbit 리뷰)
         ReservationRepository.Current cur = reservations.lockById(reservationId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if (!"BOOKED".equals(cur.status())) {
@@ -270,6 +272,13 @@ public class ReservationService implements ReservationCommands {
         } catch (PessimisticLockingFailureException e) {
             throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
         }
+    }
+
+    private void lockWrites() {
+        lockSafe(() -> {
+            reservations.lockReservationWrites();
+            return null;
+        });
     }
 
     private static Long groomerOf(Draft d) {
