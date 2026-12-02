@@ -116,6 +116,14 @@ function Targets() {
       {tab === "missed" && settings.data && (
         <p className={styles.sortNote}>{missedGuide(settings.data.missThresholdDays)}</p>
       )}
+      {/* 설정만 못 읽었을 때: 목록은 그대로 두고 안내 자리에 공통 조회 실패 + [다시 시도] (POL-ERR-001, PR #419 리뷰) */}
+      {tab === "missed" && settings.failure && (
+        <ErrorState
+          message={settings.failure.message}
+          onRetry={settings.failure.retry ? settings.retry : undefined}
+          retrying={settings.loading}
+        />
+      )}
       {error && (
         <ErrorState message={error.message} onRetry={error.retry ? retry : undefined} />
       )}
