@@ -160,7 +160,9 @@
   color: var(--text-secondary);
   font-size: var(--font-size-12);
   font-weight: var(--font-medium);
-  white-space: nowrap;
+  /* 패널이 열려 목록이 좁아도 라벨 · 날짜 · 배지가 잘리지 않게 줄을 바꾼다 (#394 리뷰) */
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .due {

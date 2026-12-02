@@ -502,7 +502,8 @@ table > .caption {
 }
 
 .axisText {
-  fill: var(--text-faint);
+  /* 캔버스는 #9A9EB5(--text-faint)지만 흰 카드 위 11px 글자 대비가 약 2.65:1이라 4.5:1이 넘는 muted로 (#394 리뷰) */
+  fill: var(--text-muted);
   font-size: var(--font-size-11);
 }
 

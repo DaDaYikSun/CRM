@@ -103,8 +103,10 @@
   background: var(--bg-subtle);
 }
 
+/* 오늘 미용한 줄: 캔버스는 줄 전체 opacity .62지만 12px 글자 대비가 4.5:1 아래로 떨어져(약 2.5:1)
+   글자는 그대로 두고 바탕만 옅게 깐다 (#394 리뷰) */
 .done {
-  opacity: 0.62;
+  background: var(--bg-subtle);
 }
 
 /* 사진 자리 (장식) */
