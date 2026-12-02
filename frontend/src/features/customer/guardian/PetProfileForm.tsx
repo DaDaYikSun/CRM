@@ -9,7 +9,6 @@ import fieldStyles from "@/components/ui/Field.module.css";
 import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
 import { saveFailure } from "@/lib/api/failure";
 import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
-import { VALUE_CHECK_MESSAGE } from "@/features/customer/register/registerRules";
 import {
   fetchBreeds,
   fetchCoatTypes,
@@ -31,7 +30,7 @@ import {
   insuranceToSelect,
   parseWeight,
   patchLanded,
-  photoInvalid,
+  photoProblem,
   registrationNoChange,
 } from "./guardianRules";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
@@ -264,11 +263,12 @@ export function PetProfileForm({
           onChange={(event) => {
             const file = event.target.files?.[0] ?? null;
             photoKey.current = null;
-            // JPG · PNG · 5MB를 먼저 본다. 큰 파일이 연결 끊김(저장 실패 문구)으로 보이지 않게 (POL-REG-007, #322)
-            if (file && photoInvalid(file)) {
+            // JPG · PNG · 50MB를 먼저 본다. 이유별 문구로 사진 칸 아래에 (POL-REG-007, 정책 4-2, #322 · #405)
+            const problem = file ? photoProblem(file) : null;
+            if (problem) {
               event.target.value = "";
               setPhoto(null);
-              setPhotoError(VALUE_CHECK_MESSAGE);
+              setPhotoError(problem);
               return;
             }
             setPhoto(file);

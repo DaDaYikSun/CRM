@@ -3,7 +3,9 @@ import {
   buildGuardianPatch,
   formatPhone,
   patchLanded,
-  photoInvalid,
+  PHOTO_FORMAT_MESSAGE,
+  PHOTO_SIZE_MESSAGE,
+  photoProblem,
   PHOTO_UPLOAD_FAILED,
   guardianFormErrors,
   holdLabel,
@@ -97,13 +99,16 @@ describe("사진 먼저 막기 (#322, POL-REG-007)", () => {
     expect(PHOTO_UPLOAD_FAILED).toBe("아이 정보는 저장했습니다. 사진은 올리지 못했습니다. 사진을 다시 골라 저장해 주세요.");
   });
 
-  it("JPG · PNG 5MB까지만 통과", () => {
+  it("JPG · PNG 50MB까지만 통과, 안 되면 이유별 문구 (정책 4-2, #405)", () => {
     const MB = 1024 * 1024;
-    expect(photoInvalid({ type: "image/jpeg", size: 5 * MB })).toBe(false);
-    expect(photoInvalid({ type: "image/png", size: 1 })).toBe(false);
-    expect(photoInvalid({ type: "image/png", size: 5 * MB + 1 })).toBe(true);
-    expect(photoInvalid({ type: "image/gif", size: 1 })).toBe(true);
-    expect(photoInvalid({ type: "image/svg+xml", size: 1 })).toBe(true);
+    expect(photoProblem({ type: "image/jpeg", size: 50 * MB })).toBeNull();
+    expect(photoProblem({ type: "image/png", size: 1 })).toBeNull();
+    expect(photoProblem({ type: "image/png", size: 50 * MB + 1 })).toBe(PHOTO_SIZE_MESSAGE);
+    expect(photoProblem({ type: "image/heic", size: 1 })).toBe(PHOTO_FORMAT_MESSAGE);
+    expect(photoProblem({ type: "image/gif", size: 1 })).toBe(PHOTO_FORMAT_MESSAGE);
+    expect(photoProblem({ type: "image/svg+xml", size: 1 })).toBe(PHOTO_FORMAT_MESSAGE);
+    expect(PHOTO_FORMAT_MESSAGE).toBe("JPG 또는 PNG 사진만 올릴 수 있습니다.");
+    expect(PHOTO_SIZE_MESSAGE).toBe("사진은 50MB까지 올릴 수 있습니다.");
   });
 
   it("응답을 잃은 저장이 들어갔는지는 다시 읽은 값으로 본다", () => {
