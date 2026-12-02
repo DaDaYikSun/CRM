@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-20);
+  gap: var(--spacing-24);
 }
 
 .header {
@@ -18,13 +18,15 @@
 }
 
 .guide {
-  margin: var(--spacing-6) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--font-size-14);
+  margin: var(--spacing-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-13);
 }
 
+/* 디자인 캔버스 카드 (#394) */
 .card {
   overflow-x: auto;
+  padding: var(--spacing-8) var(--spacing-20);
   background: var(--bg-surface);
   border-radius: var(--radius-18);
   box-shadow: var(--shadow-card);
@@ -38,21 +40,33 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-14);
+  font-size: var(--font-size-13);
 }
 
 .table th,
 .table td {
-  padding: var(--spacing-12) var(--spacing-16);
-  border-bottom: 1px solid var(--border-default);
+  padding: var(--spacing-10) var(--spacing-8);
+  border-bottom: 1px solid var(--bg-subtle);
   text-align: left;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .table th {
+  padding-top: var(--spacing-8);
+  padding-bottom: var(--spacing-8);
+  border-bottom-color: var(--border-default);
   color: var(--text-muted);
-  font-size: var(--font-size-13);
   font-weight: var(--font-medium);
+}
+
+.table tbody tr:hover td {
+  background: var(--bg-subtle);
+}
+
+/* 이름 칸은 굵게 (캔버스 직원 표) */
+.table td:first-child {
+  font-weight: var(--font-semibold);
 }
 
 .table tr:last-child td {
@@ -65,11 +79,13 @@
 
 .roleSelect {
   min-height: var(--control-height-sm);
-  padding: 0 var(--spacing-8);
+  padding: 0 var(--spacing-10);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-10);
   background: var(--bg-surface);
+  color: var(--text-primary);
   font: inherit;
+  font-size: var(--font-size-14);
 }
 
 .backdrop {
@@ -84,7 +100,7 @@
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-16);
+  gap: var(--spacing-14);
   width: min(440px, calc(100vw - var(--spacing-40)));
   padding: var(--spacing-24);
   background: var(--bg-surface);
@@ -109,9 +125,12 @@
   padding: var(--spacing-14);
   border-radius: var(--radius-10);
   background: var(--bg-subtle);
+  color: var(--text-link);
   font-family: ui-monospace, monospace;
-  font-size: var(--font-size-20);
-  letter-spacing: 0.08em;
+  font-size: var(--font-size-22);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
   text-align: center;
   user-select: all;
 }

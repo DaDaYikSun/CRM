@@ -1,8 +1,8 @@
-/* B-02 주기 규칙 · B-03 기준값 (#175). 표 모양은 B-01 직원 관리와 같다 */
+/* B-02 주기 규칙 · B-03 기준값 (#175). 표 모양은 B-01 직원 관리와 같다. 모양은 디자인 캔버스 Admin (#394) */
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-20);
+  gap: var(--spacing-24);
 }
 
 .title {
@@ -19,41 +19,70 @@
 
 .sectionTitle {
   margin: 0;
-  font-size: var(--font-size-18);
+  font-size: var(--font-size-16);
   font-weight: var(--font-bold);
 }
 
 .guide {
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--font-size-14);
+  font-size: var(--font-size-13);
 }
 
+/* 디자인 캔버스 카드: 흰 바탕 · 테두리 없음 · 모서리 18 · 그림자 (#394) */
 .card {
   overflow-x: auto;
+  padding: var(--spacing-8) var(--spacing-20);
   background: var(--bg-surface);
   border-radius: var(--radius-18);
   box-shadow: var(--shadow-card);
 }
 
+/* 제목 · 안내 · 표 · 버튼을 한 카드에 담는 묶음 (디자인 캔버스 .card, #394) */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-14);
+  min-width: 0;
+  padding: var(--spacing-20);
+  background: var(--bg-surface);
+  border-radius: var(--radius-18);
+  box-shadow: var(--shadow-card);
+}
+
+/* 카드 안의 표 · 칸 묶음은 다시 카드를 그리지 않는다 */
+.panel .card {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-14);
+  font-size: var(--font-size-13);
 }
 
 .table th,
 .table td {
-  padding: var(--spacing-12) var(--spacing-16);
-  border-bottom: 1px solid var(--border-default);
+  padding: var(--spacing-10) var(--spacing-8);
+  border-bottom: 1px solid var(--bg-subtle);
   text-align: left;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .table th {
+  padding-top: var(--spacing-8);
+  padding-bottom: var(--spacing-8);
+  border-bottom-color: var(--border-default);
   color: var(--text-muted);
-  font-size: var(--font-size-13);
   font-weight: var(--font-medium);
+}
+
+.table tbody tr:hover td {
+  background: var(--bg-subtle);
 }
 
 .table tr:last-child td {
@@ -61,27 +90,32 @@
 }
 
 .typeRow td {
-  background: var(--bg-subtle, transparent);
-  font-weight: var(--font-medium);
+  background: var(--bg-subtle);
+  font-weight: var(--font-semibold);
 }
 
 .number {
   width: 6rem;
   min-height: var(--control-height-sm);
-  padding: 0 var(--spacing-8);
+  padding: 0 var(--spacing-10);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-10);
   background: var(--bg-surface);
+  color: var(--text-primary);
   font: inherit;
+  font-size: var(--font-size-14);
 }
 
 .number[aria-invalid="true"] {
-  border-color: var(--color-danger, #d93025);
+  border-color: var(--border-error);
+  background: var(--bg-danger-soft);
 }
 
 .footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-12);
 }
 
 .fields {
@@ -91,31 +125,37 @@
   padding: var(--spacing-20);
 }
 
+.panel .fields {
+  padding: 0;
+}
+
 /* 규칙 근거 메모 (vaccine_rule.note). 표가 넓어지지 않게 줄을 바꾼다 */
 .note {
   display: block;
   max-width: 16rem;
-  margin-top: var(--spacing-4, 4px);
+  margin-top: var(--spacing-4);
   color: var(--text-muted);
-  font-size: var(--font-size-12, 12px);
+  font-size: var(--font-size-12);
   white-space: normal;
 }
 
 /* B-03 선택지 · B-06 변경 이력 (#182) */
 .subTitle {
   margin: var(--spacing-8) 0 0;
-  font-size: var(--font-size-16, 16px);
-  font-weight: var(--font-medium);
+  font-size: var(--font-size-13);
+  font-weight: var(--font-semibold);
 }
 
 .text {
   min-width: 8rem;
   min-height: var(--control-height-sm);
-  padding: 0 var(--spacing-8);
+  padding: 0 var(--spacing-10);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-10);
   background: var(--bg-surface);
+  color: var(--text-primary);
   font: inherit;
+  font-size: var(--font-size-14);
 }
 
 .addRow {
@@ -152,7 +192,7 @@
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-16);
+  gap: var(--spacing-14);
   width: min(440px, calc(100vw - var(--spacing-40)));
   /* 확대해서 화면이 낮아져도 [취소] · [저장]까지 스크롤로 닿게 */
   max-height: calc(100vh - var(--spacing-40));

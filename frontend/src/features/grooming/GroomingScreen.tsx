@@ -103,7 +103,7 @@ export function GroomingScreen({ role }: { role: Role }) {
 
   return (
     <div className={selected !== null ? styles.split : undefined}>
-      <section aria-label={GROOMING_COPY.listTitle}>
+      <section className={styles.listCol} aria-label={GROOMING_COPY.listTitle}>
         <h1 ref={heading} tabIndex={-1}>
           {GROOMING_COPY.title}
         </h1>
@@ -136,9 +136,10 @@ export function GroomingScreen({ role }: { role: Role }) {
                       aria-pressed={selected === line.petId}
                       onClick={() => setSelected(line.petId)}
                     >
+                      <span className={styles.avatar} aria-hidden="true" />
                       <span className={styles.rowMain}>
-                        <strong>{line.petName}</strong>
-                        <span className={styles.meta}>
+                        <strong className={styles.rowName}>{line.petName}</strong>
+                        <span className={`${styles.meta} ${styles.rowMeta}`}>
                           {line.breedName} · {line.coatTypeName} · {ageLabel(line.birthDate, today)} · {line.guardianName} ({line.phoneLast4})
                         </span>
                       </span>

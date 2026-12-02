@@ -78,12 +78,18 @@ function Targets() {
   // 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 [이전]은 남긴다. 전체 수는 data가 있을 때만 (#326)
   const prev = prevPage(page, data);
 
-  const list = (
-    <section>
-      <h1 ref={heading} tabIndex={-1}>
+  // 제목 · 안내는 목록 카드 위에 두고, 탭 · 줄 · 쪽 넘김은 한 카드에 담는다 (디자인 캔버스, #394)
+  const title = (
+    <div>
+      <h1 ref={heading} tabIndex={-1} className={styles.title}>
         연락 대상
       </h1>
       <PageGuide screen="S-03" />
+    </div>
+  );
+
+  const list = (
+    <section className={styles.card}>
       <nav className={styles.tabs} aria-label="연락 대상 탭">
         {TABS.map((t) => {
           const count = tabCount(summary, t.value);
@@ -123,27 +129,44 @@ function Targets() {
       {/* 범위 밖 쪽 · 조회 실패 · 전체 0건이어도 2쪽 이상이면 [이전]을 남긴다 (#326) */}
       {(prev !== null || (data !== null && data.total > 0)) && (
         <nav className={styles.pager} aria-label="페이지">
-          {data && data.total > 0 && <span>{pagerSummary(data)}</span>}
-          {prev !== null && <Link href={href(tab, prev)}>이전</Link>}
-          {data && hasRows && data.page * data.size < data.total && <Link href={href(tab, data.page + 1)}>다음</Link>}
+          {data && data.total > 0 && <span className={styles.pagerSummary}>{pagerSummary(data)}</span>}
+          {prev !== null && (
+            <Link href={href(tab, prev)} className={styles.pageLink}>
+              이전
+            </Link>
+          )}
+          {data && hasRows && data.page * data.size < data.total && (
+            <Link href={href(tab, data.page + 1)} className={styles.pageLink}>
+              다음
+            </Link>
+          )}
         </nav>
       )}
     </section>
   );
 
-  if (selected === null) return list;
+  if (selected === null)
+    return (
+      <div className={styles.page}>
+        {title}
+        {list}
+      </div>
+    );
   return (
-    <div className={contactStyles.split}>
-      {list}
-      {/* key: 보호자가 바뀌면 패널을 새로 만들어 이전 보호자의 정보 · 입력 · 늦게 끝난 저장이 섞이지 않게 한다 */}
-      <ContactPanel
-        key={selected}
-        guardianId={selected}
-        onSaved={() => setReload((n) => n + 1)}
-        onClose={() => select(null)}
-        onDirtyChange={setPanelDirty}
-      />
-      {leaveDialog}
+    <div className={styles.page}>
+      {title}
+      <div className={contactStyles.split}>
+        {list}
+        {/* key: 보호자가 바뀌면 패널을 새로 만들어 이전 보호자의 정보 · 입력 · 늦게 끝난 저장이 섞이지 않게 한다 */}
+        <ContactPanel
+          key={selected}
+          guardianId={selected}
+          onSaved={() => setReload((n) => n + 1)}
+          onClose={() => select(null)}
+          onDirtyChange={setPanelDirty}
+        />
+        {leaveDialog}
+      </div>
     </div>
   );
 }

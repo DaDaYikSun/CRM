@@ -1,11 +1,11 @@
 // S-02 재방문율 추이 꺾은선 · 방문 분포 막대의 좌표 계산 (FR-DASH-007 · 008, #185). 그래프 라이브러리 없이 SVG로 그린다 (#185 결정).
 import type { Ratio, TrendWeek, VisitBuckets } from "@/lib/api/dashboard";
 
-/** 꺾은선 세 줄. 이름은 지표 카드(metrics.ts)와 같다. 목표선은 없다 (FR-DASH-007) */
+/** 꺾은선 세 줄. 이름은 지표 카드(metrics.ts)와 같다. 목표선은 없다 (FR-DASH-007). 색은 디자인 캔버스 Main (#394) */
 export const TREND_SERIES = [
-  { key: "vaccineRevisit", label: "접종 재방문율 (주요 접종)", color: "var(--peri-600)" },
-  { key: "groomingRevisit", label: "미용 재방문율", color: "var(--peri-400)" },
-  { key: "vaccineMiss", label: "접종 누락률 (주요 접종)", color: "var(--peri-300)", dashed: true },
+  { key: "vaccineRevisit", label: "접종 재방문율 (주요 접종)", color: "var(--action-primary)" },
+  { key: "groomingRevisit", label: "미용 재방문율", color: "var(--chart-secondary)" },
+  { key: "vaccineMiss", label: "접종 누락률 (주요 접종)", color: "var(--red-500)", dashed: true },
 ] as const satisfies readonly { key: keyof Omit<TrendWeek, "weekStart">; label: string; color: string; dashed?: boolean }[];
 
 /** 막대 네 칸. 이름은 FR-DASH-008 그대로 */

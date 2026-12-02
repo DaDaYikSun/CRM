@@ -68,6 +68,7 @@ export function GroomingPanel({ petId, role, onSaved }: { petId: number; role: R
     <aside className={styles.panel} aria-label="선택한 아이">
       {error && <ErrorState message={error.message} onRetry={error.retry ? () => setAttempt((n) => n + 1) : undefined} />}
       <div className={styles.panelHead}>
+        <span className={styles.avatarLg} aria-hidden="true" />
         <h2 className={styles.panelTitle}>
           <Link href={`/pets/${pet.petId}`}>{pet.name}</Link>
         </h2>

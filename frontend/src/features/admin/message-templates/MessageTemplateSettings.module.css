@@ -1,4 +1,9 @@
-/* B-04 문자 문구 · 병원 정보 (#180, 화면 설계 SCR-B04-02). 카드 · 제목은 AdminForm.module.css를 같이 쓴다 */
+/* B-04 문자 문구 · 병원 정보 (#180, 화면 설계 SCR-B04-02). 카드 · 제목은 AdminForm.module.css를 같이 쓴다.
+   모양은 디자인 캔버스 Admin '문자 문구' (#394): 왼쪽 문구 · 넣기 버튼, 오른쪽 말풍선 미리보기 */
+.stack {
+  gap: var(--spacing-20);
+}
+
 .cardHead {
   display: flex;
   flex-wrap: wrap;
@@ -7,42 +12,81 @@
   gap: var(--spacing-8);
 }
 
+/* 병원 이름 · 전화번호를 한 줄에 둘 (캔버스 grid auto-fit 240px) */
+.hospital {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--spacing-12);
+  max-width: none;
+}
+
 .template {
   display: grid;
-  gap: var(--spacing-12);
-  max-width: 48rem;
-  padding: var(--spacing-20);
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 360px);
+  column-gap: var(--spacing-20);
+  row-gap: var(--spacing-8);
+  align-items: start;
+}
+
+.bodyField {
+  grid-column: 1;
 }
 
 .body {
   min-height: 6rem;
-  padding: var(--spacing-8);
+  padding: var(--spacing-10) var(--spacing-12);
+  line-height: var(--line-height);
   resize: vertical;
 }
 
 .tokens {
+  grid-column: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-8);
+  gap: var(--spacing-6);
+}
+
+.note {
+  grid-column: 1;
 }
 
 .preview {
-  padding: var(--spacing-12) var(--spacing-16);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-10);
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
 }
 
 .previewHead {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: var(--spacing-8);
-  margin: 0 0 var(--spacing-8);
+  margin: 0;
   color: var(--text-muted);
-  font-size: var(--font-size-13);
+  font-size: var(--font-size-12);
 }
 
+/* 문자 말풍선 (캔버스 .bubble) */
 .previewBody {
   margin: 0;
+  padding: var(--spacing-12) var(--spacing-14);
+  border-radius: var(--radius-18) var(--radius-14) var(--radius-14) var(--radius-6);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height);
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+@media (max-width: 1100px) {
+  .template {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview {
+    grid-column: 1;
+    grid-row: auto;
+  }
 }

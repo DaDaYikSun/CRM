@@ -44,24 +44,32 @@
 }
 
 .header {
-  border-bottom: 2px solid var(--navy-900);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2mm 6mm;
+  border-bottom: 3px solid var(--peri-200);
   padding-bottom: 3mm;
 }
 
 .hospital {
   margin: 0;
-  font-weight: var(--font-semibold);
+  color: var(--text-link);
+  font-weight: var(--font-bold);
 }
 
 .title {
-  margin: 1mm 0;
-  font-size: 16pt;
+  margin: 0.5mm 0 0;
+  font-size: 18pt;
   font-weight: var(--font-bold);
+  letter-spacing: -0.02em;
 }
 
 .meta {
   margin: 0;
   color: var(--text-secondary);
+  text-align: right;
 }
 
 .section {
@@ -74,21 +82,31 @@
   font-weight: var(--font-bold);
 }
 
+/* 아이 정보: 캔버스처럼 옅은 바탕 칸 4개 (모서리 10) */
 .info {
   display: grid;
-  grid-template-columns: 30mm 1fr;
-  gap: 1mm 4mm;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2.5mm;
   margin: 0;
 }
 
+.tile {
+  padding: 2mm 3mm;
+  border-radius: var(--radius-10);
+  background: var(--bg-subtle);
+}
+
 .info dt {
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  font-size: 8.5pt;
 }
 
 .info dd {
   margin: 0;
+  font-weight: var(--font-semibold);
 }
 
+/* 표: 캔버스 .tb (머리 글자 파랑 · 아래 1.5px 파란 줄) */
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -97,12 +115,30 @@
 .table th,
 .table td {
   padding: 0.5mm 2mm;
-  border-bottom: 1px solid var(--border-default);
   text-align: left;
+  vertical-align: top;
 }
 
 .table th {
-  background: var(--bg-subtle);
+  padding-top: 1mm;
+  padding-bottom: 1mm;
+  border-bottom: 1.5px solid var(--action-primary);
+  color: var(--text-link);
+  font-size: 8.5pt;
+  font-weight: var(--font-bold);
+}
+
+.table td {
+  border-bottom: 1px solid var(--border-default);
+}
+
+.strong {
+  font-weight: var(--font-semibold);
+}
+
+/* 지난 예정일 상태 (캔버스: 노랑 글자) */
+.pastDue {
+  color: var(--status-warning-text);
   font-weight: var(--font-semibold);
 }
 
@@ -117,6 +153,10 @@
 }
 
 .footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 4mm;
   margin-top: auto;
   padding-top: 3mm;
   border-top: 1px solid var(--border-default);
@@ -128,8 +168,10 @@
 }
 
 .hospitalPhone {
+  margin-left: auto;
   font-weight: var(--font-semibold);
   color: var(--navy-900);
+  white-space: nowrap;
 }
 
 /* 인쇄: 용지 A4 세로, 여백은 .sheet 안쪽 여백(12mm)이 맡는다. 안내 · [출력] 줄은 찍지 않는다 (정책 4-4 '인쇄에는 나오지 않음') */

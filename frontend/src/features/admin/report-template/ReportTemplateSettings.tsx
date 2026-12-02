@@ -97,7 +97,7 @@ export function ReportTemplateSettings() {
       </div>
 
       <div className={styles.layout}>
-        <form className={adminStyles.section} onSubmit={(e) => void submit(e)} noValidate>
+        <form className={`${adminStyles.section} ${adminStyles.panel}`} onSubmit={(e) => void submit(e)} noValidate>
           {saveFailure && <Notice tone="danger">{saveFailure.message}</Notice>}
           <div className={`${adminStyles.card} ${adminStyles.fields}`}>
             <div className={styles.titleRow}>

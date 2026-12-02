@@ -95,37 +95,39 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
             onCancel={() => { setEditing(false); load(); }} // 프로필만 저장되고 사진이 실패한 뒤 [취소]해도 카드가 서버 값과 같게 (#322)
           />
         ) : (
-          <>
+          <div className={styles.profile}>
             {photoUrl && (
               // 수정 폼과 같이 로그인 쿠키로 받는 주소라 next/image 최적화를 거치지 않는다 (FR-CUS-004, #377)
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrl} alt={`${pet.name} 사진`} className={styles.photo}
                 onError={() => setFailedPhotoUrl(photoUrl)} />
             )}
-            <div className={styles.head}>
-              <h1 className={styles.title}>{pet.name}</h1>
-              <Badge tone={rainbow ? "neutral" : "success"}>{rainbow ? PET_COPY.rainbow : PET_COPY.active}</Badge>
-              {pet.birthDateEstimated && <Badge>{PET_COPY.birthEstimated}</Badge>}
-              {heldUntil && <Badge tone="warning">연락 보류</Badge>}
-              {heldUntil && <span className={styles.meta}>{holdLabel(heldUntil)}</span>}
-              {!groomer && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>수정</Button>}
+            <div className={styles.profileInfo}>
+              <div className={styles.head}>
+                <h1 className={styles.title}>{pet.name}</h1>
+                <Badge tone={rainbow ? "neutral" : "success"}>{rainbow ? PET_COPY.rainbow : PET_COPY.active}</Badge>
+                {pet.birthDateEstimated && <Badge>{PET_COPY.birthEstimated}</Badge>}
+                {heldUntil && <Badge tone="warning">연락 보류</Badge>}
+                {heldUntil && <span className={styles.meta}>{holdLabel(heldUntil)}</span>}
+                {!groomer && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>수정</Button>}
+              </div>
+              <p className={styles.meta}>
+                {pet.birthDate} ({ageLabel(pet.birthDate)}) · {pet.breed.name} · {pet.coatType.name}
+              </p>
+              {/* 선택 항목 (FR-CUS-004, SCR-S07-02 프로필 카드: 체중 · 등록번호 · 펫보험). 빈 칸은 '-' */}
+              <p className={styles.meta}>
+                체중 {pet.weightKg === null ? "-" : `${pet.weightKg}kg`} · 등록번호 {pet.registrationNo ?? "-"} · 펫보험{" "}
+                {insuranceLabel(pet.hasPetInsurance)}
+              </p>
+              <div className={styles.row}>
+                {groomer ? guardian.name : <Link href={`/guardians/${guardian.guardianId}`}>{guardian.name}</Link>}
+                <span>번호 뒤 4자리 {guardian.phoneLast4}</span>
+                {guardian.tags.map((t) => (
+                  <CautionTag key={t} label={TAG_LABELS[t]} severe={t === SEVERE_TAG} />
+                ))}
+              </div>
             </div>
-            <p className={styles.meta}>
-              {pet.birthDate} ({ageLabel(pet.birthDate)}) · {pet.breed.name} · {pet.coatType.name}
-            </p>
-            {/* 선택 항목 (FR-CUS-004, SCR-S07-02 프로필 카드: 체중 · 등록번호 · 펫보험). 빈 칸은 '-' */}
-            <p className={styles.meta}>
-              체중 {pet.weightKg === null ? "-" : `${pet.weightKg}kg`} · 등록번호 {pet.registrationNo ?? "-"} · 펫보험{" "}
-              {insuranceLabel(pet.hasPetInsurance)}
-            </p>
-            <div className={styles.row}>
-              {groomer ? guardian.name : <Link href={`/guardians/${guardian.guardianId}`}>{guardian.name}</Link>}
-              <span className={styles.meta}>번호 뒤 4자리 {guardian.phoneLast4}</span>
-              {guardian.tags.map((t) => (
-                <CautionTag key={t} label={TAG_LABELS[t]} severe={t === SEVERE_TAG} />
-              ))}
-            </div>
-          </>
+          </div>
         )}
       </section>
 
@@ -133,14 +135,14 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       {/* [일정 요약 리포트]는 S-10 새 탭 (SCR-S07-07, #177). 미용사에게 숨기고 서버도 403 (POL-ACC-011). 무지개다리 아이도 숨기고 서버도 409 (POL-END-002, #277) */}
       {!rainbow && (
         <div className={styles.actions}>
-          {!groomer && <Button variant="secondary" onClick={() => setVisitModal("VACCINE")}>접종 기록</Button>}
-          <Button variant="secondary" onClick={() => setVisitModal("GROOMING")}>미용 기록</Button>
+          {!groomer && <Button onClick={() => setVisitModal("VACCINE")}>접종 기록</Button>}
+          <Button onClick={() => setVisitModal("GROOMING")}>미용 기록</Button>
           {!groomer && (
             <Button variant="secondary" onClick={() => window.open(`/report/${pet.petId}`, "_blank", "noopener")}>
               일정 요약 리포트
             </Button>
           )}
-          {!groomer && <Button variant="secondary" onClick={() => setRainbowOpen(true)}>무지개다리로 표시</Button>}
+          {!groomer && <Button variant="danger" onClick={() => setRainbowOpen(true)}>무지개다리로 표시</Button>}
         </div>
       )}
       {visitModal && (
@@ -163,21 +165,32 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
           onDone={() => { setRainbowOpen(false); load(); }} />
       )}
 
-      <section className={styles.card} aria-label="다음 예정일">
-        <h2 className={styles.sectionTitle}>다음 예정일</h2>
-        {pet.groomInterval && <p className={styles.meta}>개인 미용 주기 {pet.groomInterval.days}일</p>}
+      <section className={styles.schedules} aria-label="다음 예정일">
+        <div className={styles.sectionHead}>
+          <h2 className={styles.sectionTitle}>다음 예정일</h2>
+          {pet.groomInterval && <p className={styles.sectionNote}>개인 미용 주기 {pet.groomInterval.days}일</p>}
+        </div>
         {schedules.length === 0 && <p className={styles.meta}>-</p>}
-        {schedules.map((s) => {
-          const badge = scheduleBadge(s.missed, s.dueDate, today);
-          return (
-            <div key={s.scheduleId} className={styles.row}>
-              <strong>{s.serviceType === "VACCINE" ? (s.vaccineType?.name ?? "접종") : "미용"}</strong>
-              <span className={badge === "missed" ? styles.missedDate : undefined}>{s.dueDate}</span>
-              {badge === "missed" && <Badge tone="danger">{PET_COPY.missed}</Badge>}
-              {badge === "late" && <Badge tone="warning">{PET_COPY.late}</Badge>}
-            </div>
-          );
-        })}
+        {schedules.length > 0 && (
+          <div className={styles.nextGrid}>
+            {schedules.map((s) => {
+              const badge = scheduleBadge(s.missed, s.dueDate, today);
+              const tone = badge === "missed" ? styles.nextMissed : badge === "late" ? styles.nextLate : "";
+              return (
+                <div key={s.scheduleId} className={`${styles.next} ${tone}`}>
+                  <span className={styles.nextName}>
+                    {s.serviceType === "VACCINE" ? (s.vaccineType?.name ?? "접종") : "미용"}
+                  </span>
+                  <div className={styles.nextDate}>
+                    <span className={`${styles.dueDate} ${badge === "missed" ? styles.missedDate : ""}`}>{s.dueDate}</span>
+                    {badge === "missed" && <Badge tone="danger">{PET_COPY.missed}</Badge>}
+                    {badge === "late" && <Badge tone="warning">{PET_COPY.late}</Badge>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <Timeline key={timelineKey} petId={pet.petId} showFilter={!groomer} groomer={groomer} onEdited={setToast} />

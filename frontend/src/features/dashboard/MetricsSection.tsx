@@ -26,9 +26,15 @@ import styles from "./dashboard.module.css";
 // 기간은 처음 '이번 달'. 이번 달 / 지난 3개월 / 직접 선택으로 바꾸면 페이지 이동 없이 다시 계산한다 (FR-DASH-005, #176).
 const LOADING = METRICS_COPY.loading;
 
+/** "62.1%" → 막대 너비 "62.1%". 막대 길이(모양)에만 쓴다. 숫자는 metrics.ts가 낸 글자 그대로 보인다 */
+function barWidth(rate: string): string {
+  return `${Math.min(100, Math.max(0, parseFloat(rate) || 0))}%`;
+}
+
+// 결과 유형별: 표는 그대로 두고 전환율 칸에 막대를 곁들인다 (디자인 캔버스 Main, #394). 막대는 화면 읽기에서 숨김
 function ConversionTable({ caption, rows }: { caption: string; rows: ConversionRow[] }) {
   return (
-    <table className={styles.table}>
+    <table className={`${styles.table} ${styles.conversionTable}`}>
       <caption className={styles.caption}>{caption}</caption>
       <thead>
         <tr>
@@ -41,12 +47,47 @@ function ConversionTable({ caption, rows }: { caption: string; rows: ConversionR
         {rows.map((r) => (
           <tr key={r.label}>
             <th scope="row">{r.label}</th>
-            <td>{r.rate ?? METRICS_COPY.empty}</td>
-            <td>{r.count}</td>
+            <td>
+              {r.rate === null ? (
+                <span className={styles.muted}>{METRICS_COPY.empty}</span>
+              ) : (
+                <span className={styles.rateCell}>
+                  <span className={styles.barTrack} aria-hidden="true">
+                    <span className={styles.barFill} style={{ width: barWidth(r.rate) }} />
+                  </span>
+                  <strong className={styles.rateText}>{r.rate}</strong>
+                </span>
+              )}
+            </td>
+            <td className={styles.muted}>{r.count}</td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+// 방법별: 방법마다 큰 숫자 칸 (디자인 캔버스 Main, #394). 표였을 때의 칸 이름은 화면 읽기용으로 숨겨 둔다
+function MethodBoxes({ title, rows }: { title: string; rows: ConversionRow[] }) {
+  return (
+    <>
+      <h3 className={styles.caption}>{title}</h3>
+      <ul className={styles.methodBoxes}>
+        {rows.map((r) => (
+          <li key={r.label} className={styles.methodBox}>
+            <span className={styles.methodLabel}>{r.label}</span>
+            <span className={styles.visuallyHidden}>전환율 </span>
+            {r.rate === null ? (
+              <span className={styles.muted}>{METRICS_COPY.empty}</span>
+            ) : (
+              <strong className={styles.methodRate}>{r.rate}</strong>
+            )}
+            <span className={styles.visuallyHidden}> 전환 / 연락 </span>
+            <span className={styles.methodCount}>{r.count}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -114,12 +155,14 @@ export function MetricsSection() {
   return (
     <>
       <section className={styles.section} aria-labelledby="revisit-heading">
-        <h2 id="revisit-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
-          재방문 지표
-        </h2>
-        <div className={styles.periodPicker}>
-          <SegmentedControl label="기간" options={PERIOD_OPTIONS} value={kind} onChange={choose} />
-          <span className={styles.periodGuide}>{PERIOD_GUIDE}</span>
+        <div className={styles.sectionHead}>
+          <h2 id="revisit-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
+            재방문 지표
+          </h2>
+          <div className={styles.periodPicker}>
+            <SegmentedControl label="기간" options={PERIOD_OPTIONS} value={kind} onChange={choose} />
+            <span className={styles.periodGuide}>{PERIOD_GUIDE}</span>
+          </div>
         </div>
         {kind === "custom" && (
           <form className={styles.periodForm} onSubmit={applyCustom} noValidate>
@@ -166,12 +209,12 @@ export function MetricsSection() {
             <div className={styles.cards} aria-busy={metrics === null}>
               {(metrics ? revisitCards(metrics) : null)?.map((c) => (
                 <div key={c.label} className={styles.card}>
-                  <span className={styles.label}>{c.label}</span>
+                  <span className={styles.metricLabel}>{c.label}</span>
                   {c.value === null ? (
                     <span className={styles.empty}>{METRICS_COPY.empty}</span>
                   ) : (
                     <>
-                      <strong className={styles.value}>{c.value}</strong>
+                      <strong className={styles.metricValue}>{c.value}</strong>
                       {c.detail && <span className={styles.detail}>{c.detail}</span>}
                     </>
                   )}
@@ -199,12 +242,12 @@ export function MetricsSection() {
           </h2>
           {hasContacts(metrics) ? (
             <div className={styles.tables}>
-              <div>
+              <div className={styles.panel}>
                 <ConversionTable caption="연락 결과별 재방문 전환" rows={resultRows(metrics)} />
                 <p className={styles.note}>{METRICS_COPY.resultNote}</p>
               </div>
-              <div>
-                <ConversionTable caption="연락 방법별 전환" rows={methodRows(metrics)} />
+              <div className={styles.panel}>
+                <MethodBoxes title="연락 방법별 전환" rows={methodRows(metrics)} />
                 <p className={styles.note}>{METRICS_COPY.methodNote}</p>
               </div>
             </div>

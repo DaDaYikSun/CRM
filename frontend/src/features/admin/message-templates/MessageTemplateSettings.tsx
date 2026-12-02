@@ -186,30 +186,32 @@ export function MessageTemplateSettings() {
       {leaveDialog}
       <h1 className={adminStyles.title}>문자 문구 · 병원 정보</h1>
 
-      <form className={adminStyles.section} onSubmit={(e) => void submit(e)} noValidate>
+      <form className={`${adminStyles.section} ${styles.stack}`} onSubmit={(e) => void submit(e)} noValidate>
         {saveFailure && <Notice tone="danger">{saveFailure.message}</Notice>}
 
-        <h2 className={adminStyles.sectionTitle}>병원 정보</h2>
-        <div className={`${adminStyles.card} ${adminStyles.fields}`}>
-          <TextField
-            label="병원 이름"
-            required
-            value={hospital.name}
-            onChange={(name) => updateHospital({ name })}
-            maxLength={HOSPITAL_VALUE_MAX}
-            disabled={busy}
-            error={nameMessage}
-          />
-          <TextField
-            label="병원 전화번호"
-            type="tel"
-            required
-            value={hospital.phone}
-            onChange={(phone) => updateHospital({ phone })}
-            maxLength={HOSPITAL_VALUE_MAX}
-            disabled={busy}
-            error={phoneMessage}
-          />
+        <div className={adminStyles.panel}>
+          <h2 className={adminStyles.sectionTitle}>병원 정보</h2>
+          <div className={`${adminStyles.card} ${adminStyles.fields} ${styles.hospital}`}>
+            <TextField
+              label="병원 이름"
+              required
+              value={hospital.name}
+              onChange={(name) => updateHospital({ name })}
+              maxLength={HOSPITAL_VALUE_MAX}
+              disabled={busy}
+              error={nameMessage}
+            />
+            <TextField
+              label="병원 전화번호"
+              type="tel"
+              required
+              value={hospital.phone}
+              onChange={(phone) => updateHospital({ phone })}
+              maxLength={HOSPITAL_VALUE_MAX}
+              disabled={busy}
+              error={phoneMessage}
+            />
+          </div>
         </div>
 
         {data.templates.map((t) => {
@@ -220,7 +222,7 @@ export function MessageTemplateSettings() {
           const bodyError = missing ?? serverError;
           const preview = previewMessage(body, hospital, today);
           return (
-            <div key={t.code} className={adminStyles.section}>
+            <div key={t.code} className={`${adminStyles.section} ${adminStyles.panel}`}>
               <div className={styles.cardHead}>
                 <h2 className={adminStyles.sectionTitle}>{TEMPLATE_LABEL[t.code]}</h2>
                 <Button variant="secondary" size="sm" disabled={busy} onClick={() => void reset(t.code)}>
@@ -228,7 +230,7 @@ export function MessageTemplateSettings() {
                 </Button>
               </div>
               <div className={`${adminStyles.card} ${styles.template}`}>
-                <label className={fieldStyles.field}>
+                <label className={`${fieldStyles.field} ${styles.bodyField}`}>
                   <span className={fieldStyles.label}>문구</span>
                   <textarea
                     ref={(el) => {
@@ -266,7 +268,7 @@ export function MessageTemplateSettings() {
                   </p>
                   <p className={styles.previewBody}>{preview}</p>
                 </div>
-                <p className={adminStyles.guide}>{B04_COPY.previewNote}</p>
+                <p className={`${adminStyles.guide} ${styles.note}`}>{B04_COPY.previewNote}</p>
               </div>
             </div>
           );

@@ -17,8 +17,10 @@ export function ReportSheet({ data, preview = false }: { data: ReportResponse; p
   return (
     <article className={styles.sheet}>
       <header className={styles.header}>
-        <p className={styles.hospital}>{data.hospital.name}</p>
-        <Title className={styles.title}>{data.title}</Title>
+        <div>
+          <p className={styles.hospital}>{data.hospital.name}</p>
+          <Title className={styles.title}>{data.title}</Title>
+        </div>
         <p className={styles.meta}>
           발행일 {data.issuedOn} · 보호자 {data.guardianName}
         </p>
@@ -27,21 +29,28 @@ export function ReportSheet({ data, preview = false }: { data: ReportResponse; p
       {petInfo && (
         <section className={styles.section} aria-label="아이 정보">
           <h2 className={styles.sectionTitle}>아이 정보</h2>
+          {/* 캔버스 정보 칸 (#394): 이름 · 값 한 쌍을 div로 묶는다 (dl 안 div 묶음은 HTML 허용) */}
           <dl className={styles.info}>
-            <dt>품종</dt>
-            <dd>{petInfo.breedName}</dd>
-            <dt>생년월일</dt>
-            <dd>
-              {petInfo.birthDate} ({ageLabel(petInfo.birthDate, today)})
-              {petInfo.birthDateEstimated && ` · ${PET_COPY.birthEstimated}`}
-            </dd>
-            <dt>털 유형</dt>
-            <dd>{petInfo.coatTypeName}</dd>
+            <div className={styles.tile}>
+              <dt>품종</dt>
+              <dd>{petInfo.breedName}</dd>
+            </div>
+            <div className={styles.tile}>
+              <dt>생년월일</dt>
+              <dd>
+                {petInfo.birthDate} ({ageLabel(petInfo.birthDate, today)})
+                {petInfo.birthDateEstimated && ` · ${PET_COPY.birthEstimated}`}
+              </dd>
+            </div>
+            <div className={styles.tile}>
+              <dt>털 유형</dt>
+              <dd>{petInfo.coatTypeName}</dd>
+            </div>
             {petInfo.groomIntervalDays !== null && (
-              <>
+              <div className={styles.tile}>
                 <dt>개인 미용 주기</dt>
                 <dd>{petInfo.groomIntervalDays}일</dd>
-              </>
+              </div>
             )}
           </dl>
         </section>
@@ -61,8 +70,8 @@ export function ReportSheet({ data, preview = false }: { data: ReportResponse; p
                 {nextSchedules.map((s, i) => (
                   <tr key={i}>
                     <td>{scheduleItemName(s)}</td>
-                    <td>{s.dueDate}</td>
-                    <td>{scheduleStatus(s, today)}</td>
+                    <td className={styles.strong}>{s.dueDate}</td>
+                    <td className={isPastDue(s, today) ? styles.pastDue : undefined}>{scheduleStatus(s, today)}</td>
                   </tr>
                 ))}
               </tbody>

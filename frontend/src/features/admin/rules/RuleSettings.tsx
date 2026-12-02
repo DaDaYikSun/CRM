@@ -216,7 +216,7 @@ export function RuleSettings() {
       )}
       <h1 className={styles.title}>주기 규칙</h1>
 
-      <div className={styles.section}>
+      <div className={`${styles.section} ${styles.panel}`}>
         <h2 className={styles.sectionTitle}>접종 규칙</h2>
         <p className={styles.guide}>{RULE_COPY.majorGuide}</p>
         {rulesTouched && (ruleErrors || rangeErrors) && (
@@ -264,7 +264,7 @@ export function RuleSettings() {
         </div>
       </div>
 
-      <div className={styles.section}>
+      <div className={`${styles.section} ${styles.panel}`}>
         <h2 className={styles.sectionTitle}>미용 기본 간격</h2>
         {coatTouched && coatErrors && (
           <div id={COAT_ERROR_ID}>

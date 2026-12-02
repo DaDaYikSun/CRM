@@ -1,26 +1,36 @@
-/* S-06 연락 기록 표 (#158) */
+/* S-06 연락 기록 표 (#158). 모양은 디자인 캔버스 Guardian의 .tb (#394) */
 .scroll {
   overflow-x: auto;
 }
 
 .table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
-  font-size: var(--font-size-14);
+  font-size: var(--font-size-13);
 }
 
 .table th,
 .table td {
-  padding: var(--spacing-8) var(--spacing-12);
-  border-bottom: 1px solid var(--border-default);
   text-align: left;
   vertical-align: top;
 }
 
 .table th {
-  color: var(--text-secondary);
-  font-weight: var(--font-semibold);
+  padding: var(--spacing-8) var(--spacing-6);
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
   white-space: nowrap;
+}
+
+.table td {
+  padding: var(--spacing-10) var(--spacing-6);
+  border-bottom: 1px solid var(--bg-subtle);
+}
+
+.table tbody tr:hover td {
+  background: var(--bg-subtle);
 }
 
 .memo {
@@ -29,7 +39,7 @@
 
 .empty {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: var(--font-size-14);
 }
 

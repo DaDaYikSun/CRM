@@ -1,28 +1,36 @@
-/* S-06 보호자 상세 (#151) */
+/* S-06 보호자 상세 (#151). 모양은 디자인 캔버스 Guardian에 맞춘다 (#394) */
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-20);
-  max-width: 880px;
+  gap: var(--spacing-24);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
 }
 
 .title {
   margin: 0;
-  font-size: var(--font-size-20);
+  font-size: var(--font-size-28);
   font-weight: var(--font-bold);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
 }
 
 .intro {
   margin: 0;
-  font-size: var(--font-size-14);
-  color: var(--text-secondary);
+  font-size: var(--font-size-13);
+  color: var(--text-muted);
 }
 
+/* 캔버스 카드: 흰 바탕 · 테두리 없음 · 모서리 18 · 그림자 · 안쪽 20 */
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-12);
-  padding: var(--spacing-20) var(--spacing-24);
+  padding: var(--spacing-20);
   border-radius: var(--radius-18);
   background: var(--bg-surface);
   box-shadow: var(--shadow-card);
@@ -37,24 +45,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--spacing-8);
 }
 
 .sectionTitle {
   margin: 0;
-  font-size: var(--font-size-16);
+  font-size: var(--font-size-15);
   font-weight: var(--font-semibold);
 }
 
+/* 캔버스 .kv: 이름 칸 120px · 흐린 이름 */
 .rows {
   display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: var(--spacing-8) var(--spacing-16);
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--spacing-10) var(--spacing-16);
+  align-items: center;
   margin: 0;
-  font-size: var(--font-size-15);
+  font-size: var(--font-size-14);
 }
 
 .rows dt {
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-size-13);
 }
 
 .rows dd {
@@ -64,18 +76,44 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--spacing-16);
+  gap: var(--spacing-12) var(--spacing-16);
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--spacing-8);
+}
+
+/* 주의 태그 고르기: 캔버스 .tag / .tag.on 알약. 안의 체크박스는 공용 Checkbox 그대로 둔다 */
+.tagPick {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-12);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--font-size-13);
+}
+
+.tagPick:has(input:checked) {
+  background: var(--action-primary);
+  border-color: var(--action-primary);
+  color: var(--text-on-brand);
+  font-weight: var(--font-semibold);
+}
+
+.tagPick:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .hint {
   margin: 0;
-  font-size: var(--font-size-13);
+  font-size: var(--font-size-12);
   color: var(--text-muted);
 }
 
@@ -85,28 +123,87 @@
   justify-content: flex-end;
 }
 
+/* 같은 집 아이: 카드 없는 칸 + 아이 카드 격자 (캔버스 .pet) */
+.pets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-10);
+}
+
+.petGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--spacing-12);
+}
+
 .petCard {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  gap: var(--spacing-6);
+  min-height: 140px;
   padding: var(--spacing-16);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-12);
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  color: var(--text-primary);
 }
 
+.petCard:hover {
+  border-color: var(--peri-200);
+}
+
+/* 무지개다리 아이: 캔버스 .pet.gone (흐린 글자) */
 .petRainbow {
-  background: var(--bg-subtle);
   color: var(--text-muted);
+}
+
+.petRainbow:hover {
+  border-color: var(--border-default);
 }
 
 .petHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-8);
-  font-weight: var(--font-semibold);
+}
+
+.petName {
+  font-size: var(--font-size-18);
+  font-weight: var(--font-bold);
 }
 
 .petMeta {
-  font-size: var(--font-size-14);
+  font-size: var(--font-size-13);
+}
+
+.petRainbow .petMeta {
+  color: inherit;
+}
+
+.petMetaSub {
+  font-size: var(--font-size-13);
   color: var(--text-secondary);
+}
+
+.petRainbow .petMetaSub {
+  color: inherit;
+}
+
+.petFoot {
+  margin-top: auto;
+}
+
+.petLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
+  font-size: var(--font-size-12);
+  font-weight: var(--font-medium);
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.petLink:hover {
+  color: var(--text-link);
 }
