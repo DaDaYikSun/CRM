@@ -75,7 +75,7 @@ class ReportControllerTest {
     }
 
     private static PetDetail pet(String status) {
-        return new PetDetail(new PetDetail.PetBlock(12L, "보리", "DOG", status, new PetDetail.Named(1L, "말티즈"),
+        return new PetDetail(new PetDetail.PetBlock(12L, "보리", "DOG", null, status, new PetDetail.Named(1L, "말티즈"),
                 new PetDetail.Named(3L, "장모"), LocalDate.of(2023, 5, 2), false, null, null, null, null, null,
                 new PetDetail.GroomInterval(34, "MEDIAN")),
                 new PetDetail.GuardianBlock(7L, "김보호", "0000", List.of(), "OK", LocalDate.of(2026, 1, 2), false),

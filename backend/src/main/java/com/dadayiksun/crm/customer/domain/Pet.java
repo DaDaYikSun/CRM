@@ -20,7 +20,7 @@ import org.hibernate.annotations.DynamicUpdate;
 /**
  * 반려동물 (DB 설계 4-3). 묶음 대표 (DB 설계 머리말 애그리거트, K16 ④). 보호자와는 ID로만 잇는다.
  *
- * <p>#145는 등록에 쓰는 칸만 옮겼다. {@code species}는 DB 기본값 'DOG'(ENUM에 'DOG'만 있음)로 들어간다
+ * <p>#145는 등록에 쓰는 칸만 옮겼다. {@code species}는 등록 때 강아지 · 고양이 · 기타 중에서 받는다 (#414, 고양이 · 기타는 접종 예정 없음)
  * (POL-REG-003, NFR-EXT-002). #151이 체중 · 상태 · 연락 보류 칸을, #169가 선택 항목(등록번호 · 사진 · 펫보험,
  * FR-CUS-004) 칸을 더했다. 미용 주기 칸은 #144가 JDBC로 다룬다.
  */
@@ -44,6 +44,12 @@ public class Pet extends AuditEntity {
     @Column(name = "name_chosung", nullable = false, length = 30)
     private String nameChosung;
 
+    /** 동물 종류 DOG · CAT · OTHER (POL-REG-003, #414). 등록 때 정하고 프로필 수정으로는 바꾸지 않는다 */
+    @Column(name = "species", nullable = false, length = 5)
+    private String species = Species.DOG;
+    /** 기타일 때만 동물 이름 (토끼 등, 20자, #414) */
+    @Column(name = "species_other", length = 20)
+    private String speciesOther;
     @Column(name = "breed_id", nullable = false)
     private Long breedId;
 
@@ -90,8 +96,11 @@ public class Pet extends AuditEntity {
     protected Pet() {
     }
 
-    public static Pet register(Long guardianId, String name, Long breedId, Long coatTypeId, BirthDate birth) {
+    public static Pet register(Long guardianId, String name, String species, String speciesOther, Long breedId,
+            Long coatTypeId, BirthDate birth) {
         Pet p = new Pet();
+        p.species = species;
+        p.speciesOther = speciesOther;
         p.guardianId = guardianId;
         p.name = name;
         p.nameChosung = Chosung.of(name);
@@ -200,6 +209,14 @@ public class Pet extends AuditEntity {
 
     public String getNameChosung() {
         return nameChosung;
+    }
+
+    public String getSpecies() {
+        return species;
+    }
+
+    public String getSpeciesOther() {
+        return speciesOther;
     }
 
     public Long getBreedId() {

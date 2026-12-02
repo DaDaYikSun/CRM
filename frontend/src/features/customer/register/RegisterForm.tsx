@@ -18,6 +18,7 @@ import {
   type BreedOption,
   type CoatTypeOption,
   type PhoneCheckResult,
+  type Species,
 } from "@/lib/api/customer";
 import { todayKst } from "@/lib/utils/date";
 import { normalizePhone } from "@/lib/utils/phone";
@@ -26,8 +27,11 @@ import {
   PHONE_CHECK_FAILED,
   REGISTER_COPY,
   REQUIRED_LABELS,
+  SPECIES_LABEL,
+  SPECIES_OTHER_MAX,
   VALUE_CHECK_MESSAGE,
   birthInvalid,
+  breedsFor,
   canSave,
   defaultCoatTypeFor,
   duplicateWarning,
@@ -117,6 +121,12 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
 
   function touch(field: RequiredField) {
     setTouched((prev) => new Set(prev).add(field));
+  }
+
+  function selectSpecies(species: Species) {
+    if (species === form.species) return;
+    update("species", species, "speciesOther");
+    update("breedId", "", "breedId");
   }
 
   function selectBreed(breedId: string) {
@@ -285,10 +295,24 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
               error={errorOf("petName")}
               maxLength={30}
             />
-            <div className={styles.readonly}>
-              <span className={styles.readonlyLabel}>동물 종류</span>
-              <span>강아지</span>
-            </div>
+            {/* 동물 종류 (#414). 바꾸면 그 종류 품종만 보이므로 고른 품종을 비운다 */}
+            <SegmentedControl<Species>
+              label="동물 종류"
+              options={(Object.keys(SPECIES_LABEL) as Species[]).map((s) => ({ value: s, label: SPECIES_LABEL[s] }))}
+              value={form.species}
+              onChange={selectSpecies}
+            />
+            {form.species === "OTHER" && (
+              <TextField
+                label={REQUIRED_LABELS.speciesOther}
+                required
+                value={form.speciesOther}
+                onChange={(v) => update("speciesOther", v, "speciesOther")}
+                onBlur={() => touch("speciesOther")}
+                error={errorOf("speciesOther")}
+                maxLength={SPECIES_OTHER_MAX}
+              />
+            )}
           </div>
 
           <div className={styles.birth}>
@@ -338,7 +362,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
               label={REQUIRED_LABELS.breedId}
               required
               placeholder="선택"
-              options={breeds.map((b) => ({ value: String(b.breedId), label: b.name }))}
+              options={breedsFor(breeds, form.species).map((b) => ({ value: String(b.breedId), label: b.name }))}
               value={form.breedId}
               onChange={selectBreed}
               onBlur={() => touch("breedId")}
