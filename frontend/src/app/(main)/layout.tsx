@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
-import { menuFor, ROLE_LABEL } from "@/features/auth/access";
+import { HOME_PATH, menuFor, ROLE_LABEL } from "@/features/auth/access";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { getStaff } from "@/features/auth/staff";
 import { SearchBox } from "@/features/search/SearchBox";
@@ -13,7 +13,7 @@ export default async function MainLayout({ children }: { children: ReactNode }) 
   const staff = await getStaff();
   return (
     <div className={styles.shell}>
-      <Sidebar items={staff ? menuFor(staff.role) : []} />
+      <Sidebar items={staff ? menuFor(staff.role) : []} homeHref={staff ? HOME_PATH[staff.role] : undefined} />
       <div className={styles.body}>
         <TopBar
           search={<SearchBox />}

@@ -17,4 +17,12 @@ describe("Sidebar", () => {
     render(<Sidebar items={menuFor("DESK")} />);
     expect(screen.queryByText("관리자")).toBeNull();
   });
+
+  it("로고는 homeHref가 있으면 그 첫 화면 링크다 (#416)", () => {
+    render(<Sidebar items={menuFor("GROOMER")} homeHref="/grooming" />);
+    expect(screen.getByRole("link", { name: "돌아올개 CRM" }).getAttribute("href")).toBe("/grooming");
+    cleanup();
+    render(<Sidebar />);
+    expect(screen.queryByRole("link", { name: "돌아올개 CRM" })).toBeNull();
+  });
 });
