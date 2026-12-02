@@ -192,7 +192,8 @@ class PetRegistrationServiceTest {
                         .extracting(ErrorResponse.FieldError::field).containsExactly("pet.species"));
         verify(pets, never()).save(any());
 
-        service.addPet(7L, new PetInput("나비", LocalDate.of(2023, 5, 2), null, 1L, 3L, "CAT", "무시됨"));
+        // 기타가 아니면 동물 이름은 길이도 보지 않고 저장하지 않는다 (21자 넘어도 통과, PR #447 리뷰)
+        service.addPet(7L, new PetInput("나비", LocalDate.of(2023, 5, 2), null, 1L, 3L, "CAT", "무".repeat(25)));
         verify(options).isSelectableBreed(1L, "CAT");
         ArgumentCaptor<Pet> p = ArgumentCaptor.forClass(Pet.class);
         verify(pets).save(p.capture());

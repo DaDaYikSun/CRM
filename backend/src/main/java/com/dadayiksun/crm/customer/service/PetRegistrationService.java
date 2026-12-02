@@ -103,7 +103,8 @@ public class PetRegistrationService {
         String other = otherName(pet);
         if (Species.OTHER.equals(species) && other == null) {
             errors.add(new ErrorResponse.FieldError("pet.speciesOther", ErrorCode.required("동물 이름")));
-        } else if (other != null && other.codePointCount(0, other.length()) > Species.OTHER_NAME_MAX) {
+        } else if (Species.OTHER.equals(species) && other.codePointCount(0, other.length()) > Species.OTHER_NAME_MAX) {
+            // 기타가 아니면 동물 이름은 저장하지 않으므로 길이도 보지 않는다 (PR #447 리뷰)
             errors.add(new ErrorResponse.FieldError("pet.speciesOther", ErrorCode.VALIDATION_FALLBACK_MESSAGE));
         }
         if (!optionChecker.isSelectableCoatType(pet.coatTypeId())) {

@@ -18,4 +18,5 @@ SELECT v.species, v.name, c.coat_type_id, v.sort_order
         UNION ALL SELECT 'CAT', '페르시안', 'LONG', 5
         UNION ALL SELECT 'CAT', '기타', NULL, 99
         UNION ALL SELECT 'OTHER', '기타', NULL, 99) v
-  LEFT JOIN coat_type c ON c.code = v.coat;
+  -- 숨긴 털 유형은 기본값으로 잇지 않는다: 등록 화면이 미리 고른 값이 선택지에 없어 저장이 막힌다 (POL-REG-002, PR #447 리뷰)
+  LEFT JOIN coat_type c ON c.code = v.coat AND c.is_active = 1;
