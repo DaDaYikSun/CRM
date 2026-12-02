@@ -28,7 +28,7 @@ import styles from "./reservation.module.css";
 
 // 예약 모달 (#433, FR-RSV-001 · 004, POL-RSV-002 · 003 · 008 · 009 · 010 · 014). 만들기 · 보기 · 고치기 · 취소 · 노쇼.
 // 미용사는 보기만 한다 (버튼을 그리지 않고 서버도 403, #432). 칸 이름만 쓰고 안내 문장은 정책 4-4에 들어오면 더한다.
-export type ModalMode = { kind: "create"; date: string } | { kind: "view"; line: ReservationLine };
+export type ModalMode = { kind: "create"; date: string; startTime?: string } | { kind: "view"; line: ReservationLine };
 
 interface FormValue {
   pet: { petId: number; label: string } | null;
@@ -81,7 +81,7 @@ export function ReservationModal({
   const [editing, setEditing] = useState(mode.kind === "create");
   const [value, setValue] = useState<FormValue>(
     mode.kind === "create"
-      ? { pet: null, serviceType: "VACCINE", vaccineTypeIds: [], reservedOn: mode.date, startTime: "", groomerStaffId: "", memo: "" }
+      ? { pet: null, serviceType: "VACCINE", vaccineTypeIds: [], reservedOn: mode.date, startTime: mode.startTime ?? "", groomerStaffId: "", memo: "" }
       : fromLine(mode.line),
   );
   const [query, setQuery] = useState("");

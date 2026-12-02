@@ -83,6 +83,22 @@
   gap: var(--spacing-8);
 }
 
+/* 빈 칸: 줄 전체를 누를 수 있고, 올리면 옅게 보인다 (PR #465 리뷰) */
+.emptySlot {
+  flex: 1;
+  min-height: 32px;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-10);
+  background: transparent;
+  cursor: pointer;
+}
+
+.emptySlot:hover,
+.emptySlot:focus-visible {
+  border-color: var(--border-default);
+  background: var(--bg-subtle);
+}
+
 .week {
   display: grid;
   grid-template-columns: repeat(7, minmax(120px, 1fr));
