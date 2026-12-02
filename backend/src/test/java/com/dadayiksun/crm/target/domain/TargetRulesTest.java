@@ -45,6 +45,19 @@ class TargetRulesTest {
         }
 
         @Test
+        void 노쇼_뒤_다시_연락은_예정일이_멀어도_다음_연락일부터_오늘_탭에_나온다() {
+            // 노쇼 표시가 NONE + 다음 연락일을 남긴다 (POL-RSV-010, #436). 예정일은 다음 주 뒤
+            TargetCandidate c = row(1).due(WEEK_END.plusDays(10)).state(ContactState.NONE)
+                    .nextContact(TargetFixtures.TODAY).build();
+            assertThat(in(c, TODAY)).isTrue();
+            assertThat(in(c, WEEK)).isTrue();
+            // 다음 연락일 전에는 아직 나오지 않는다
+            TargetCandidate waiting = row(2).due(WEEK_END.plusDays(10)).state(ContactState.NONE)
+                    .nextContact(TargetFixtures.TODAY.plusDays(1)).build();
+            assertThat(in(waiting, TODAY)).isFalse();
+        }
+
+        @Test
         void 예정일이_다음_주_월요일이면_어느_탭에도_없다() {
             TargetCandidate c = row(1).due(WEEK_END.plusDays(1)).build();
             assertThat(in(c, TODAY)).isFalse();
