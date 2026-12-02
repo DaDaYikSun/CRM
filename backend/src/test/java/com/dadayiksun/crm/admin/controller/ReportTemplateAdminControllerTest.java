@@ -50,7 +50,7 @@ class ReportTemplateAdminControllerTest {
 
     private static final String FOOTER = "진료 내용은 이 요약에 담지 않습니다. 예정일은 아이의 기록으로 계산한 날짜입니다.";
     private static final ReportTemplate DEFAULT =
-            new ReportTemplate("{아이 이름}의 일정 요약", true, true, true, true, 12, FOOTER);
+            new ReportTemplate("{아이 이름}의 일정 요약", true, true, true, true, 12, FOOTER, null);
 
     @Autowired
     private MockMvc mvc;
@@ -124,7 +124,7 @@ class ReportTemplateAdminControllerTest {
                 eq(fields("{아이 이름}의 일정 요약", true, true, true, true, 12, FOOTER)),
                 eq(fields("{아이 이름} 일정", false, true, true, false, 24, "아래 안내")));
         verify(jdbc).update(anyString(), eq("{아이 이름} 일정"), eq(false), eq(true), eq(true), eq(false), eq(24),
-                eq("아래 안내"), eq(1L));
+                eq("아래 안내"), eq(null), eq(1L));
     }
 
     @Test
@@ -134,7 +134,7 @@ class ReportTemplateAdminControllerTest {
                 .andExpect(jsonPath("$.data.historyMonths").doesNotExist())
                 .andExpect(jsonPath("$.data.footerNote").doesNotExist());
         verify(jdbc).update(anyString(), eq("제목"), eq(true), eq(true), eq(true), eq(true), eq(null), eq(null),
-                eq(1L));
+                eq(null), eq(1L));
     }
 
     @Test
@@ -202,6 +202,22 @@ class ReportTemplateAdminControllerTest {
     }
 
     @Test
+    void 병원_공통_진료_상담_홈케어_안내를_저장하고_500자를_넘으면_400() throws Exception {
+        String withCare = "{\"title\":\"제목\",\"sections\":" + ALL_ON
+                + ",\"historyMonths\":12,\"footerNote\":null,\"careNote\":\"  산책 뒤 발을 닦아 주세요  \"}";
+        putAs(Role.ADMIN, withCare)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.careNote").value("산책 뒤 발을 닦아 주세요"));
+        verify(jdbc).update(anyString(), eq("제목"), eq(true), eq(true), eq(true), eq(true), eq(12), eq(null),
+                eq("산책 뒤 발을 닦아 주세요"), eq(1L));
+        String care501 = "{\"title\":\"제목\",\"sections\":" + ALL_ON
+                + ",\"historyMonths\":12,\"footerNote\":null,\"careNote\":\"" + "가".repeat(501) + "\"}";
+        putAs(Role.ADMIN, care501)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields[0].field").value("careNote"));
+    }
+
+    @Test
     void 항목_칸이_빠지면_400() throws Exception {
         putAs(Role.ADMIN, body("\"제목\"", "{\"petInfo\":true}", "12", "null"))
                 .andExpect(status().isBadRequest())
@@ -218,6 +234,7 @@ class ReportTemplateAdminControllerTest {
         m.put("contactSummary", contact);
         m.put("historyMonths", months);
         m.put("footerNote", footer);
+        m.put("careNote", null);
         return m;
     }
 }

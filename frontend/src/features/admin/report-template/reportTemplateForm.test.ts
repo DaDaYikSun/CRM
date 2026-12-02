@@ -17,6 +17,7 @@ const base: ReportTemplate = {
   sections: { petInfo: true, nextSchedules: true, history: true, contactSummary: true },
   historyMonths: 12,
   footerNote: "아래 안내",
+  careNote: null,
 };
 
 describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
@@ -52,6 +53,9 @@ describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
     expect(previewReport({ ...base, historyMonths: 24 }).sections.history).toHaveLength(2);
     expect(previewReport({ ...base, historyMonths: null }).sections.history).toHaveLength(3);
     expect(previewReport({ ...base, footerNote: "" }).footerNote).toBeNull();
+    // 병원 공통 진료 · 상담 · 홈케어 안내 (#413): 앞뒤 공백 지움, 비면 null
+    expect(previewReport({ ...base, careNote: " 산책 뒤 발 닦기 " }).careNote).toBe("산책 뒤 발 닦기");
+    expect(toInput({ ...base, careNote: "   " }).careNote).toBeNull();
   });
 
   it("병원 정보는 B-04에서 정한 값을 쓰고, 없으면 예시 값 (POL-RPT-001, #180)", () => {

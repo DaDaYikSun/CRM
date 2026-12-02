@@ -16,8 +16,9 @@ import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
 import {
+  CARE_MAX,
+  CARE_NOTE_LABEL,
   FOOTER_MAX,
-  LOCKED_SECTION_LABEL,
   PET_NAME_PLACEHOLDER,
   SECTION_LABELS,
   TEMPLATE_SAVED_TOAST,
@@ -130,7 +131,6 @@ export function ReportTemplateSettings() {
                   onChange={(checked) => update({ sections: { ...form.sections, [key]: checked } })}
                 />
               ))}
-              <Checkbox label={LOCKED_SECTION_LABEL} checked={false} disabled onChange={() => undefined} />
               {sectionMessage && <p className={fieldStyles.error}>{sectionMessage}</p>}
             </fieldset>
 
@@ -151,6 +151,19 @@ export function ReportTemplateSettings() {
                 maxLength={FOOTER_MAX}
                 value={form.footerNote ?? ""}
                 onChange={(e) => update({ footerNote: e.target.value })}
+                disabled={busy}
+              />
+            </label>
+
+            {/* 병원 공통 안내 하나 (#413). 비우면 리포트에 이 칸이 없다 */}
+            <label className={fieldStyles.field}>
+              <span className={fieldStyles.label}>{CARE_NOTE_LABEL}</span>
+              <textarea
+                className={fieldStyles.control}
+                rows={4}
+                maxLength={CARE_MAX}
+                value={form.careNote ?? ""}
+                onChange={(e) => update({ careNote: e.target.value })}
                 disabled={busy}
               />
             </label>

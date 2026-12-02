@@ -31,9 +31,11 @@ public class ReportTemplateService {
     static final String TARGET_TYPE = "REPORT_TEMPLATE";
     /** 행은 1개로 고정 (DB 4-13 CHECK report_template_id = 1) */
     static final String TARGET_ID = "1";
-    /** 컬럼 길이 (DB 4-13 title VARCHAR(50), footer_text VARCHAR(300)) */
+    /** 컬럼 길이 (DB 4-13 title VARCHAR(50), footer_text VARCHAR(300), care_note VARCHAR(500)) */
     static final int TITLE_MAX = 50;
     static final int FOOTER_MAX = 300;
+    /** care_note VARCHAR(500) (V9, #413) */
+    static final int CARE_MAX = 500;
     /** 지난 이력 기간은 최근 1년 · 최근 2년 · 전체(null) 셋만 받는다. 그 밖의 개월 수는 서버도 받지 않는다 (POL-RPT-001, #285) */
     static final Set<Integer> HISTORY_MONTHS_CHOICES = Set.of(12, 24);
 
@@ -60,10 +62,10 @@ public class ReportTemplateService {
         if (changeLog.log(TARGET_TYPE, TARGET_ID, fields(before), fields(next))) {
             jdbc.update("""
                     UPDATE report_template SET title = ?, show_pet_info = ?, show_next_due = ?, show_history = ?,
-                      show_guidance = ?, history_months = ?, footer_text = ?, updated_by = ?
+                      show_guidance = ?, history_months = ?, footer_text = ?, care_note = ?, updated_by = ?
                     WHERE report_template_id = 1
                     """, next.title(), next.showPetInfo(), next.showNextDue(), next.showHistory(), next.showGuidance(),
-                    next.historyMonths(), next.footerText(), changeLog.currentStaffId());
+                    next.historyMonths(), next.footerText(), next.careNote(), changeLog.currentStaffId());
         }
         return ReportTemplateForm.of(next);
     }
@@ -97,6 +99,10 @@ public class ReportTemplateService {
         if (footer != null && footer.codePointCount(0, footer.length()) > FOOTER_MAX) {
             errors.add(invalid("footerNote"));
         }
+        String care = form.careNote() == null || form.careNote().isBlank() ? null : form.careNote().strip();
+        if (care != null && care.codePointCount(0, care.length()) > CARE_MAX) {
+            errors.add(invalid("careNote"));
+        }
         if (!errors.isEmpty()) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, errors.get(0).message(), List.copyOf(errors));
         }
@@ -104,7 +110,7 @@ public class ReportTemplateService {
             throw new ApiException(ErrorCode.REPORT_SECTION_REQUIRED);
         }
         return new ReportTemplate(title, s.petInfo(), s.nextSchedules(), s.history(), s.contactSummary(), months,
-                footer);
+                footer, care);
     }
 
     /** 이력에 남기는 칸 이름은 API 칸 이름 (#175가 isMajor · defaultGroomWeeks로 남긴 것과 같게). 값에 null이 있어 Map.of를 쓰지 않는다 */
@@ -117,6 +123,7 @@ public class ReportTemplateService {
         m.put("contactSummary", t.showGuidance());
         m.put("historyMonths", t.historyMonths());
         m.put("footerNote", t.footerText());
+        m.put("careNote", t.careNote());
         return m;
     }
 
