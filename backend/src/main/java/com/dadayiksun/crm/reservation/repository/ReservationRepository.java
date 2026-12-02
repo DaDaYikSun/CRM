@@ -27,6 +27,9 @@ public interface ReservationRepository {
     /** 모두 있고 숨기지 않은 접종 종류인가 */
     boolean allSelectableVaccineTypes(Collection<Long> vaccineTypeIds);
 
+    /** 예약 만들기 · 고치기를 한 줄로 세운다. 트랜잭션에서 다른 어떤 잠금보다 먼저 부른다 (DB 설계 4-16 아래) */
+    void lockReservationWrites();
+
     /** 그 날짜의 '예약됨' 예약을 잠가 읽는다 (겹침 검사, DB 설계 4-16 아래). 트랜잭션 안에서만 부른다 */
     List<Booked> lockBookedOn(LocalDate date);
 
