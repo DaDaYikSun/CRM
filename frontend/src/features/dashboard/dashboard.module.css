@@ -22,31 +22,31 @@
    좁으면 한 줄로 쌓고 오늘 할 일이 먼저 온다 (8-1 5번) */
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-  grid-template-areas: "main today";
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* #399: 가운데 카드 3개(분포 · 결과별 · 방법별)는 캔버스처럼 오른쪽 칸 아래까지 전체 폭으로 나란히 */
+  grid-template-areas:
+    "period period today"
+    "main main today"
+    "distribution result method";
   gap: var(--spacing-16);
   align-items: start;
 }
 
 .layoutToday {
-  grid-area: today;
+  grid-area: today; /* 넓은 화면에서는 두 줄(기간 줄 · 큰 카드)에 걸친다 */
   min-width: 0;
 }
 
+/* 지표 쪽 카드들(MetricsSection, #399)이 위 격자의 자리(period · main · distribution · result · method)에 바로 들어가게 */
 .layoutMain {
-  grid-area: main;
-  min-width: 0;
+  display: contents;
 }
 
-/* 왼쪽 첫 칸을 오른쪽 카드 위쪽과 맞춘다 */
-.layoutMain > :first-child {
-  margin-top: 0;
-}
 
 @media (max-width: 1100px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "today" "main";
+    grid-template-areas: "today" "period" "main" "distribution" "result" "method";
   }
 }
 
@@ -499,16 +499,9 @@
 .areaResult { grid-area: result; }
 .areaMethod { grid-area: method; }
 
-/* 격자가 없을 때(#398 전) 카드 사이 간격. 격자 안에서는 gap이 대신한다 */
-.areaMain,
-.areaDistribution,
-.areaResult,
-.areaMethod {
-  margin-top: var(--spacing-16);
-}
-
+/* 카드 사이 간격은 격자 gap이 맡는다 */
 .periodBar {
-  margin-top: var(--spacing-24);
+  align-self: center;
 }
 
 .periodBar .sectionHead {
