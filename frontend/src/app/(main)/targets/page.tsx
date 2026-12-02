@@ -120,7 +120,15 @@ function Targets() {
       {tab === "missed" && settings.failure && (
         <ErrorState
           message={settings.failure.message}
-          onRetry={settings.failure.retry ? settings.retry : undefined}
+          onRetry={
+            settings.failure.retry
+              ? () => {
+                  // [다시 시도]가 사라지므로 목록 재시도처럼 포커스를 제목으로 옮긴다 (PR #419 리뷰)
+                  heading.current?.focus();
+                  settings.retry();
+                }
+              : undefined
+          }
           retrying={settings.loading}
         />
       )}
