@@ -19,7 +19,7 @@ import {
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { addDays, todayKst } from "@/lib/utils/date";
 import type { Role } from "@/types/common";
-import { nowKstHhmm, slotStarts, SLOT_MINUTES } from "@/features/contact/reservation/reservationSlots";
+import { availableStarts, nowKstHhmm, slotStarts, SLOT_MINUTES } from "@/features/contact/reservation/reservationSlots";
 import { needsNoShowCheck } from "./noShow";
 import { ReservationModal, type ModalMode } from "./ReservationModal";
 import { blockLabel, byDay, dayLabel, NEEDS_CHECK_LABEL, STATUS_LABEL, weekDays, weekOf, type ServiceFilter } from "./reservationView";
@@ -66,6 +66,8 @@ export function ReservationScreen({ role }: { role: Role }) {
   );
   const nowHhmm = nowKstHhmm(now);
   const days = byDay(lines.data ?? []);
+  // 빈 칸 버튼은 지금 예약할 수 있는 칸에만 (지난 시각 · 쉬는 날 · 2개월 넘음 빼고, 모달 시간 고르기와 같은 기준)
+  const open = settings ? availableStarts(date, today, nowHhmm, settings, SLOT_MINUTES) : [];
   const step = view === "DAY" ? 1 : 7;
 
   function block(r: ReservationLine) {
@@ -124,7 +126,14 @@ export function ReservationScreen({ role }: { role: Role }) {
               return (
                 <li key={slot} className={styles.slot}>
                   <span className={styles.slotTime}>{slot}</span>
-                  <div className={styles.slotBlocks}>{here.map(block)}</div>
+                  <div className={styles.slotBlocks}>
+                    {here.map(block)}
+                    {/* 빈 칸을 누르면 그 날짜 · 시각으로 예약 만들기 (POL-RSV-002, PR #465 CodeRabbit 리뷰). 미용사는 보기만 */}
+                    {canWrite && here.length === 0 && open.includes(slot) && (
+                      <button type="button" className={styles.emptySlot} aria-label={`${slot} 예약 만들기`}
+                        onClick={() => setModal({ kind: "create", date, startTime: slot })} />
+                    )}
+                  </div>
                 </li>
               );
             })}
