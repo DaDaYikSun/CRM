@@ -14,6 +14,11 @@ export const PET_COPY = {
   timelineFooter: "20개씩 보여줍니다 · 모든 기록에 기록한 직원과 시간이 자동으로 붙습니다.",
 } as const;
 
+/** 같은 집 아이 탭 이름: 무지개다리면 '(무지개다리)'를 붙인다. 지금 보는 탭 · 형제 탭이 같이 쓴다 (#412) */
+export function siblingTabLabel(name: string, status: string): string {
+  return status === "RAINBOW" ? `${name} (${PET_COPY.rainbow})` : name;
+}
+
 export const FILTERS: { value: TimelineType; label: string }[] = [
   { value: "ALL", label: "전체" },
   { value: "VACCINE", label: "접종" },
