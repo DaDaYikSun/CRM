@@ -61,14 +61,23 @@ public class PetPhotoService {
     static final int MAX_SIDE = 8000;
     private static final float JPEG_QUALITY = 0.9f;
 
+    // 사진이 안 올라갈 때 이유별 안내 (정책 4-2 '사진 형식 오류 · 용량 초과 · 크기 초과 · 파일을 읽지 못함', #405)
+    static final String FORMAT_MESSAGE = "JPG 또는 PNG 사진만 올릴 수 있습니다.";
+    static final String SIZE_MESSAGE = "사진은 50MB까지 올릴 수 있습니다.";
+    static final String PIXEL_MESSAGE = "사진의 가로 · 세로는 8000px까지 올릴 수 있습니다.";
+    static final String UNREADABLE_MESSAGE = "사진 파일을 읽지 못했습니다. 다른 사진을 골라 주세요.";
+
     private final PetRepository pets;
     private final TransactionTemplate tx;
     private final Path dir;
     private final long maxBytes;
 
-    /** 크기 상한은 multipart 설정과 같은 값을 쓴다 (application.yml, POL-REG-007 5MB). */
+    /**
+     * 용량 상한 50MB (POL-REG-007 고정값, #405). multipart 상한(application.yml)은 이보다 조금 크게 둬서,
+     * 50MB를 조금 넘는 사진도 여기까지 와 '사진 용량 초과' 문구를 받게 한다. 테스트는 작은 값을 넣는다
+     */
     public PetPhotoService(PetRepository pets, TransactionTemplate tx, @Value("${crm.photo.dir}") String dir,
-            @Value("${spring.servlet.multipart.max-file-size}") DataSize maxSize) {
+            @Value("${crm.photo.max-size:50MB}") DataSize maxSize) {
         this.pets = pets;
         this.tx = tx;
         this.dir = Path.of(dir).toAbsolutePath().normalize();
@@ -141,41 +150,53 @@ public class PetPhotoService {
             throw ApiException.required("file", "사진");
         }
         if (file.getSize() > maxBytes) {
-            throw invalid();
+            throw invalid(SIZE_MESSAGE);
         }
         String ext = extension(file.getOriginalFilename());
         String type = TYPES.get(ext);
         String declared = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
         if (type == null || !declared.equals(type)) {
-            throw invalid();
+            throw invalid(FORMAT_MESSAGE);
         }
         byte[] bytes = bytesOf(file);
         boolean png = type.equals("image/png");
-        if (!startsWith(bytes, png ? PNG_MAGIC : JPEG_MAGIC) || !isImage(bytes, png ? "png" : "jpeg")) {
-            throw invalid();
+        if (!startsWith(bytes, png ? PNG_MAGIC : JPEG_MAGIC)) {
+            throw invalid(FORMAT_MESSAGE); // 확장자만 jpg · png이고 내용은 다른 형식 (예: 이름을 바꾼 HEIC)
         }
+        checkImage(bytes, png ? "png" : "jpeg");
         return png ? "png" : "jpg";
     }
 
-    private static boolean isImage(byte[] bytes, String format) {
+    /** 이미지 머리만 읽어 형식 · 가로 · 세로를 본다. 픽셀은 상한을 통과한 뒤에만 푼다. 틀리면 이유별 400 (#405) */
+    private static void checkImage(byte[] bytes, String format) {
+        int w;
+        int h;
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
-                return false;
+                throw invalid(UNREADABLE_MESSAGE);
             }
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in);
-                // 머리만 읽어 가로 · 세로를 본다. 픽셀은 상한을 통과한 뒤에만 푼다
-                int w = reader.getWidth(0);
-                int h = reader.getHeight(0);
-                return reader.getFormatName().equalsIgnoreCase(format) && w > 0 && h > 0 && w <= MAX_SIDE
-                        && h <= MAX_SIDE;
+                if (!reader.getFormatName().equalsIgnoreCase(format)) {
+                    throw invalid(FORMAT_MESSAGE);
+                }
+                w = reader.getWidth(0);
+                h = reader.getHeight(0);
             } finally {
                 reader.dispose();
             }
+        } catch (ApiException e) {
+            throw e;
         } catch (IOException | RuntimeException e) {
-            return false;
+            throw invalid(UNREADABLE_MESSAGE);
+        }
+        if (w <= 0 || h <= 0) {
+            throw invalid(UNREADABLE_MESSAGE);
+        }
+        if (w > MAX_SIDE || h > MAX_SIDE) {
+            throw invalid(PIXEL_MESSAGE);
         }
     }
 
@@ -189,7 +210,7 @@ public class PetPhotoService {
         try {
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(bytes));
             if (img == null) {
-                throw invalid(); // 머리는 읽혔지만 픽셀을 못 푸는 파일 (예: CMYK JPEG)
+                throw invalid(UNREADABLE_MESSAGE); // 머리는 읽혔지만 픽셀을 못 푸는 파일 (예: CMYK JPEG)
             }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             if (ext.equals("png")) {
@@ -209,7 +230,7 @@ public class PetPhotoService {
             }
             return out.toByteArray();
         } catch (IOException | RuntimeException e) {
-            throw invalid(); // 머리는 멀쩡하고 픽셀이 깨진 파일(잘린 데이터 · 깨진 ICC 등)도 500이 아니라 400 (isImage와 같음)
+            throw invalid(UNREADABLE_MESSAGE); // 머리는 멀쩡하고 픽셀이 깨진 파일(잘린 데이터 · 깨진 ICC 등)도 500이 아니라 400 (checkImage와 같음)
         }
     }
 
@@ -332,8 +353,9 @@ public class PetPhotoService {
         }
     }
 
-    private static ApiException invalid() {
-        return new ApiException(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FALLBACK_MESSAGE,
-                List.of(new ErrorResponse.FieldError("file", ErrorCode.VALIDATION_FALLBACK_MESSAGE)));
+    /** 사진 칸(file)의 400 VALIDATION_FAILED. 문구는 이유별 (정책 4-2, #405) */
+    private static ApiException invalid(String message) {
+        return new ApiException(ErrorCode.VALIDATION_FAILED, message,
+                List.of(new ErrorResponse.FieldError("file", message)));
     }
 }
