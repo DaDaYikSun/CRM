@@ -86,11 +86,14 @@ public final class ReservationRules {
     }
 
     /**
-     * 같은 아이 · 같은 서비스 · 같은 날 '예약됨'이 이미 있는가 (PR #455 · #458 CodeRabbit 리뷰). 하나만 받는다:
-     * 둘이면 그날 방문 기록이 어느 예약을 끝낼지 정할 수 없고 방문 연결(visit_id 유일)이 실패한다 (POL-RSV-012)
+     * 같은 아이의 같은 서비스 '예약됨'과 시간이 겹치는가. 한 아이가 같은 시간에 두 곳에 있을 수 없어 막는다
+     * (요구사항 근거 없음(설계 결정)). 하루 한 건 제한은 정책에 없어 두지 않는다 (PR #458 · #455 CodeRabbit 리뷰).
+     * 같은 날 여럿이면 방문은 시작이 가장 이른 예약 하나와 잇는다 (POL-RSV-012, #435)
      */
-    public static boolean duplicateForPet(List<Booked> sameDay, long petId, String serviceType, Long exceptId) {
+    public static boolean duplicateForPet(List<Booked> sameDay, long petId, String serviceType, LocalTime start,
+            LocalTime end, Long exceptId) {
         return sameDay.stream().anyMatch(b -> b.petId() == petId && b.serviceType().equals(serviceType)
-                && (exceptId == null || b.reservationId() != exceptId));
+                && (exceptId == null || b.reservationId() != exceptId)
+                && b.start().isBefore(end) && start.isBefore(b.end()));
     }
 }

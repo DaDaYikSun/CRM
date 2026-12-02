@@ -144,14 +144,18 @@ class ReservationServiceTest {
 
         assertThat(end).isEqualTo(LocalTime.of(12, 0));
         verify(repo).updateTime(44L, FRI, LocalTime.of(11, 0), LocalTime.of(12, 0), 5L, "엉킴", 3L);
+        // 차지한 자리(시간 · 담당 미용사)가 그대로라 정원을 줄였어도 겹침을 다시 보지 않는다 (POL-RSV-006)
+        verify(repo, org.mockito.Mockito.never()).lockBookedOn(any());
     }
 
     @Test
-    void 같은_아이_같은_서비스_같은_날_예약이_있으면_겹침() {
-        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(9, "GROOMING", LocalTime.of(15, 0),
+    void 같은_아이_같은_서비스는_시간이_겹칠_때만_겹침이고_하루_여러_건은_받는다() {
+        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(9, "GROOMING", LocalTime.of(11, 30),
+                LocalTime.of(12, 30), null, 12L), new Booked(10, "GROOMING", LocalTime.of(15, 0),
                 LocalTime.of(16, 0), null, 12L)));
         assertThatThrownBy(() -> service.create(grooming("11:00", 5L), null, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_CONFLICT));
+        assertThat(service.create(grooming("13:00", 5L), null, 3L).endTime()).isEqualTo(LocalTime.of(15, 0));
     }
 
     @Test
@@ -167,5 +171,8 @@ class ReservationServiceTest {
         assertThat(ReservationSettingsReader.closedDays("SAT, SUN")).containsExactlyInAnyOrder(DayOfWeek.SATURDAY,
                 DayOfWeek.SUNDAY);
         assertThat(ReservationSettingsReader.closedDays("")).isEmpty();
+        assertThat(ReservationSettingsReader.closedDays(" sat ")).containsExactly(DayOfWeek.SATURDAY);
+        // 세 글자와 똑같지 않으면 설정 실수로 알린다: "S"가 토요일로 잡히지 않는다
+        assertThatThrownBy(() -> ReservationSettingsReader.closedDays("S")).isInstanceOf(IllegalStateException.class);
     }
 }
