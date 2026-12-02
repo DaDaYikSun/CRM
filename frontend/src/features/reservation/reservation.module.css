@@ -1,0 +1,232 @@
+/* 예약 탭 시간표 · 예약 모달 (#433). 색 · 간격은 공통 토큰 */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-28);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-16);
+}
+
+.dateNav {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-8);
+}
+
+.card {
+  padding: var(--spacing-16);
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.dayTitle {
+  margin: 0 0 var(--spacing-12);
+  font-size: var(--font-size-16);
+}
+
+.dayLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.todayCol {
+  outline: 2px solid var(--action-primary);
+}
+
+.slots {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: var(--spacing-12);
+  min-height: 40px;
+  padding: var(--spacing-4) 0;
+  border-top: 1px solid var(--bg-subtle);
+}
+
+.slotTime {
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+}
+
+.slotBlocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(120px, 1fr));
+  gap: var(--spacing-8);
+  overflow-x: auto;
+}
+
+.week .slotBlocks {
+  flex-direction: column;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--spacing-8) var(--spacing-10);
+  border: 1px solid var(--border-default);
+  border-left-width: 4px;
+  border-radius: var(--radius-10);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--font-size-12);
+  text-align: left;
+  cursor: pointer;
+}
+
+.vaccine {
+  border-left-color: var(--action-primary);
+}
+
+.grooming {
+  border-left-color: var(--amber-700);
+}
+
+.inactive {
+  opacity: 0.55;
+}
+
+.blockTime {
+  font-weight: var(--font-bold);
+}
+
+.blockSub {
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.dialog {
+  width: min(560px, calc(100vw - var(--spacing-40)));
+  padding: var(--spacing-24);
+  border: 0;
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.dialog::backdrop {
+  background: var(--bg-backdrop);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-14);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: var(--font-size-18);
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: var(--spacing-8);
+  margin: 0;
+}
+
+.detail dt {
+  color: var(--text-muted);
+}
+
+.detail dd {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--spacing-12);
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-16);
+  margin: 0;
+  padding: var(--spacing-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-10);
+}
+
+.petPicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-10);
+}
+
+.picked {
+  margin: 0;
+  font-weight: var(--font-bold);
+}
+
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.foundItem {
+  width: 100%;
+  padding: var(--spacing-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-10);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
