@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,10 +79,10 @@ public class ReservationService implements ReservationCommands {
         if ("RAINBOW".equals(pet.status())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
-        LocalTime end = checkTime(d.serviceType(), pet.coatCode(), d.reservedOn(), d.startTime(), d.groomerStaffId(),
-                null);
-        long id = reservations.insert(new ReservationRepository.NewRow(d.petId(), pet.guardianId(), d.serviceType(),
-                d.reservedOn(), d.startTime(), end, groomerOf(d), memo, contactLogId, staffId));
+        LocalTime end = checkTime(d.serviceType(), pet.coatCode(), d.petId(), d.reservedOn(), d.startTime(),
+                groomerOf(d), null, null);
+        long id = lockSafe(() -> reservations.insert(new ReservationRepository.NewRow(d.petId(), pet.guardianId(),
+                d.serviceType(), d.reservedOn(), d.startTime(), end, groomerOf(d), memo, contactLogId, staffId)));
         if ("VACCINE".equals(d.serviceType())) {
             reservations.replaceVaccineTypes(id, d.vaccineTypeIds());
         }
@@ -106,9 +107,15 @@ public class ReservationService implements ReservationCommands {
         }
         Draft fixed = new Draft(cur.petId(), cur.serviceType(), d.vaccineTypeIds(), d.reservedOn(), d.startTime(),
                 d.groomerStaffId(), d.memo());
-        LocalTime end = checkTime(cur.serviceType(), pet.coatCode(), d.reservedOn(), d.startTime(),
-                groomerOf(fixed), reservationId);
-        reservations.updateTime(reservationId, d.reservedOn(), d.startTime(), end, groomerOf(fixed), memo, staffId);
+        // 날짜 · 시작 시각이 그대로면 저장된 끝 시각을 둔다: 메모 · 담당 미용사만 고쳐도 지금 설정으로 끝 시각이 바뀌지 않게
+        // (POL-RSV-006, PR #458 CodeRabbit 리뷰). 겹침은 담당 미용사가 바뀔 수 있어 늘 다시 본다
+        boolean sameTime = d.reservedOn().equals(cur.reservedOn()) && d.startTime().equals(cur.start());
+        LocalTime end = checkTime(cur.serviceType(), pet.coatCode(), cur.petId(), d.reservedOn(), d.startTime(),
+                groomerOf(fixed), reservationId, sameTime ? cur.end() : null);
+        lockSafe(() -> {
+            reservations.updateTime(reservationId, d.reservedOn(), d.startTime(), end, groomerOf(fixed), memo, staffId);
+            return null;
+        });
         if ("VACCINE".equals(cur.serviceType())) {
             reservations.replaceVaccineTypes(reservationId, d.vaccineTypeIds());
         }
@@ -225,20 +232,41 @@ public class ReservationService implements ReservationCommands {
         return memo;
     }
 
-    /** 끝 시각을 계산하고 영업시간 · 겹침을 본다. 그 날짜 '예약됨' 행을 잠근다 */
-    private LocalTime checkTime(String serviceType, String coatCode, LocalDate date, LocalTime start, Long groomer,
-            Long exceptId) {
+    /**
+     * 끝 시각을 정하고 영업시간 · 겹침을 본다. 그 날짜 '예약됨' 행을 잠근다. keptEnd가 있으면(날짜 · 시작 그대로인 고치기)
+     * 그 끝 시각을 쓰고 영업시간 · 지난 시간은 보지 않는다 (이미 잡힌 예약, POL-RSV-006)
+     */
+    private LocalTime checkTime(String serviceType, String coatCode, long petId, LocalDate date, LocalTime start,
+            Long groomer, Long exceptId, LocalTime keptEnd) {
         ReservationSettings s = settingsReader.read();
-        LocalTime end = start.plusMinutes(ReservationRules.durationMinutes(s, serviceType, coatCode));
+        LocalTime end = keptEnd != null ? keptEnd
+                : start.plusMinutes(ReservationRules.durationMinutes(s, serviceType, coatCode));
         // 끝이 자정을 넘어 앞으로 돌면 영업시간 밖이다 (end > start 검사에 걸림)
-        if (!ReservationRules.isBookable(s, date, start, end, clock.now())) {
+        if (keptEnd == null && !ReservationRules.isBookable(s, date, start, end, clock.now())) {
             throw new ApiException(ErrorCode.RESERVATION_OUT_OF_HOURS);
         }
-        List<ReservationRules.Booked> sameDay = reservations.lockBookedOn(date);
-        if (ReservationRules.conflicts(sameDay, serviceType, groomer, start, end, s.vaccinePerSlot(), exceptId)) {
+        List<ReservationRules.Booked> sameDay = lockSafe(() -> reservations.lockBookedOn(date));
+        // 잠금을 기다리는 사이 시작 시각이 지났을 수 있어 최신 시각으로 다시 본다 (PR #459 CodeRabbit 리뷰, POL-RSV-021)
+        if (keptEnd == null && !ReservationRules.isBookable(s, date, start, end, clock.now())) {
+            throw new ApiException(ErrorCode.RESERVATION_OUT_OF_HOURS);
+        }
+        if (ReservationRules.duplicateForPet(sameDay, petId, serviceType, exceptId)
+                || ReservationRules.conflicts(sameDay, serviceType, groomer, start, end, s.vaccinePerSlot(), exceptId)) {
             throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
         }
         return end;
+    }
+
+    /**
+     * 같은 날 동시 저장이 잠금에서 교착 · 시간 초과로 되돌려지면 500 대신 겹침으로 알린다 (PR #458 CodeRabbit 리뷰).
+     * 되돌려진 쪽은 아무것도 저장되지 않았으므로 데스크가 다시 고르면 된다
+     */
+    private static <T> T lockSafe(java.util.function.Supplier<T> work) {
+        try {
+            return work.get();
+        } catch (PessimisticLockingFailureException e) {
+            throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
+        }
     }
 
     private static Long groomerOf(Draft d) {

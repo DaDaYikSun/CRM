@@ -108,7 +108,9 @@ export function ContactPanel({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  // 같은 내용으로 다시 보낼 때만 같은 키를 쓴다. 응답을 못 받은 뒤 예약 시간 등을 바꿔 보내면 새 키라 서버가 옛 응답을 돌려주며
+  // 바뀐 내용을 버리지 않는다 (VisitRecordModal과 같은 방식, PR #459 CodeRabbit 리뷰, K15)
+  const lastSent = useRef<{ body: string; key: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   // [문자 보내기]는 결과 저장과 따로인 요청이라 키도 따로 (K15)
   const [smsKey, setSmsKey] = useState(newIdempotencyKey);
@@ -244,8 +246,7 @@ export function ContactPanel({
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await saveContact(
-        {
+      const input = {
           guardianId,
           method,
           talkedWith: method === "PHONE" ? talkedWith : null,
@@ -255,11 +256,13 @@ export function ContactPanel({
           applyToHousehold,
           // 스위치가 꺼져 있으면 칸 자체가 없어 본문이 지금과 같다 (#434)
           ...(booked.length > 0 ? { reservations: toReservationDrafts(booked, reservationInputs) } : {}),
-        },
-        idempotencyKey,
-      );
+      };
+      const body = JSON.stringify(input);
+      const key = lastSent.current?.body === body ? lastSent.current.key : newIdempotencyKey();
+      lastSent.current = { body, key };
+      const saved = await saveContact(input, key);
       setToast(savedToast(saved.followUp));
-      setIdempotencyKey(newIdempotencyKey());
+      lastSent.current = null;
       setResults({});
       setReservationInputs({});
       setApplyToHousehold(false);
@@ -421,10 +424,7 @@ export function ContactPanel({
                 label="같은 집 다른 아이에게도 같은 결과 적용"
                 checked={applyToHousehold}
                 disabled={saving || householdResult(items, results) === null} // 저장 중에는 고정 (PR #310 리뷰)
-                onChange={(checked) => {
-                  setApplyToHousehold(checked);
-                  setIdempotencyKey(newIdempotencyKey());
-                }}
+                onChange={setApplyToHousehold} // 본문이 바뀌므로 저장 키도 새로 정해진다 (lastSent)
               />
 
               {saveError && <Notice tone="danger">{saveError}</Notice>}
