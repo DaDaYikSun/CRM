@@ -69,6 +69,10 @@ public class ReservationReminderJob {
                     continue;
                 }
                 marked = true;
+                if (ReservationReminderMessage.isNight(clock.now().toLocalTime())) {
+                    reservations.releaseReminder(t.reservationId()); // 표시를 기다리는 사이 야간이 됨
+                    break;
+                }
                 sms.send(t.phone(), ReservationReminderMessage.build(hospitalName, t.petName(), t.serviceType(),
                         t.vaccineName(), t.reservedOn(), today, t.start(), hospitalPhone));
                 sent++;
