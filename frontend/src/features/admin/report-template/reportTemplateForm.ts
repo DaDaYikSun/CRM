@@ -16,6 +16,30 @@ export const PET_NAME_PLACEHOLDER = "{아이 이름}";
 /** 컬럼 길이 (DB 4-13 title VARCHAR(50), footer_text VARCHAR(300)) */
 export const TITLE_MAX = 50;
 export const FOOTER_MAX = 300;
+/** care_note VARCHAR(500) (V9, #413) */
+export const CARE_MAX = 500;
+/** 안내 줄 수 상한 (서버 ReportTemplateService.CARE_MAX_LINES와 같게, A4 한 장, PR #420 리뷰) */
+export const CARE_MAX_LINES = 5;
+/** 감기는 줄도 세려고 한 줄을 50자마다 한 줄로 센다 (서버 CARE_LINE_CHARS와 같게, PR #420 리뷰) */
+export const CARE_LINE_CHARS = 50;
+
+/** 서버 Java 정규식 \R과 같은 줄바꿈: CRLF, LF, VT, FF, CR, NEL, LS, PS (PR #420 리뷰) */
+const LINE_BREAK = /\r\n|[\n\u000B\u000C\r\u0085\u2028\u2029]/;
+
+/** 리포트에 보일 줄 수. 줄마다 50자를 한 줄로 센다 (빈 줄도 한 줄). 서버 ReportTemplateService.careLines와 같은 규칙 */
+export function careLines(care: string): number {
+  return care
+    .split(LINE_BREAK)
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil([...line].length / CARE_LINE_CHARS)), 0);
+}
+
+/** 글자 수 · 줄 수를 넘으면 정책 4-2 값 형식 오류 문구. 서버도 같은 검사를 한다 */
+export function careNoteError(form: ReportTemplate): string | undefined {
+  const care = form.careNote?.trim() ?? "";
+  // 글자 수는 서버(codePointCount)와 같게 코드 포인트로 센다: 이모지도 한 글자 (PR #420 리뷰)
+  const tooLong = [...care].length > CARE_MAX;
+  return care !== "" && (tooLong || careLines(care) > CARE_MAX_LINES) ? "입력한 값을 확인해 주세요." : undefined;
+}
 
 /** 담을 항목 4가지 이름 (FR-ADM-009 · POL-RPT-001 순서) */
 export const SECTION_LABELS: { key: keyof ReportSections; label: string }[] = [
@@ -25,8 +49,8 @@ export const SECTION_LABELS: { key: keyof ReportSections; label: string }[] = [
   { key: "contactSummary", label: "병원에서 드린 안내" },
 ];
 
-/** 고를 수 없는 항목 (POL-RPT-002, 화면 설계 SCR-B05-02 꺼진 체크) */
-export const LOCKED_SECTION_LABEL = "진료 내용·수의사 상담·홈케어 안내";
+/** 정책 4-4 B-05 '진료 · 상담 · 홈케어 안내' 칸 이름. 병원 공통 문구 하나이고 아이별 진료 내용은 담지 않는다 (POL-RPT-002, #413) */
+export const CARE_NOTE_LABEL = "진료 · 상담 · 홈케어 안내 (모든 리포트에 같이 담깁니다)";
 
 /** 정책 4-2 '리포트 양식 저장 (B-05)' (#285) */
 export const TEMPLATE_SAVED_TOAST = "저장했습니다. 다음에 여는 리포트부터 새 양식을 씁니다.";
@@ -53,8 +77,13 @@ export const PERIOD_OPTIONS = PERIODS.map((p) => ({ value: periodValue(p.months)
 
 /** 서버에 보낼 모양. 제목 · 아래 안내 앞뒤 공백은 서버도 지운다. 빈 아래 안내는 null */
 export function toInput(form: ReportTemplate): ReportTemplate {
-  const footer = form.footerNote?.trim() ?? "";
-  return { ...form, title: form.title.trim(), footerNote: footer === "" ? null : footer };
+  return { ...form, title: form.title.trim(), footerNote: blankToNull(form.footerNote), careNote: blankToNull(form.careNote) };
+}
+
+/** 앞뒤 공백을 지우고 빈 글자는 null (서버 ReportTemplateService와 같게) */
+function blankToNull(text: string | null): string | null {
+  const trimmed = text?.trim() ?? "";
+  return trimmed === "" ? null : trimmed;
 }
 
 export function titleError(form: ReportTemplate): string | undefined {
@@ -100,7 +129,7 @@ export const PREVIEW_SAMPLE = {
     { date: "2024-06-01", serviceType: "VACCINE", summary: "광견병" },
   ],
   contactSummary: [{ date: "2026-11-20", summary: "종합백신 · 전화 · 본인 · 전화 안 받음" }],
-} satisfies Omit<ReportResponse, "title" | "sections" | "footerNote"> & {
+} satisfies Omit<ReportResponse, "title" | "sections" | "footerNote" | "careNote"> & {
   petName: string;
   petInfo: NonNullable<ReportResponse["sections"]["petInfo"]>;
   nextSchedules: NonNullable<ReportResponse["sections"]["nextSchedules"]>;
@@ -115,7 +144,6 @@ export function previewReport(
 ): ReportResponse {
   const s = PREVIEW_SAMPLE;
   const from = form.historyMonths === null ? null : minusMonths(s.issuedOn, form.historyMonths);
-  const footer = form.footerNote?.trim() ?? "";
   return {
     title: form.title.split(PET_NAME_PLACEHOLDER).join(s.petName),
     hospital,
@@ -127,6 +155,7 @@ export function previewReport(
       history: form.sections.history ? s.history.filter((h) => from === null || h.date >= from) : null,
       contactSummary: form.sections.contactSummary ? s.contactSummary : null,
     },
-    footerNote: footer === "" ? null : footer,
+    footerNote: blankToNull(form.footerNote),
+    careNote: blankToNull(form.careNote),
   };
 }

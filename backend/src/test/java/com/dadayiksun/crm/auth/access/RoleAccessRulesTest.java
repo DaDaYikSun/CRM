@@ -29,7 +29,9 @@ class RoleAccessRulesTest {
             "GET,/api/guardians/phone-check", "POST,/api/guardians", "POST,/api/guardians/1/pets", "GET,/api/guardians",
             "PATCH,/api/pets/1", "POST,/api/pets/1/photo", "POST,/api/pets/1/rainbow", "POST,/api/pets/1/rainbow-revert",
             "GET,/api/dashboard/summary", "GET,/api/reports/1",
-            "GET,/api/admin/staff", "POST,/api/admin/staff", "PUT,/api/admin/rules/1"
+            "GET,/api/admin/staff", "POST,/api/admin/staff", "PUT,/api/admin/rules/1",
+            "POST,/api/reservations", "PATCH,/api/reservations/3", "POST,/api/reservations/3/cancel",
+            "POST,/api/reservations/3/no-show"
     })
     void 미용사는_거부(String method, String path) {
         assertThat(allowed(Role.GROOMER, method, path)).as("%s %s", method, path).isFalse();
@@ -39,7 +41,8 @@ class RoleAccessRulesTest {
     @CsvSource({
             "GET,/api/options/breeds", "GET,/api/search/preview", "GET,/api/search", "GET,/api/pets/1",
             "GET,/api/pets/1/timeline", "POST,/api/pets/1/visits", "GET,/api/grooming", "PATCH,/api/visits/3",
-            "GET,/api/edit-history", "GET,/api/auth/me", "POST,/api/auth/logout", "POST,/api/auth/password"
+            "GET,/api/edit-history", "GET,/api/auth/me", "POST,/api/auth/logout", "POST,/api/auth/password",
+            "GET,/api/reservations", "GET,/api/options/reservation-settings", "GET,/api/options/groomers"
     })
     void 미용사도_허용(String method, String path) {
         assertThat(allowed(Role.GROOMER, method, path)).as("%s %s", method, path).isTrue();
@@ -49,7 +52,9 @@ class RoleAccessRulesTest {
     @CsvSource({
             "GET,/api/targets", "POST,/api/contacts", "GET,/api/guardians/1", "POST,/api/guardians",
             "PATCH,/api/pets/1", "POST,/api/pets/1/rainbow", "GET,/api/dashboard/summary", "GET,/api/reports/1",
-            "GET,/api/pets/1", "POST,/api/pets/1/visits", "GET,/api/grooming"
+            "GET,/api/pets/1", "POST,/api/pets/1/visits", "GET,/api/grooming",
+            "GET,/api/reservations", "POST,/api/reservations", "PATCH,/api/reservations/3",
+            "POST,/api/reservations/3/cancel", "POST,/api/reservations/3/no-show"
     })
     void 데스크는_허용(String method, String path) {
         assertThat(allowed(Role.DESK, method, path)).as("%s %s", method, path).isTrue();

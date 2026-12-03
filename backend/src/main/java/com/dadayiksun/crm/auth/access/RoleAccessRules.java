@@ -71,6 +71,9 @@ public final class RoleAccessRules {
             on("PATCH", "/api/visits/{id}", ALL), // 본인 미용 기록만은 방문 API가 한다 (POL-DATA-006)
             onQuery("GET", "/api/edit-history", "targetType", Set.of("CONTACT_LOG"), STAFF_ONLY),
             on("GET", "/api/edit-history", ALL), // 접종 방문 이력 거부는 수정 이력 API가 한다
+            // 예약표 보기는 미용사도 (POL-RSV-003 · POL-ACC-011, K26, #432). 보이는 칸은 예약 API가 가린다.
+            // 만들기 · 고치기 · 취소 · 노쇼는 표에 없어 기본(관리자 · 데스크)으로 막힌다 (POL-RSV-002)
+            on("GET", "/api/reservations", ALL),
             // 관리자만
             on("POST", "/api/pets/{id}/rainbow-revert", ADMIN_ONLY),
             any("/api/admin/**", ADMIN_ONLY));

@@ -21,10 +21,10 @@ public class ReportTemplateReader {
 
     public ReportTemplate read() {
         return jdbc.queryForObject("""
-                SELECT title, show_pet_info, show_next_due, show_history, show_guidance, history_months, footer_text
+                SELECT title, show_pet_info, show_next_due, show_history, show_guidance, history_months, footer_text, care_note
                 FROM report_template WHERE report_template_id = 1
                 """, (rs, i) -> new ReportTemplate(rs.getString("title"), rs.getBoolean("show_pet_info"),
                 rs.getBoolean("show_next_due"), rs.getBoolean("show_history"), rs.getBoolean("show_guidance"),
-                rs.getObject("history_months", Integer.class), rs.getString("footer_text")));
+                rs.getObject("history_months", Integer.class), rs.getString("footer_text"), rs.getString("care_note")));
     }
 }
