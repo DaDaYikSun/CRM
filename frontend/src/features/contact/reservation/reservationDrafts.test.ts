@@ -57,5 +57,7 @@ describe("staleReservationKeys (고른 뒤 지난 시각, POL-RSV-021)", () => {
     expect(staleReservationKeys(g, at("2026-12-02", "11:00"), "2026-12-02", "10:31")).toEqual([]);
     expect(staleReservationKeys(g, at("2026-12-03", "09:00"), "2026-12-02", "10:31")).toEqual([]);
     expect(staleReservationKeys(g, at("", ""), "2026-12-02", "10:31")).toEqual([]);
+    // 자정을 넘기면 어제 칸도 지난 것
+    expect(staleReservationKeys(g, at("2026-12-01", "23:30"), "2026-12-02", "00:05")).toEqual(["1:GROOMING"]);
   });
 });
