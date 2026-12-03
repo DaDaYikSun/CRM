@@ -5,7 +5,9 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { PageGuide } from "@/components/ui/PageGuide";
 import { loadFailure, type Failure } from "@/lib/api/failure";
 import { getTargetSummary, type TargetSummary } from "@/lib/api/target";
-import { KST_TIME_ZONE } from "@/lib/utils/date";
+import { getReservations, type ReservationLine } from "@/lib/api/reservation";
+import { KST_TIME_ZONE, todayKst } from "@/lib/utils/date";
+import { TODAY_RESERVATION_COPY, todaySummary } from "@/features/reservation/todayReservations";
 import { MetricsSection } from "@/features/dashboard/MetricsSection";
 import { WrongNumberSection } from "@/features/dashboard/WrongNumberSection";
 import { StatCard, type StatCardTone } from "@/features/dashboard/StatCard";
@@ -28,7 +30,23 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<TargetSummary | null>(null);
   const [error, setError] = useState<Failure | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // 오늘 예약 카드 (#437): 따로 불러서 실패해도 다른 카드는 보인다
+  const [reservations, setReservations] = useState<ReservationLine[] | null>(null);
+  const [reservationsFailed, setReservationsFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    let stale = false;
+    setReservations(null);
+    setReservationsFailed(false);
+    const today = todayKst();
+    getReservations(today, today)
+      .then((l) => !stale && setReservations(l))
+      .catch(() => !stale && setReservationsFailed(true));
+    return () => {
+      stale = true;
+    };
+  }, [attempt]);
 
   useEffect(() => {
     let stale = false;
@@ -91,7 +109,20 @@ export default function DashboardPage() {
                       />
                     ))
                   : TODAY_CARD_TABS.map((tab) => <StatCard key={tab} label={CARD_LABEL[tab]} loading />)}
+                {reservations && (
+                  <StatCard
+                    label={TODAY_RESERVATION_COPY.cardLabel}
+                    value={TODAY_RESERVATION_COPY.cardValue(todaySummary(reservations))}
+                    href="/reservations"
+                    linkLabel={TODAY_RESERVATION_COPY.cardLink}
+                  />
+                )}
               </div>
+              {reservationsFailed && (
+                <p className={styles.status} role="status">
+                  {TODAY_RESERVATION_COPY.cardLabel}: {TODAY_RESERVATION_COPY.loadFailed}
+                </p>
+              )}
               {summary === null && (
                 <p className={styles.status} role="status">
                   {LOADING}
