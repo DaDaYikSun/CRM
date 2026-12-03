@@ -76,6 +76,7 @@ CREATE TABLE report_template (
   show_guidance       TINYINT(1)    NOT NULL DEFAULT 1 COMMENT '병원에서 드린 안내 (연락 기록 요약)',
   history_months      SMALLINT      NULL DEFAULT 12 COMMENT '지난 이력 기간(개월), NULL = 전체',
   footer_text         VARCHAR(300)  NULL DEFAULT '진료 내용은 이 요약에 담지 않습니다. 예정일은 아이의 기록으로 계산한 날짜입니다.' COMMENT '아래 안내 문구 [T5, POL-RPT-001]',
+  care_note           VARCHAR(500)  NULL COMMENT '병원 공통 진료 · 상담 · 홈케어 안내 (V9, #413)',
   updated_by          BIGINT        NULL,
   updated_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (report_template_id),
