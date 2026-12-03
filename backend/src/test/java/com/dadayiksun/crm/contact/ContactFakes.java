@@ -102,6 +102,14 @@ public final class ContactFakes {
             return templates.get(templateCode);
         }
 
+        /** 잠금 뒤 다시 봤을 때 끝나 있는 주기 (방문 저장이 먼저 끝낸 경우) */
+        public final List<Long> closedAfterLock = new ArrayList<>();
+
+        @Override
+        public List<Long> lockOpenScheduleIds(Collection<Long> scheduleIds) {
+            return scheduleIds.stream().filter(id -> !closedAfterLock.contains(id)).toList();
+        }
+
         @Override
         public List<OpenSchedule> openSchedules(Collection<Long> scheduleIds) {
             return open.stream().filter(s -> scheduleIds.contains(s.scheduleId())).toList();

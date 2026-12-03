@@ -30,7 +30,12 @@ export function ReservationFields({
   disabled?: boolean;
 }) {
   const service = group.serviceType === "VACCINE" ? "접종" : "미용";
-  const minutes = group.serviceType === "VACCINE" ? settings.vaccineMinutes : SLOT_MINUTES;
+  // 미용은 털 유형을 여기서 모르니 가장 짧은 미용 시간으로 거른다: 닫는 시각을 넘겨 끝나는 시작은 빼고, 정확한 끝은 서버가 본다
+  // (POL-RSV-004 · 006, PR #487 CodeRabbit 리뷰)
+  const minutes =
+    group.serviceType === "VACCINE"
+      ? settings.vaccineMinutes
+      : Math.min(...Object.values(settings.groomMinutes), Number.MAX_SAFE_INTEGER) || SLOT_MINUTES;
   const starts = value.reservedOn ? availableStarts(value.reservedOn, today, nowHhmm, settings, minutes) : [];
   return (
     <fieldset className={styles.reservation} disabled={disabled}>
