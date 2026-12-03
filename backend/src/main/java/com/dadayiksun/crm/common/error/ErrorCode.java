@@ -29,6 +29,11 @@ public enum ErrorCode {
     LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 쓰는 아이디입니다. 다른 아이디를 입력해 주세요."),
     /** 같은 이름의 품종 · 털 유형 선택지 (정책 4-2 '같은 선택지 (B-03)', FR-ADM-005, #182) */
     OPTION_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 선택지입니다. 다른 이름을 입력해 주세요."),
+    /**
+     * 같은 저장 키에 다른 본문 (#475, K15). 처음 저장은 이미 끝났다: 화면은 문구 대신 새로 불러와 저장된 내용을 보인다.
+     * [?] 정책 4-2에 문구가 없어 공통 입력 문구를 쓴다
+     */
+    IDEMPOTENCY_BODY_CHANGED(HttpStatus.CONFLICT, ErrorCode.VALIDATION_FALLBACK_MESSAGE),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, null);
 
     /**

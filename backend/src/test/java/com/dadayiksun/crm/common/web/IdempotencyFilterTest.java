@@ -46,6 +46,48 @@ class IdempotencyFilterTest {
         return response;
     }
 
+    private MockHttpServletResponse sendJson(String key, String body) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/contacts");
+        request.setSession(session);
+        request.addHeader(IdempotencyFilter.HEADER, key);
+        request.setContentType("application/json");
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, chain);
+        return response;
+    }
+
+    @Test
+    void 같은_키_같은_본문이면_처음_응답을_돌려준다() throws Exception {
+        MockHttpServletResponse first = sendJson("key-j", "{\"memo\":\"a\"}");
+        MockHttpServletResponse second = sendJson("key-j", "{\"memo\":\"a\"}");
+
+        assertThat(handled.get()).isEqualTo(1);
+        assertThat(second.getContentAsString()).isEqualTo(first.getContentAsString());
+    }
+
+    @Test
+    void 같은_키에_다른_본문이면_처리하지_않고_409() throws Exception {
+        // 응답을 잃은 뒤 입력을 고쳐 다시 저장: 처음 저장은 이미 끝났다 (#475)
+        sendJson("key-j", "{\"memo\":\"a\"}");
+        MockHttpServletResponse second = sendJson("key-j", "{\"memo\":\"b\"}");
+
+        assertThat(handled.get()).isEqualTo(1);
+        assertThat(second.getStatus()).isEqualTo(409);
+        assertThat(second.getContentAsString()).contains("IDEMPOTENCY_BODY_CHANGED");
+    }
+
+    @Test
+    void 처리하는_쪽은_읽은_본문을_그대로_받는다() throws Exception {
+        chain = (req, res) -> {
+            handled.incrementAndGet();
+            res.getOutputStream().write(req.getInputStream().readAllBytes());
+        };
+        MockHttpServletResponse res = sendJson("key-r", "{\"memo\":\"그대로\"}");
+
+        assertThat(res.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("{\"memo\":\"그대로\"}");
+    }
+
     @Test
     void 같은_키로_두_번_보내면_한_번만_처리하고_같은_응답() throws Exception {
         MockHttpServletResponse first = send("POST", "/api/pets/1/visits", "key-1");

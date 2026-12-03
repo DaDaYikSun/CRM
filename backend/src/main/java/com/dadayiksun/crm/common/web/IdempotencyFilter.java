@@ -1,9 +1,15 @@
 package com.dadayiksun.crm.common.web;
 
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.Set;
 
 import org.springframework.http.MediaType;
@@ -16,8 +22,11 @@ import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ReadListener;
+import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
@@ -33,6 +42,11 @@ import jakarta.servlet.http.HttpSession;
  * <p>같은 요청의 기준: 같은 세션 + 같은 메서드 · 주소 + 같은 키. 키는 {@link IdempotencyStore#TTL} 동안 기억한다.
  * 오류 응답(4xx · 5xx)은 기억하지 않는다. 4xx는 저장이 일어나지 않았으니, 입력을 고쳐 같은 키로 다시 보내면 새로 처리한다.
  * 5xx는 다시 저장할 수 있게. 헤더가 없는 요청은 그대로 처리한다.
+ *
+ * <p>같은 키에 <b>다른 본문</b>이 오면(응답을 잃은 뒤 입력을 고쳐 다시 저장) 처음 응답을 돌려주지 않고
+ * 409 {@code IDEMPOTENCY_BODY_CHANGED}로 답한다. 처음 저장은 이미 끝났으니 화면이 새로 불러와 보여 준다.
+ * 키를 본문마다 새로 만들면 같은 연락이 두 번 저장되고, 처음 응답을 돌려주면 고친 내용이 빠진 채 성공으로 보여서다
+ * (#475, PR #459 · #465 · #466 CodeRabbit 리뷰). 지문은 JSON 본문만 잡는다: 사진 같은 큰 본문은 메모리에 다 읽지 않는다.
  *
  * <p>응답에 비밀값(임시 비밀번호 등)이 있으면 Controller가 요청 속성 {@link #DO_NOT_REMEMBER}를 켠다.
  * 그 응답은 기억하지 않는다: 같은 키로 다시 오면 새로 처리한다 (#331, 팀 결정 K25)
@@ -75,12 +89,18 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String storeKey = scope(request) + "|" + request.getMethod() + "|" + request.getRequestURI()
                 + "|" + request.getHeader(HEADER).trim();
+        String fingerprint = null;
+        if (isJson(request)) {
+            byte[] body = request.getInputStream().readAllBytes();
+            fingerprint = sha256(body);
+            request = new CachedBody(request, body);
+        }
 
         IdempotencyStore.Claim claim = store.claim(storeKey);
         if (!claim.first()) {
             IdempotencyStore.StoredResponse earlier = claim.await(wait);
             if (earlier != null) {
-                replay(earlier, response);
+                replayOrReject(earlier, fingerprint, response);
                 return;
             }
             // 처음 요청이 서버 오류로 끝났거나 너무 오래 걸림: 이 요청을 새로 처리한다
@@ -88,7 +108,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             if (!claim.first()) {
                 IdempotencyStore.StoredResponse again = claim.await(wait);
                 if (again != null) {
-                    replay(again, response);
+                    replayOrReject(again, fingerprint, response);
                 } else {
                     // 처음 요청이 아직 처리 중: 이 요청까지 저장하면 같은 기록이 두 번 생긴다 (K15)
                     inProgress(response);
@@ -103,7 +123,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             chain.doFilter(request, wrapper);
             if (wrapper.getStatus() < 400 && !Boolean.TRUE.equals(request.getAttribute(DO_NOT_REMEMBER))) {
                 store.complete(storeKey, new IdempotencyStore.StoredResponse(
-                        wrapper.getStatus(), wrapper.getContentType(), wrapper.getContentAsByteArray()));
+                        wrapper.getStatus(), wrapper.getContentType(), wrapper.getContentAsByteArray(), fingerprint));
                 stored = true;
             }
         } finally {
@@ -117,6 +137,83 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     private static String scope(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         return session != null ? session.getId() : "no-session";
+    }
+
+    private static void replayOrReject(IdempotencyStore.StoredResponse stored, String fingerprint,
+            HttpServletResponse response) throws IOException {
+        if (stored.fingerprint() != null && fingerprint != null && !stored.fingerprint().equals(fingerprint)) {
+            writeError(response, ErrorCode.IDEMPOTENCY_BODY_CHANGED, ErrorCode.IDEMPOTENCY_BODY_CHANGED.message());
+            return;
+        }
+        replay(stored, response);
+    }
+
+    private static boolean isJson(HttpServletRequest request) {
+        String type = request.getContentType();
+        return type != null && type.toLowerCase().contains("json");
+    }
+
+    private static String sha256(byte[] body) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // 모든 JVM에 있다
+        }
+    }
+
+    private static void writeError(HttpServletResponse response, ErrorCode code, String message) throws IOException {
+        response.setStatus(code.status().value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        JSON.writeValue(response.getOutputStream(), ErrorResponse.of(code.name(), message));
+        response.flushBuffer();
+    }
+
+    /** 지문을 내려고 먼저 읽은 본문을 Controller가 다시 읽을 수 있게 돌려준다 */
+    private static final class CachedBody extends HttpServletRequestWrapper {
+        private final byte[] body;
+
+        CachedBody(HttpServletRequest request, byte[] body) {
+            super(request);
+            this.body = body;
+        }
+
+        @Override
+        public ServletInputStream getInputStream() {
+            ByteArrayInputStream in = new ByteArrayInputStream(body);
+            return new ServletInputStream() {
+                @Override
+                public int read() {
+                    return in.read();
+                }
+
+                @Override
+                public int read(byte[] b, int off, int len) {
+                    return in.read(b, off, len);
+                }
+
+                @Override
+                public boolean isFinished() {
+                    return in.available() == 0;
+                }
+
+                @Override
+                public boolean isReady() {
+                    return true;
+                }
+
+                @Override
+                public void setReadListener(ReadListener listener) {
+                    throw new UnsupportedOperationException();
+                }
+            };
+        }
+
+        @Override
+        public BufferedReader getReader() {
+            String enc = getCharacterEncoding() != null ? getCharacterEncoding() : StandardCharsets.UTF_8.name();
+            return new BufferedReader(new InputStreamReader(getInputStream(), java.nio.charset.Charset.forName(enc)));
+        }
     }
 
     private static void inProgress(HttpServletResponse response) throws IOException {
