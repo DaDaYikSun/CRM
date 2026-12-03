@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatHospitalPhone } from "@/lib/utils/phone";
-import { pastDueNote, scheduleItemName, scheduleStatus } from "./reportRules";
+import { pastDueNote, scheduleItemName, scheduleStatus, watermarkText } from "./reportRules";
 
 describe("scheduleItemName", () => {
   it("접종은 종류 이름, 이름이 없으면 '접종', 미용은 '미용'", () => {
@@ -39,5 +39,13 @@ describe("formatHospitalPhone (정책 4-3 형식)", () => {
   it("규칙에 안 맞는 값은 그대로", () => {
     expect(formatHospitalPhone("123")).toBe("123");
     expect(formatHospitalPhone("02-000-0000")).toBe("02-000-0000");
+  });
+});
+
+describe("watermarkText (#413)", () => {
+  it("병원 이름이 있으면 병원 이름, 비면 서비스 이름", () => {
+    expect(watermarkText("우리동물병원")).toBe("우리동물병원");
+    expect(watermarkText("  ")).toBe("돌아올개 CRM");
+    expect(watermarkText(null)).toBe("돌아올개 CRM");
   });
 });

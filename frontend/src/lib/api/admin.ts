@@ -205,6 +205,8 @@ export interface ReportTemplate {
   historyMonths: number | null;
   /** 아래 안내 문구 (300자까지). null이면 없음 */
   footerNote: string | null;
+  /** 병원 공통 진료 · 상담 · 홈케어 안내 (500자까지, #413). null이면 없음 */
+  careNote: string | null;
 }
 
 export function getReportTemplate(): Promise<ReportTemplate> {
