@@ -61,6 +61,8 @@ TEST_DB_URL="jdbc:mysql://localhost:3306/vet_crm_test" TEST_DB_USERNAME=crm TEST
 
 ## 배포 체크리스트 (Railway, #316 · K1 · K11)
 
+> **K28 (2026-12-03): 배포하지 않고 로컬에서 시연한다.** 아래 배포 체크리스트와 배포 순서는 쓰지 않지만, 나중을 위해 지우지 않고 둔다. 시연 노트북은 위 '실행' 순서(local 프로필)를 따른다.
+
 배포는 `prod` 프로필로 켠다. 시연이면 `prod,demo`다 (더미 적재, #147). Railway 서비스를 만드는 순서는 아래 '배포 순서'다.
 **비밀값은 Railway 변수에만 넣는다.** 이 파일 · 이슈 · PR에 값을 적지 않는다 (CLAUDE.md 8번).
 
