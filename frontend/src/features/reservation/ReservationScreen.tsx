@@ -56,7 +56,7 @@ export function ReservationScreen({ role }: { role: Role }) {
   const [reload, setReload] = useState(0);
   const [modal, setModal] = useState<ModalMode | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const pendingNotice = useRef<string | null>(null);
+  const pendingNotice = useRef<{ text: string; reload: number } | null>(null);
   // 설정 · 미용사 · 접종 종류는 함께 불러오고, 실패하면 빈 선택지로 숨기지 않고 오류와 [다시 시도]를 보인다 (POL-ERR-001, PR #466 CodeRabbit 리뷰)
   const options = useQueryWithRetry(
     () => Promise.all([fetchReservationSettings(), fetchGroomers(), fetchVaccineTypes()]),
@@ -74,12 +74,15 @@ export function ReservationScreen({ role }: { role: Role }) {
       getReservations(range.start, range.end, service, typeId).then(
         (result) => {
           // 새로 불러오기에 성공한 뒤에 '화면을 새로 불러왔습니다' 안내를 보인다 (PR #508 CodeRabbit 리뷰)
-          if (pendingNotice.current) setToast(pendingNotice.current);
-          pendingNotice.current = null;
+          // 이 재조회(reload 번호)가 기다리던 안내만 보인다: 앞서 시작된 늦은 조회가 대신 띄우거나 지우지 않게 (PR #508 CodeRabbit 리뷰)
+          if (pendingNotice.current?.reload === reload) {
+            setToast(pendingNotice.current.text);
+            pendingNotice.current = null;
+          }
           return result;
         },
         (error: unknown) => {
-          pendingNotice.current = null;
+          if (pendingNotice.current?.reload === reload) pendingNotice.current = null;
           throw error;
         },
       ),
@@ -196,8 +199,8 @@ export function ReservationScreen({ role }: { role: Role }) {
           onClose={() => setModal(null)}
           onChanged={(notice) => {
             setModal(null);
-            setReload((n) => n + 1);
-            pendingNotice.current = notice ?? null;
+            pendingNotice.current = notice ? { text: notice, reload: reload + 1 } : null;
+            setReload(reload + 1);
           }}
         />
       )}
