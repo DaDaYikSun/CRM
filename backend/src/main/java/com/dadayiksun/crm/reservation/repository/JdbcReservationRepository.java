@@ -276,7 +276,7 @@ public class JdbcReservationRepository implements ReservationRepository {
                 + "   WHERE rv.reservation_id = r.reservation_id) AS vaccine_name"
                 + " FROM reservation r JOIN pet p ON p.pet_id = r.pet_id JOIN guardian g ON g.guardian_id = r.guardian_id"
                 + " WHERE r.status = 'BOOKED' AND r.reserved_on = :on AND r.reminder_sent_at IS NULL"
-                + " AND r.created_at < :before AND g.sms_agreed = 1 AND g.phone_status = 'OK'"
+                + " AND r.created_at <= :before AND g.sms_agreed = 1 AND g.phone_status = 'OK'"
                 + " ORDER BY r.reservation_id",
                 new MapSqlParameterSource("on", Date.valueOf(reservedOn)).addValue("before",
                         Timestamp.valueOf(createdBefore)),
@@ -286,7 +286,13 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
-    public void markReminderSent(long reservationId, LocalDateTime at) {
-        jdbc.update("UPDATE reservation SET reminder_sent_at = :at WHERE reservation_id = :id",
-                Map.of("at", Timestamp.valueOf(at), "id", reservationId));
+    public boolean markReminderSent(long reservationId, LocalDateTime at) {
+        return jdbc.update("UPDATE reservation SET reminder_sent_at = :at WHERE reservation_id = :id"
+                + " AND status = 'BOOKED' AND reminder_sent_at IS NULL",
+                Map.of("at", Timestamp.valueOf(at), "id", reservationId)) == 1;
+    }
+
+    @Override
+    public void releaseReminder(long reservationId) {
+        jdbc.update("UPDATE reservation SET reminder_sent_at = NULL WHERE reservation_id = :id", Map.of("id", reservationId));
     }}

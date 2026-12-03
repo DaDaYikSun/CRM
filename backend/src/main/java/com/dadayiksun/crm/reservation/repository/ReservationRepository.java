@@ -108,7 +108,11 @@ public interface ReservationRepository {
             LocalTime start, String phone, String vaccineName) {
     }
 
-    /** 그 날짜 '예약됨' · 아직 안 보냄 · createdBefore 전에 만든 예약 · 수신 동의 + 번호 정상 보호자 (POL-RSV-017) */
+    /** 그 날짜 '예약됨' · 아직 안 보냄 · createdBefore 이전(같은 시각 포함)에 만든 예약 · 수신 동의 + 번호 정상 보호자 (POL-RSV-017) */
     List<ReminderTarget> findReminderTargets(LocalDate reservedOn, LocalDateTime createdBefore);
 
-    void markReminderSent(long reservationId, LocalDateTime at);}
+    /** 보내기 직전에 잡는다: 아직 '예약됨'이고 안 보냈을 때만 표시하고 true (그 사이 취소됐거나 이미 보냈으면 false) */
+    boolean markReminderSent(long reservationId, LocalDateTime at);
+
+    /** 문자 발송이 실패하면 표시를 되돌린다 */
+    void releaseReminder(long reservationId);}

@@ -102,6 +102,9 @@ class ReservationNoShowDbTest extends RealDbTest {
         assertThat(repo.findReminderTargets(day, future)).extracting(ReservationRepository.ReminderTarget::reservationId)
                 .containsExactly(ok);
         assertThat(repo.findReminderTargets(day, clock.now().minusHours(1))).isEmpty(); // 기준 시각 뒤에 만든 예약
-        repo.markReminderSent(ok, clock.now());
+        assertThat(repo.markReminderSent(ok, clock.now())).isTrue();
+        assertThat(repo.markReminderSent(ok, clock.now())).isFalse(); // 두 번째는 잡지 못함
         assertThat(repo.findReminderTargets(day, future)).isEmpty();
+        repo.releaseReminder(ok);
+        assertThat(repo.findReminderTargets(day, future)).hasSize(1);
     }}
