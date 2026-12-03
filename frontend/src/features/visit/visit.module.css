@@ -61,3 +61,10 @@
   justify-content: flex-end;
   gap: var(--spacing-8);
 }
+
+/* 데려온 사람 번호 빠른 입력 버튼 (#444) */
+.quickFill {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
