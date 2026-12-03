@@ -12,6 +12,7 @@ import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.reservation.repository.ReservationRepository;
 import com.dadayiksun.crm.reservation.service.ReservationService;
 import com.dadayiksun.crm.support.RealDbTest;
 
@@ -27,6 +28,8 @@ class ReservationNoShowDbTest extends RealDbTest {
     private ReservationService service;
     @Autowired
     private KstClock clock;
+    @Autowired
+    private ReservationRepository repo;
 
     @Test
     void 노쇼로_표시하면_예약은_노쇼가_되고_예약함이던_미용_주기는_다음_날_연락_대상으로_돌아온다() {
@@ -76,4 +79,29 @@ class ReservationNoShowDbTest extends RealDbTest {
         assertThat(service.noShowCount(g)).isEqualTo(2);
         assertThat(service.noShowCount(other)).isEqualTo(1);
     }
-}
+
+    @Test
+    void 전날_안내_대상은_예약됨_수신동의_미발송_전날_이전_예약만이고_보낸_표시를_남긴다() {
+        long desk = staff("데스크다");
+        long g = guardian(desk, "OK");
+        long off = guardian(desk, "OK");
+        jdbc.update("UPDATE guardian SET sms_agreed = 1 WHERE guardian_id = ?", g);
+        jdbc.update("UPDATE guardian SET sms_agreed = 0 WHERE guardian_id = ?", off);
+        long p = pet(g, "보리", desk);
+        long q = pet(off, "콩이", desk);
+        LocalDate day = clock.today().plusDays(1);
+        String sql = """
+                INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time, status, created_by)
+                VALUES (?, ?, 'GROOMING', ?, '10:00', '11:00', ?, ?)
+                """;
+        long ok = insert(sql, p, g, day, "BOOKED", desk);
+        insert(sql, p, g, day, "CANCELED", desk);
+        insert(sql, q, off, day, "BOOKED", desk);
+
+        var future = clock.now().plusHours(1);
+        assertThat(repo.findReminderTargets(day, future)).extracting(ReservationRepository.ReminderTarget::reservationId)
+                .containsExactly(ok);
+        assertThat(repo.findReminderTargets(day, clock.now().minusHours(1))).isEmpty(); // 기준 시각 뒤에 만든 예약
+        repo.markReminderSent(ok, clock.now());
+        assertThat(repo.findReminderTargets(day, future)).isEmpty();
+    }}

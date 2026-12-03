@@ -267,4 +267,26 @@ public class JdbcReservationRepository implements ReservationRepository {
         long v = rs.getLong(column);
         return rs.wasNull() ? null : v;
     }
-}
+
+    @Override
+    public List<ReminderTarget> findReminderTargets(LocalDate reservedOn, LocalDateTime createdBefore) {
+        return jdbc.query("SELECT r.reservation_id, p.name AS pet_name, r.service_type, r.reserved_on, r.start_time,"
+                + " g.phone, (SELECT IF(COUNT(*) = 1, MIN(vt.name), NULL) FROM reservation_vaccine_type rv"
+                + "   JOIN vaccine_type vt ON vt.vaccine_type_id = rv.vaccine_type_id"
+                + "   WHERE rv.reservation_id = r.reservation_id) AS vaccine_name"
+                + " FROM reservation r JOIN pet p ON p.pet_id = r.pet_id JOIN guardian g ON g.guardian_id = r.guardian_id"
+                + " WHERE r.status = 'BOOKED' AND r.reserved_on = :on AND r.reminder_sent_at IS NULL"
+                + " AND r.created_at < :before AND g.sms_agreed = 1 AND g.phone_status = 'OK'"
+                + " ORDER BY r.reservation_id",
+                new MapSqlParameterSource("on", Date.valueOf(reservedOn)).addValue("before",
+                        Timestamp.valueOf(createdBefore)),
+                (rs, n) -> new ReminderTarget(rs.getLong("reservation_id"), rs.getString("pet_name"),
+                        rs.getString("service_type"), rs.getDate("reserved_on").toLocalDate(),
+                        rs.getTime("start_time").toLocalTime(), rs.getString("phone"), rs.getString("vaccine_name")));
+    }
+
+    @Override
+    public void markReminderSent(long reservationId, LocalDateTime at) {
+        jdbc.update("UPDATE reservation SET reminder_sent_at = :at WHERE reservation_id = :id",
+                Map.of("at", Timestamp.valueOf(at), "id", reservationId));
+    }}

@@ -102,4 +102,13 @@ public interface ReservationRepository {
 
     /** 활성 미용사, 이름순 */
     List<Groomer> activeGroomers();
-}
+
+    /** 전날 안내 문자 대상 한 건 (vaccineName: 접종 종류가 하나일 때만) */
+    record ReminderTarget(long reservationId, String petName, String serviceType, LocalDate reservedOn,
+            LocalTime start, String phone, String vaccineName) {
+    }
+
+    /** 그 날짜 '예약됨' · 아직 안 보냄 · createdBefore 전에 만든 예약 · 수신 동의 + 번호 정상 보호자 (POL-RSV-017) */
+    List<ReminderTarget> findReminderTargets(LocalDate reservedOn, LocalDateTime createdBefore);
+
+    void markReminderSent(long reservationId, LocalDateTime at);}
