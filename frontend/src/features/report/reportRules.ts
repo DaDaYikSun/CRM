@@ -10,7 +10,16 @@ export const REPORT_COPY = {
   /** 정책 4-4 S-10 '다음 예정일 상태 칸' (보호자용, 직원용 배지 글자는 쓰지 않는다, #277) */
   upcoming: "예정",
   past: "지남",
+  /** 정책 4-4 S-10 '진료 · 상담 · 홈케어 안내' 칸 제목 (B-05 병원 공통 문구, #413) */
+  careTitle: "진료 · 상담 · 홈케어 안내",
+  /** 정책 4-4 S-10 워터마크: 병원 이름이 없을 때 (#413) */
+  watermarkFallback: "돌아올개 CRM",
 } as const;
+
+/** 워터마크 글자: 병원 이름(B-04 설정), 비면 서비스 이름 (#413) */
+export function watermarkText(hospitalName: string | null | undefined): string {
+  return hospitalName?.trim() || REPORT_COPY.watermarkFallback;
+}
 
 /** 정책 4-4 S-10 '다음 예정일 표 아래 (지난 예정일이 있을 때만)'. 전화번호는 하이픈 형식으로 넘긴다 */
 export function pastDueNote(hospitalPhone: string): string {
