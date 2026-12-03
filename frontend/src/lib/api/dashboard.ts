@@ -84,3 +84,13 @@ export function getTrends(from?: string, to?: string): Promise<Trends> {
   const query = q.toString();
   return api.get<Trends>(`/api/dashboard/trends${query ? `?${query}` : ""}`);
 }
+
+/** 고객 그룹별 보호자 수 · 누락 위험 아이 (FR-DASH-006, 정책 2-9, #332). total은 전체, items는 가장 오래 지난 순 앞쪽 일부 */
+export interface CustomerGroups {
+  groups: { loyal: number; regular: number; dormant: number };
+  atRisk: { total: number; items: { petId: number; petName: string; guardianName: string; dueDate: string }[] };
+}
+
+export function getCustomerGroups(): Promise<CustomerGroups> {
+  return api.get<CustomerGroups>("/api/dashboard/customer-groups");
+}

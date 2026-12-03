@@ -35,7 +35,7 @@ import com.dadayiksun.crm.dashboard.service.WrongNumberService;
  */
 @WebMvcTest(controllers = DashboardController.class)
 @Import({SecurityConfig.class, JsonSecurityHandlers.class, GlobalExceptionHandler.class, RoleAccessFilter.class,
-        AuthWebConfig.class, DashboardMetricsService.class, DashboardTrendService.class, WrongNumberService.class})
+        AuthWebConfig.class, DashboardMetricsService.class, DashboardTrendService.class, WrongNumberService.class, com.dadayiksun.crm.dashboard.service.CustomerGroupService.class})
 class DashboardAccessTest {
 
     private static final String FORBIDDEN_MESSAGE = "이 작업을 할 권한이 없습니다. 필요하면 관리자에게 문의해 주세요.";
@@ -54,6 +54,9 @@ class DashboardAccessTest {
 
     @MockitoBean
     private WrongNumberQuery wrongNumbers;
+
+    @MockitoBean
+    private com.dadayiksun.crm.dashboard.repository.CustomerGroupQuery customerGroups;
 
     @Test
     void 번호_오류_모음은_데스크와_관리자가_보고_미용사는_403() throws Exception {
@@ -133,5 +136,27 @@ class DashboardAccessTest {
                 .andExpect(jsonPath("$.data.weeks[0].weekStart").value("2026-10-26"))
                 .andExpect(jsonPath("$.data.weeks[0].vaccineRevisit.rate").doesNotExist())
                 .andExpect(jsonPath("$.data.distribution.grooming.missed").value(0));
+    }
+
+    @Test
+    void 고객_그룹은_데스크와_관리자가_보고_미용사는_403() throws Exception {
+        when(clock.today()).thenReturn(LocalDate.of(2026, 12, 10));
+        when(customerGroups.groups(any(), any(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(new com.dadayiksun.crm.dashboard.repository.CustomerGroupQuery.Groups(1, 2, 3));
+        when(customerGroups.atRiskCount(any())).thenReturn(1L);
+        when(customerGroups.atRisk(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(java.util.List.of(
+                new com.dadayiksun.crm.dashboard.repository.CustomerGroupQuery.AtRisk(9L, "보리", "김보호", LocalDate.of(2026, 11, 1))));
+
+        for (Role role : new Role[] {Role.DESK, Role.ADMIN}) {
+            mvc.perform(get("/api/dashboard/customer-groups").session(AuthTestSupport.session(role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.groups.loyal").value(1))
+                    .andExpect(jsonPath("$.data.groups.dormant").value(3))
+                    .andExpect(jsonPath("$.data.atRisk.total").value(1))
+                    .andExpect(jsonPath("$.data.atRisk.items[0].petName").value("보리"))
+                    .andExpect(jsonPath("$.data.atRisk.items[0].phone").doesNotExist());
+        }
+        mvc.perform(get("/api/dashboard/customer-groups").session(AuthTestSupport.session(Role.GROOMER)))
+                .andExpect(status().isForbidden());
     }
 }
