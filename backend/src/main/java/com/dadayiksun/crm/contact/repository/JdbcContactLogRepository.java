@@ -1,9 +1,12 @@
 package com.dadayiksun.crm.contact.repository;
 
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.sql.Timestamp;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 /** 기록한 직원 · 시간은 서버가 붙인다 (POL-CNT-003, NFR-DATA-002). */
@@ -17,14 +20,28 @@ public class JdbcContactLogRepository implements ContactLogRepository {
     }
 
     @Override
-    public void insert(Row r) {
-        jdbc.update("""
-                INSERT INTO contact_log (contact_group_id, guardian_id, pet_id, schedule_id, method, result,
-                                         talked_with, memo, next_contact_date, contacted_at, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, r.groupId(), r.guardianId(), r.petId(), r.scheduleId(), r.method(), r.result(), r.talkedWith(),
-                r.memo(), r.nextContactDate() == null ? null : Date.valueOf(r.nextContactDate()),
-                Timestamp.valueOf(r.contactedAt()), r.createdBy());
+    public long insert(Row r) {
+        GeneratedKeyHolder keys = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement("""
+                    INSERT INTO contact_log (contact_group_id, guardian_id, pet_id, schedule_id, method, result,
+                                             talked_with, memo, next_contact_date, contacted_at, created_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, r.groupId());
+            ps.setLong(2, r.guardianId());
+            ps.setLong(3, r.petId());
+            ps.setLong(4, r.scheduleId());
+            ps.setString(5, r.method());
+            ps.setString(6, r.result());
+            ps.setString(7, r.talkedWith());
+            ps.setString(8, r.memo());
+            ps.setDate(9, r.nextContactDate() == null ? null : Date.valueOf(r.nextContactDate()));
+            ps.setTimestamp(10, Timestamp.valueOf(r.contactedAt()));
+            ps.setLong(11, r.createdBy());
+            return ps;
+        }, keys);
+        return keys.getKey().longValue();
     }
 
     @Override

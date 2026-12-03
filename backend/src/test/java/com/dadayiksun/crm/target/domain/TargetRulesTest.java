@@ -45,6 +45,53 @@ class TargetRulesTest {
         }
 
         @Test
+        void 노쇼_뒤_다시_연락은_예정일이_멀어도_다음_연락일부터_오늘_탭에_나온다() {
+            // 노쇼 표시가 NONE + 다음 연락일을 남긴다 (POL-RSV-010, #436). 예정일은 다음 주 뒤
+            TargetCandidate c = row(1).due(WEEK_END.plusDays(10)).state(ContactState.NONE)
+                    .nextContact(TargetFixtures.TODAY).build();
+            assertThat(in(c, TODAY)).isTrue();
+            assertThat(in(c, WEEK)).isTrue();
+            // 다음 연락일 전에는 아직 나오지 않는다
+            TargetCandidate waiting = row(2).due(WEEK_END.plusDays(10)).state(ContactState.NONE)
+                    .nextContact(TargetFixtures.TODAY.plusDays(1)).build();
+            assertThat(in(waiting, TODAY)).isFalse();
+        }
+
+        @Test
+        void 노쇼_뒤_전화_안_받음이면_예정일이_멀어도_다음_날_다시_오늘_탭() {
+            // POL-TGT-006: 노쇼로 다시 올라온 주기에 '전화 안 받음' → NO_ANSWER + 다음 날 (PR #466 CodeRabbit 리뷰)
+            TargetCandidate c = row(1).due(WEEK_END.plusDays(10)).state(ContactState.NO_ANSWER)
+                    .nextContact(TargetFixtures.TODAY).build();
+            assertThat(in(c, TODAY)).isTrue();
+            // 예정일이 이번 주 안의 보통 '전화 안 받음'은 원래 규칙 그대로 (예정일 전이면 오늘 탭에 없음)
+            TargetCandidate inWeek = row(2).due(WEEK_END).state(ContactState.NO_ANSWER)
+                    .nextContact(TargetFixtures.TODAY).build();
+            assertThat(in(inWeek, TODAY)).isEqualTo(!WEEK_END.isAfter(TargetFixtures.TODAY));
+            assertThat(in(inWeek, WEEK)).isTrue();
+        }
+
+        @Test
+        void 노쇼_뒤_다시_연락한_줄에_오늘_결과를_남겨도_그날은_오늘_탭에_남는다() {
+            // POL-TGT-010: 전화 안 받음 → NO_ANSWER + 내일. 다시 연락 조건은 풀리지만 오늘 처리한 줄이라 남는다
+            TargetCandidate c = row(1).due(WEEK_END.plusDays(10)).state(ContactState.NO_ANSWER)
+                    .nextContact(TargetFixtures.TODAY.plusDays(1)).processedToday().build();
+            assertThat(in(c, TODAY)).isTrue();
+            // 오늘 처리하지 않은 대기 줄은 그대로 빠진다
+            TargetCandidate waiting = row(2).due(WEEK_END.plusDays(10)).state(ContactState.NO_ANSWER)
+                    .nextContact(TargetFixtures.TODAY.plusDays(1)).build();
+            assertThat(in(waiting, TODAY)).isFalse();
+        }
+
+        @Test
+        void 누락_판정이_있어도_노쇼_뒤에는_오늘_탭에_나오고_그동안_누락_탭에서_빠진다() {
+            // POL-RSV-010 (POL-TGT-007의 예외), PR #461 CodeRabbit 리뷰. missed_at은 지표용이라 그대로 둔다
+            TargetCandidate c = row(1).due(TargetFixtures.TODAY.minusDays(20)).missedAt(TargetFixtures.TODAY.minusDays(5))
+                    .state(ContactState.NONE).nextContact(TargetFixtures.TODAY).build();
+            assertThat(in(c, TODAY)).isTrue();
+            assertThat(in(c, TargetTab.MISSED)).isFalse();
+        }
+
+        @Test
         void 예정일이_다음_주_월요일이면_어느_탭에도_없다() {
             TargetCandidate c = row(1).due(WEEK_END.plusDays(1)).build();
             assertThat(in(c, TODAY)).isFalse();

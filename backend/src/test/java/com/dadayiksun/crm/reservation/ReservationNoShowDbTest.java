@@ -1,0 +1,56 @@
+package com.dadayiksun.crm.reservation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.Map;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.reservation.service.ReservationService;
+import com.dadayiksun.crm.support.RealDbTest;
+
+/**
+ * 노쇼 표시 → '노쇼 표시됨' → contact가 cycle 인터페이스로 열린 주기를 다음 날 연락 대상으로 (#436, POL-RSV-010, DB 설계 5-5).
+ * 실제 MySQL과 실제 리스너로 한 트랜잭션에서 본다.
+ */
+@Tag("db")
+@EnabledIf("com.dadayiksun.crm.support.TestDatabase#available")
+class ReservationNoShowDbTest extends RealDbTest {
+
+    @Autowired
+    private ReservationService service;
+    @Autowired
+    private KstClock clock;
+
+    @Test
+    void 노쇼로_표시하면_예약은_노쇼가_되고_예약함이던_미용_주기는_다음_날_연락_대상으로_돌아온다() {
+        long desk = staff("데스크가");
+        long g = guardian(desk, "OK");
+        long p = pet(g, "보리", desk);
+        LocalDate today = clock.today();
+        long schedule = groomingSchedule(p, today.minusDays(1));
+        // '예약함'으로 목록에서 빠져 있던 주기 (POL-TGT-007)
+        jdbc.update("UPDATE schedule SET contact_state = 'BOOKED' WHERE schedule_id = ?", schedule);
+        long r = insert("""
+                INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time, created_by)
+                VALUES (?, ?, 'GROOMING', ?, '10:00', '11:00', ?)
+                """, p, g, today.minusDays(1), desk); // 어제 예약: 시작 + 30분이 늘 지나 있다 (POL-RSV-010)
+
+        LocalDate next = tx().execute(s -> service.markNoShow(r, desk));
+
+        assertThat(next).isEqualTo(today.plusDays(1));
+        Map<String, Object> rv = jdbc.queryForMap("SELECT status, no_show_marked_by FROM reservation WHERE reservation_id = ?", r);
+        assertThat(rv.get("status")).isEqualTo("NO_SHOW");
+        assertThat(((Number) rv.get("no_show_marked_by")).longValue()).isEqualTo(desk);
+        Map<String, Object> s = jdbc.queryForMap(
+                "SELECT contact_state, next_contact_date FROM schedule WHERE schedule_id = ?", schedule);
+        assertThat(s.get("contact_state")).isEqualTo("NONE");
+        assertThat(((Date) s.get("next_contact_date")).toLocalDate()).isEqualTo(today.plusDays(1));
+    }
+}
