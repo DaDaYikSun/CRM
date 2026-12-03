@@ -297,7 +297,7 @@ export function ReservationModal({
             )}
 
             <div className={styles.grid}>
-              <TextField label="예약 날짜" type="date" required min={today} max={plusMonths(today, BOOKING_MONTHS)}
+              <TextField label="예약 날짜" type="date" required min={line && value.reservedOn === line.reservedOn ? undefined : today} max={plusMonths(today, BOOKING_MONTHS)}
                 value={value.reservedOn} onChange={(reservedOn) => set({ reservedOn, startTime: "" })} />
               <Select label="예약 시간" required placeholder="선택" options={timeOptions.map((s) => ({ value: s, label: s }))}
                 value={value.startTime} onChange={(startTime) => set({ startTime })} disabled={timeOptions.length === 0} />
