@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -118,12 +118,11 @@ function Targets() {
   const [selected, setSelected] = useState<number | null>(null);
   // 저장 뒤 열 수 있는 다음 보호자 (#440). 자동으로 바꾸지 않는다: 패널의 저장 안내(다음 연락일 등)를 읽을 수 있게
   const [next, setNext] = useState<{ guardianId: number; guardianName: string } | null>(null);
-  // 다음 쪽 조회 세대. 보호자를 바꾸거나 목록 조건이 바뀌면 올려, 늦게 온 응답이 지금 패널에 버튼을 띄우지 않게 한다 (PR #517 CodeRabbit 리뷰)
-  const nextReq = useRef(0);
-  useEffect(() => {
-    nextReq.current += 1;
-    setNext(null);
-  }, [shown]);
+  // 다음 보호자 조회의 세대: 보호자를 고르거나 목록 조건이 바뀌면 옛 응답을 버린다 (PR #517 CodeRabbit 리뷰)
+  const nextTicket = useRef(0);
+  const listKey = `${tab}|${page}|${service}|${period}`;
+  const listKeyRef = useRef(listKey);
+  listKeyRef.current = listKey;
   const [panelDirty, setPanelDirty] = useState(false);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(panelDirty);
   const today = todayKst();
@@ -131,8 +130,8 @@ function Targets() {
   const select = (guardianId: number | null) =>
     confirmLeave(() => {
       setPanelDirty(false);
-      nextReq.current += 1;
       setNext(null);
+      nextTicket.current++;
       setSelected(guardianId);
     });
 
@@ -307,14 +306,15 @@ function Targets() {
           onSaved={() => {
             setReload((n) => n + 1);
             // 저장한 보호자 다음의 아직 처리 안 한 줄 (#440). 이 쪽에 없고 다음 쪽이 있으면 다음 쪽 맨 앞부터 (PR #517 CodeRabbit 리뷰)
-            const req = ++nextReq.current;
             const r = loaded?.kind === "targets" ? loaded.result : null;
             const here = r ? nextGuardian(r.items, selected) : null;
+            const ticket = ++nextTicket.current;
+            const key = listKey;
             setNext(here);
             if (r && !here && tab !== "all" && r.page * r.size < r.total) {
               getTargets(tab, page + 1, filter)
-                .then((more) => req === nextReq.current && setNext(nextGuardian(more.items, null)))
-                .catch(() => req === nextReq.current && setNext(null));
+                .then((more) => ticket === nextTicket.current && key === listKeyRef.current && setNext(nextGuardian(more.items, null)))
+                .catch(() => ticket === nextTicket.current && key === listKeyRef.current && setNext(null));
             }
           }}
           onClose={() => select(null)}
