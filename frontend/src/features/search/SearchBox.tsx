@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { searchPreview, type SearchItem } from "@/lib/api/search";
 import { SearchResultRow } from "./SearchResultRow";
+import { getRecentPets, rememberPet } from "./recentPets";
 import { registerHref } from "./registerHref";
 import styles from "./search.module.css";
 
@@ -13,13 +14,15 @@ const DEBOUNCE_MS = 250;
 
 /** 정책 4-4 S-05 검색창 자리 글자 */
 export const SEARCH_PLACEHOLDER = "보호자 · 아이 이름, 번호 뒤 4자리, 초성";
+/** 정책 4-4 S-05 빈 검색창을 눌렀을 때 [제안] (FR-SRCH-005, #442) */
+export const RECENT_TITLE = "최근 본 아이";
 
 // 상단 검색창 (TopBar 검색 자리). 입력 중 드롭다운 미리보기. 결과 페이지(S-05)는 없앴다 (#464): Enter는 미리보기를 다시 연다.
 // 결과가 없으면 미리보기 안에서 '새로 등록'으로 보낸다 (SCR-S05-05 문구 그대로, 관리자 · 데스크만).
 export function SearchBox({ canRegister }: { canRegister: boolean }) {
   const [q, setQ] = useState("");
-  const [items, setItems] = useState<SearchItem[]>([]);
-  const [done, setDone] = useState(false);
+  // 마지막으로 받은 결과와 그 검색어. 새 결과를 기다리는 동안 흐리게 남겨 둔다 (#442). 빈 결과 문구도 그 검색어로 쓴다
+  const [result, setResult] = useState<{ q: string; items: SearchItem[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -32,13 +35,12 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
       searchPreview(q)
         .then((r) => {
           if (stale) return;
-          setItems(r);
+          setResult({ q: q.trim(), items: r });
           setFailed(false);
-          setDone(true);
         })
         .catch(() => {
           if (stale) return;
-          setItems([]);
+          setResult(null);
           setFailed(true);
         });
     }, DEBOUNCE_MS);
@@ -62,7 +64,12 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
     if (failed) setAttempt((n) => n + 1); // 실패 뒤 Enter는 같은 검색어로 다시 부른다
   }
 
-  const show = open && q.trim() !== "" && (failed || done);
+  const query = q.trim();
+  const show = open && query !== "" && (failed || result !== null);
+  const pending = result !== null && result.q !== query;
+  const recent = open && query === "" ? getRecentPets() : [];
+  const items = result?.items ?? [];
+  const shownQ = result?.q ?? query;
 
   return (
     <form ref={box} className={styles.box} onSubmit={submit} role="search">
@@ -74,9 +81,7 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
         aria-label="통합 검색"
         onChange={(e) => {
           setQ(e.target.value);
-          setItems([]); // 이전 검색어의 미리보기가 새 검색어 아래 남지 않게
           setFailed(false);
-          setDone(false);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
@@ -85,8 +90,20 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </svg>
-      {show && (
+      {recent.length > 0 && (
         <div className={styles.dropdown} onClick={() => setOpen(false)}>
+          <p className={styles.recentTitle}>{RECENT_TITLE}</p>
+          {recent.map((it) => (
+            <SearchResultRow key={it.petId} item={it} compact onOpen={rememberPet} />
+          ))}
+        </div>
+      )}
+      {show && (
+        <div
+          className={pending && !failed ? `${styles.dropdown} ${styles.pending}` : styles.dropdown}
+          aria-busy={pending}
+          onClick={() => setOpen(false)}
+        >
           {failed ? (
             // 결과 페이지가 없어진 뒤로 같은 검색어를 다시 부를 곳은 여기뿐이다 (POL-ERR-001, PR #466 CodeRabbit 리뷰)
             <div onClick={(e) => e.stopPropagation()}>
@@ -94,7 +111,7 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
             </div>
           ) : items.length > 0 ? (
             <>
-              {items.map((it) => <SearchResultRow key={it.petId} item={it} compact />)}
+              {items.map((it) => <SearchResultRow key={it.petId} item={it} compact onOpen={rememberPet} />)}
               {/* 서버 미리보기 상한 5건(SearchService.PREVIEW_SIZE)이 차면 더 있을 수 있다: 정책 4-2 '검색 결과 많음' */}
               {items.length >= 5 && <p className={styles.many}>번호 뒤 4자리를 함께 넣으면 더 빨리 찾을 수 있습니다.</p>}
             </>
@@ -103,8 +120,8 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
               <p className={styles.emptyText}>검색 결과 0건</p>
               {canRegister && (
                 <>
-                  <p className={styles.emptyText}>&apos;{q.trim()}&apos;로 찾은 보호자가 없습니다. 새로 등록할까요?</p>
-                  <Link href={registerHref(q)}>새로 등록</Link>
+                  <p className={styles.emptyText}>&apos;{shownQ}&apos;로 찾은 보호자가 없습니다. 새로 등록할까요?</p>
+                  <Link href={registerHref(shownQ)}>새로 등록</Link>
                   <p className={styles.guide}>검색어가 번호면 전화번호 칸에, 이름이면 이름 칸에 미리 채웁니다.</p>
                 </>
               )}
