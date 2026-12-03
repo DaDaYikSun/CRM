@@ -40,7 +40,9 @@ public final class TargetRules {
                     && (c.processedToday() || !excludedByContact(c, today));
             case WEEK -> (requeued || (!c.missed() && !c.dueDate().isAfter(weekEnd)))
                     && (c.processedToday() || !excludedByContact(c, today));
-            case MISSED -> c.missed() && !requeued && !waitingNextContact(c, today)
+            // 오늘 결과를 남긴 누락 줄은 다음 연락일을 기다리더라도 그날은 남긴다 (POL-TGT-010). 노쇼 뒤 다시 올라온 누락 줄을
+            // 오늘 처리하면 다시 연락 조건이 풀려 오늘 탭에서 빠지는데, 그날은 여기서 보인다 (PR #481 · #487 CodeRabbit 리뷰)
+            case MISSED -> c.missed() && !requeued && (c.processedToday() || !waitingNextContact(c, today))
                     && (c.contactState() == ContactState.BOOKED || !CLOSED_FOR_CYCLE.contains(c.contactState()));
         };
     }
