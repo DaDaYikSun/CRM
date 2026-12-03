@@ -69,11 +69,19 @@ export function revisitCards(m: Metrics): MetricCard[] {
 export interface ConversionRow {
   label: string;
   rate: string | null; // null이면 빈 상태 문구
-  count: string;
+  /** 결과 유형별 막대 옆: "37/45" (전환 / 연락, #399 캔버스 82% (37/45)) */
+  fraction: string;
+  /** 방법별 칸 아래: "45건 중 37건 전환" (#399) */
+  outOf: string;
 }
 
 function row(label: string, c: Conversion): ConversionRow {
-  return { label, rate: c.total === 0 ? null : pctText(permille(c.converted, c.total)), count: `${c.converted}건 / ${c.total}건` };
+  return {
+    label,
+    rate: c.total === 0 ? null : pctText(permille(c.converted, c.total)),
+    fraction: `${c.converted}/${c.total}`,
+    outOf: `${c.total}건 중 ${c.converted}건 전환`,
+  };
 }
 
 /** ③ 결과 유형별 (5가지 고정 순서, NFR-DATA-003) */

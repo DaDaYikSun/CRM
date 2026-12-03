@@ -37,9 +37,9 @@ spring:
     import: optional:file:.env[.properties]
   servlet:
     multipart:
-      # 아이 사진 한 장, 5MB까지 (POL-REG-007 고정값, 6장 아이 사진, #169)
-      max-file-size: 5MB
-      max-request-size: 6MB
+      # 아이 사진 상한은 50MB (POL-REG-007, PetPhotoService). 여기는 조금 크게 둬서 50MB를 조금 넘는 사진도 서비스가 용량 안내를 낸다 (#405)
+      max-file-size: 60MB
+      max-request-size: 61MB
 
 server:
   servlet:

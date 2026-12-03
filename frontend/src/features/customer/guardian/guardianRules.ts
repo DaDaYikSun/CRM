@@ -104,14 +104,23 @@ export const REGISTRATION_NO_MAX = 20;
 
 /** 사진으로 받는 형식: JPG · PNG (POL-REG-007). 서버도 확장자 · 형식 · 내용을 본다 */
 export const PHOTO_ACCEPT = "image/jpeg,image/png";
-/** POL-REG-007 고정값 5MB. 서버도 같은 값으로 막는다 (spring.servlet.multipart.max-file-size) */
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+/** POL-REG-007 고정값 50MB (#405). 서버도 같은 값으로 막는다 (PetPhotoService) */
+export const PHOTO_MAX_BYTES = 50 * 1024 * 1024;
+/** 정책 4-2 '사진 형식 오류 (S-07)' (#405) */
+export const PHOTO_FORMAT_MESSAGE = "JPG 또는 PNG 사진만 올릴 수 있습니다.";
+/** 정책 4-2 '사진 용량 초과 (S-07)' (#405) */
+export const PHOTO_SIZE_MESSAGE = "사진은 50MB까지 올릴 수 있습니다.";
 /** 정책 4-2 '사진 올리기 실패 (프로필은 저장했을 때, S-07)'. 네트워크 · 서버 오류일 때만 (#347) */
 export const PHOTO_UPLOAD_FAILED = "아이 정보는 저장했습니다. 사진은 올리지 못했습니다. 사진을 다시 골라 저장해 주세요.";
 
-/** 올리기 전에 화면이 먼저 막는다: JPG · PNG가 아니거나 5MB를 넘으면 true (#322). 한 변 8000px은 서버가 본다 */
-export function photoInvalid(file: { type: string; size: number }): boolean {
-  return !PHOTO_ACCEPT.split(",").includes(file.type) || file.size > PHOTO_MAX_BYTES;
+/**
+ * 올리기 전에 화면이 먼저 막는다 (#322 · #405): 받을 수 없으면 사진 칸 아래에 보일 이유별 문구, 괜찮으면 null.
+ * 한 변 8000px · 깨진 파일은 서버가 보고 자기 문구로 답한다 (정책 4-2)
+ */
+export function photoProblem(file: { type: string; size: number }): string | null {
+  if (!PHOTO_ACCEPT.split(",").includes(file.type)) return PHOTO_FORMAT_MESSAGE;
+  if (file.size > PHOTO_MAX_BYTES) return PHOTO_SIZE_MESSAGE;
+  return null;
 }
 
 /**

@@ -67,7 +67,7 @@ describe("연락 효과 (SCR-S02-02 ③)", () => {
   it("결과 유형 5가지 순서대로, 0건은 빈 상태", () => {
     const rows = resultRows(metrics());
     expect(rows.map((r) => r.label)).toEqual(["예약함", "전화 안 받음", "거절", "다른 병원 다님", "번호 오류"]);
-    expect(rows[0]).toEqual({ label: "예약함", rate: "80%", count: "16건 / 20건" });
+    expect(rows[0]).toEqual({ label: "예약함", rate: "80%", fraction: "16/20", outOf: "20건 중 16건 전환" });
     expect(rows[2].rate).toBeNull();
   });
 

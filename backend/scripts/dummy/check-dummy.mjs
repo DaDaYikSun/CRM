@@ -151,10 +151,15 @@ check('접종 규칙 UPDATE에 모르는 칸이 있으면 멈춤', !rejects("r.a
 // ---- 날짜 (매뉴얼 4장 · 5장)
 const petMap = new Map(pets.map((p) => [p.pet_id, p]));
 const dateOf = (r) => r.visit_date ?? r.contacted_at.slice(0, 10);
+// 끝 날짜 뒤 기록은 적재하는 날(끝 날짜 다음 날) 오전 연락만, 그것도 지금(한국 시간)보다 이른 것만 된다 (#320, #410)
+const NOW_KST = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+const LOAD_DAY = new Date(Date.parse(END) + 864e5).toISOString().slice(0, 10);
+const future = (r) => r.visit_date ? r.visit_date > END
+  : r.contacted_at.slice(0, 10) > LOAD_DAY || (r.contacted_at.slice(0, 10) === LOAD_DAY && r.contacted_at >= NOW_KST);
 const bad = [...vac, ...gro, ...con].filter((r) => {
   const p = petMap.get(r.pet_id);
   const d = dateOf(r);
-  return d < p.birth_date || (p.rainbow_at && d >= p.rainbow_at.slice(0, 10)) || d > END;
+  return d < p.birth_date || (p.rainbow_at && d >= p.rainbow_at.slice(0, 10)) || future(r);
 });
 check('생년월일 전 · 무지개다리 뒤 · 미래 기록 없음', bad.length === 0, `${bad.length}건`);
 // 등록 전 과거 기록(등록할 때 옮겨 적은 접종 이력)은 그 전이어도 된다. 예정일 계산이 기초접종을 다 채운 것으로 보게 하려는 것 (K24, #147)

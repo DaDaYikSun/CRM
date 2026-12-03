@@ -278,4 +278,22 @@ class PetPhotoServiceTest {
         byte[] stored = Files.readAllBytes(photos().resolve(pets.get(12L).getPhotoUrl()));
         assertThat(new String(stored, StandardCharsets.ISO_8859_1)).doesNotContain("tEXt").doesNotContain("secret");
     }
+
+    @Test
+    void 사진이_안_올라가는_이유마다_다른_안내를_준다() throws IOException {
+        // 정책 4-2 '사진 형식 오류 · 용량 초과 · 크기 초과 · 파일을 읽지 못함' (#405). 모두 400 VALIDATION_FAILED, 칸은 file
+        assertThatThrownBy(() -> service.upload(12L, file("a.heic", "image/heic", image("png"))))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getMessage()).isEqualTo(PetPhotoService.FORMAT_MESSAGE));
+        assertThatThrownBy(() -> service.upload(12L, file("a.png", "image/png", "not an image".getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getMessage()).isEqualTo(PetPhotoService.FORMAT_MESSAGE));
+        assertThatThrownBy(() -> service.upload(12L, file("big.png", "image/png", new byte[101 * 1024])))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getMessage()).isEqualTo(PetPhotoService.SIZE_MESSAGE));
+        assertThatThrownBy(() -> service.upload(12L, file("wide.png", "image/png", sized(8001, 1))))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getMessage()).isEqualTo(PetPhotoService.PIXEL_MESSAGE));
+        byte[] png = image("png");
+        byte[] cut = java.util.Arrays.copyOf(png, 20); // PNG 머리 조각만 남은 깨진 파일
+        assertThatThrownBy(() -> service.upload(12L, file("cut.png", "image/png", cut)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getMessage()).isEqualTo(PetPhotoService.UNREADABLE_MESSAGE));
+        assertThat(pets.get(12L).getPhotoUrl()).isNull();
+    }
 }

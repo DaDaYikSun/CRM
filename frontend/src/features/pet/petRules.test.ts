@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner } from "./petRules";
+import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner, siblingTabLabel } from "./petRules";
 
 describe("scheduleBadge", () => {
   it("저장된 누락이면 날짜와 상관없이 누락", () => {
@@ -72,5 +72,12 @@ describe("showsPhoneBanner (미용사 배너 숨김, #170 · #325)", () => {
   });
   it("미용사에게는 배너가 없다 (번호 오류여도)", () => {
     expect(showsPhoneBanner("GROOMER")).toBe(false);
+  });
+});
+
+describe("siblingTabLabel (S-07 같은 집 탭, #412)", () => {
+  it("무지개다리면 지금 보는 탭 · 형제 탭 모두 '(무지개다리)'를 붙인다", () => {
+    expect(siblingTabLabel("보리", "RAINBOW")).toBe("보리 (무지개다리)");
+    expect(siblingTabLabel("보리", "ACTIVE")).toBe("보리");
   });
 });
