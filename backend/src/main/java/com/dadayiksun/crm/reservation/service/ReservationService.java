@@ -62,6 +62,17 @@ public class ReservationService implements ReservationCommands {
         this.events = events;
     }
 
+    /**
+     * 연락 저장이 예약을 만들기 전에 부른다: 주기 행을 잠그기 전에 설정 → 아이 행을 먼저 잡아, 방문 기록(아이 → 주기)과
+     * 같은 순서로 맞춘다 (PR #459 · #466 CodeRabbit 리뷰). 아이 id 순서로 잠가 연락 저장끼리도 같은 순서다
+     */
+    @Override
+    @Transactional
+    public void lockBeforeContact(java.util.Collection<Long> petIds) {
+        lockWrites();
+        petIds.stream().distinct().sorted().forEach(id -> lockSafe(() -> reservations.pet(id)));
+    }
+
     @Override
     @Transactional
     public Created create(Draft d, Long contactLogId, long staffId) {
@@ -93,8 +104,14 @@ public class ReservationService implements ReservationCommands {
     /** 날짜 · 시각 · 담당 미용사 · 메모 · 접종 종류를 고친다. 아이 · 서비스는 바꾸지 않는다 (API 설계 3-11) */
     @Transactional
     public LocalTime update(long reservationId, Draft d, long staffId) {
-        lockWrites(); // 예약 행보다 먼저: 만들기(설정 → 아이 → 날짜 행)와 같은 순서 (PR #459 · #462 CodeRabbit 리뷰)
-        ReservationRepository.Current cur = reservations.lockById(reservationId)
+        // 잠금 순서는 어디서나 설정 → 아이 → 예약 행 (만들기 · 방문 기록 · 노쇼와 같게). 예약 행을 아이보다 먼저 잡으면
+        // 같은 아이의 방문 기록(아이 → 예약)과 서로 기다려 교착한다 (PR #458 · #460 신아림 리뷰). 예약의 아이는 바뀌지 않아
+        // 잠그지 않고 먼저 읽는다
+        lockWrites();
+        long petId = reservations.petIdOf(reservationId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        ReservationRepository.PetInfo pet = lockSafe(() -> reservations.pet(petId))
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        ReservationRepository.Current cur = lockSafe(() -> reservations.lockById(reservationId))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if (!"BOOKED".equals(cur.status())) {
             throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
@@ -102,8 +119,6 @@ public class ReservationService implements ReservationCommands {
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         String memo = checkFields(d, cur.serviceType(), errors);
         throwIfAny(errors);
-        ReservationRepository.PetInfo pet = reservations.pet(cur.petId())
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if ("RAINBOW".equals(pet.status())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }

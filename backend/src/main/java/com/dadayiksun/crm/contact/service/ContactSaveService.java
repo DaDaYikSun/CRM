@@ -133,6 +133,11 @@ public class ContactSaveService {
             throwIfAny(List.of(invalid("items")));
         }
         List<ReservationCommands.Draft> drafts = reservationDrafts(req, items, results, open);
+        if (!drafts.isEmpty()) {
+            // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
+            // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래)
+            reservations.lockBeforeContact(drafts.stream().map(ReservationCommands.Draft::petId).toList());
+        }
         if (open.values().stream().anyMatch(s -> !s.petActive())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
