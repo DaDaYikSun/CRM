@@ -59,8 +59,11 @@ export function VisitRecordModal({
   const [error, setError] = useState<string | null>(null);
   const [typesFailed, setTypesFailed] = useState(false);
   const [typesAttempt, setTypesAttempt] = useState(0);
-  // 같은 내용으로 다시 보낼 때만 같은 키를 쓴다. 내용이 바뀌면 새 키 (응답을 못 받은 뒤 내용을 바꿔 보내도 옛 응답이 오지 않게)
-  const lastSent = useRef<{ body: string; key: string } | null>(null);
+  // 저장 키는 저장이 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 내용을 고쳐 보내면 서버가 409 IDEMPOTENCY_BODY_CHANGED를
+  // 준다: 처음 방문이 이미 저장됐으니 저장된 것으로 닫는다. 내용마다 새 키를 쓰면 같은 방문이 두 번 저장됐다 (#475)
+  const saveKey = useRef<string | null>(null);
+  // 409 안내는 처음 보낸 구분으로 한다: 재시도에서 구분을 바꿨어도 저장된 것은 처음 것이다 (PR #476 CodeRabbit 리뷰)
+  const firstService = useRef<VisitServiceType | null>(null);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(
     isVisitDirty({ service, vaccineTypeId, visitDate, memo, broughtBy }, openedService, openedDate),
   );
@@ -85,16 +88,29 @@ export function VisitRecordModal({
       memo: memo.trim() || null,
       broughtByPhone: broughtByValue(broughtBy),
     };
-    const body = JSON.stringify(input);
-    const key = lastSent.current?.body === body ? lastSent.current.key : newIdempotencyKey();
-    lastSent.current = { body, key };
+    if (saveKey.current === null) {
+      saveKey.current = newIdempotencyKey();
+      firstService.current = service;
+    }
+    const key = saveKey.current;
     setSaving(true);
     setError(null);
     try {
       await recordVisit(petId, input, key);
       onSaved(savedMessage(service));
     } catch (e) {
+      if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
+        onSaved(savedMessage(firstService.current ?? service)); // 처음 저장이 끝났다. 화면이 새로 불러와 저장된 방문을 보인다
+        return;
+      }
       // 자동으로 다시 보내지 않고 입력을 둔다 (POL-ERR-002). 4xx는 서버 문구(무지개다리 · 권한 · 입력 확인)
+      // 서버가 답한 입력 거절(4xx)은 서버도 그 키를 기억하지 않는다: 다음 저장은 새 키 · 새 '처음 구분'으로 시작한다.
+      // 5xx는 첫 저장이 아직 처리 중일 수 있어 같은 키를 유지한다 (새 키로 보내면 같은 방문이 두 번 저장된다).
+      // 그래야 거절된 접종 뒤 미용이 저장되고 응답만 잃었을 때 409 안내가 미용으로 나온다 (PR #476 CodeRabbit 리뷰)
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+        saveKey.current = null;
+        firstService.current = null;
+      }
       setError(e instanceof ApiError && e.status >= 400 && e.status < 500 ? e.message : SAVE_FAILED_MESSAGE);
     } finally {
       setSaving(false);
