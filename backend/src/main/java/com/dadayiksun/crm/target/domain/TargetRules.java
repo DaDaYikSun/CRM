@@ -44,9 +44,9 @@ public final class TargetRules {
             // 오늘 처리하면 다시 연락 조건이 풀려 오늘 탭에서 빠지는데, 그날은 여기서 보인다 (PR #481 · #487 CodeRabbit 리뷰)
             case MISSED -> c.missed() && !requeued && (c.processedToday() || !waitingNextContact(c, today))
                     && (c.contactState() == ContactState.BOOKED || !CLOSED_FOR_CYCLE.contains(c.contactState()));
-            // '처리됨' 탭 (FR-TGT-005, #440): 세 탭 중 어디든 들어가고 오늘 결과를 남긴 항목
-            case DONE -> c.processedToday() && (belongs(c, TargetTab.TODAY, today, weekEnd)
-                    || belongs(c, TargetTab.WEEK, today, weekEnd) || belongs(c, TargetTab.MISSED, today, weekEnd));
+            // '처리됨' 탭 (FR-TGT-005, #440): 결과 종류와 상관없이 오늘 결과를 남긴 항목. 무지개다리 · 보류 · 연락 원치 않음은
+            // 위 excludedAlways가 뺀다. 누락 줄에 오늘 '거절'을 남기면 세 탭 모두에서 빠지므로 합집합으로 보지 않는다 (PR #517 CodeRabbit 리뷰)
+            case DONE -> c.processedToday();
         };
     }
 

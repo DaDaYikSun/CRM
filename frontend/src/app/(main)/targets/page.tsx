@@ -299,8 +299,15 @@ function Targets() {
           guardianId={selected}
           onSaved={() => {
             setReload((n) => n + 1);
-            // 저장한 보호자 다음의 아직 처리 안 한 줄 (지금 보이는 쪽에서, #440)
-            setNext(loaded?.kind === "targets" ? nextGuardian(loaded.result.items, selected) : null);
+            // 저장한 보호자 다음의 아직 처리 안 한 줄 (#440). 이 쪽에 없고 다음 쪽이 있으면 다음 쪽 맨 앞부터 (PR #517 CodeRabbit 리뷰)
+            const r = loaded?.kind === "targets" ? loaded.result : null;
+            const here = r ? nextGuardian(r.items, selected) : null;
+            setNext(here);
+            if (r && !here && tab !== "all" && r.page * r.size < r.total) {
+              getTargets(tab, page + 1, filter)
+                .then((more) => setNext(nextGuardian(more.items, null)))
+                .catch(() => setNext(null));
+            }
           }}
           onClose={() => select(null)}
           onDirtyChange={setPanelDirty}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TargetItem } from "@/lib/api/target";
 import { elapsedLabel, itemLabel, scheduleState, stateBadge } from "./scheduleState";
 
-const base: TargetItem = { scheduleId: 1, serviceType: "VACCINE", vaccineTypeName: "종합백신", dueDate: "2026-11-25", missed: false };
+const base: TargetItem = { scheduleId: 1, serviceType: "VACCINE", vaccineTypeName: "종합백신", dueDate: "2026-11-25", missed: false, missedAt: null };
 const TODAY = "2026-11-25";
 
 describe("scheduleState", () => {
