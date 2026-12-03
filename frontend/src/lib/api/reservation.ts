@@ -1,5 +1,5 @@
 // 예약(RSV) API (API 설계 3-2 · 3-11, #431 · #434). 공통 호출 함수만 쓴다.
-import { api } from "./client";
+import { api, type SaveOptions } from "./client";
 
 /** 연락 패널 '예약함' 예약 칸을 켤지. 예약 API(#431)가 들어와 켠다 (#434). 문제가 생기면 false로 되돌리면 지금처럼 '예약함'만 저장 */
 export const RESERVATION_API_READY = true;
@@ -35,7 +35,7 @@ export interface ReservationDraft {
 const WEEKDAY_INDEX: Record<string, number> = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
 
 /** 서버는 쉬는 요일을 'SUN'처럼 준다. 화면은 Date.getUTCDay()와 같은 숫자로 쓴다 */
-type RawSettings = Omit<ReservationSettings, "closedWeekdays"> & { closedWeekdays: string[] };
+export type RawSettings = Omit<ReservationSettings, "closedWeekdays"> & { closedWeekdays: string[] };
 
 export function toSettings(raw: RawSettings): ReservationSettings {
   return { ...raw, closedWeekdays: raw.closedWeekdays.map((d) => WEEKDAY_INDEX[d]).filter((n) => n !== undefined) };
@@ -111,4 +111,16 @@ export function cancelReservation(id: number): Promise<{ status: ReservationStat
 /** 노쇼 표시 → 다음 날 연락 대상 (POL-RSV-010, #436) */
 export function markNoShow(id: number): Promise<{ status: ReservationStatus; nextContactDate: string }> {
   return api.post(`/api/reservations/${id}/no-show`);
+}
+
+// ---------------------------------------------------------------- B-03 예약 설정 (#439, FR-RSV-008)
+
+/** 관리자 화면은 쉬는 요일을 서버 값('MON' ~ 'SUN') 그대로 쓴다 */
+export function fetchRawReservationSettings(): Promise<RawSettings> {
+  return api.get<RawSettings>("/api/options/reservation-settings");
+}
+
+/** PUT /api/admin/reservation-settings (관리자만). 바꾼 값만 저장하고 변경 이력에 남는다 */
+export function saveReservationSettings(input: RawSettings, options?: SaveOptions): Promise<RawSettings> {
+  return api.put<RawSettings>("/api/admin/reservation-settings", input, options);
 }

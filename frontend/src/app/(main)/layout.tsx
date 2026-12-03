@@ -16,7 +16,7 @@ export default async function MainLayout({ children }: { children: ReactNode }) 
       <Sidebar items={staff ? menuFor(staff.role) : []} homeHref={staff ? HOME_PATH[staff.role] : undefined} />
       <div className={styles.body}>
         <TopBar
-          search={<SearchBox />}
+          search={<SearchBox canRegister={staff?.role === "ADMIN" || staff?.role === "DESK"} />}
           userMenu={
             staff && (
               <>

@@ -295,22 +295,22 @@ export function ReservationModal({
                       vaccineTypeIds: on
                         ? [...value.vaccineTypeIds, t.vaccineTypeId]
                         : value.vaccineTypeIds.filter((id) => id !== t.vaccineTypeId),
-                    })} />
+                    })} disabled={busy} />
                 ))}
               </fieldset>
             )}
 
             <div className={styles.grid}>
               <TextField label="예약 날짜" type="date" required min={line && value.reservedOn === line.reservedOn ? undefined : today} max={plusMonths(today, BOOKING_MONTHS)}
-                value={value.reservedOn} onChange={(reservedOn) => set({ reservedOn, startTime: "" })} />
+                value={value.reservedOn} onChange={(reservedOn) => set({ reservedOn, startTime: "" })} disabled={busy} />
               <Select label="예약 시간" required placeholder="선택" options={timeOptions.map((s) => ({ value: s, label: s }))}
-                value={value.startTime} onChange={(startTime) => set({ startTime })} disabled={timeOptions.length === 0} />
+                value={value.startTime} onChange={(startTime) => set({ startTime })} disabled={busy || timeOptions.length === 0} />
               {value.serviceType === "GROOMING" && (
                 <Select label="담당 미용사" options={[{ value: "", label: "미정" }, ...groomers.map((g) => ({ value: String(g.staffId), label: g.name }))]}
-                  value={value.groomerStaffId} onChange={(groomerStaffId) => set({ groomerStaffId })} />
+                  value={value.groomerStaffId} onChange={(groomerStaffId) => set({ groomerStaffId })} disabled={busy} />
               )}
             </div>
-            <TextField label="예약 메모" value={value.memo} onChange={(memo) => set({ memo })} maxLength={200} />
+            <TextField label="예약 메모" value={value.memo} onChange={(memo) => set({ memo })} maxLength={200} disabled={busy} />
 
             <div className={styles.actions}>
               <Button type="submit" loading={busy} disabled={!canSave}>저장</Button>
