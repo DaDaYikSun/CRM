@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Notice } from "@/components/ui/Notice";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
+import { Toast } from "@/components/ui/Toast";
 import { fetchCoatTypes, type CoatTypeOption } from "@/lib/api/customer";
 import { fetchRawReservationSettings, saveReservationSettings, type RawSettings } from "@/lib/api/reservation";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
@@ -15,8 +16,7 @@ import { isInvalid, RULE_COPY, toInt } from "./ruleForm";
 import styles from "./AdminForm.module.css";
 
 // B-03 예약 설정 (#439, FR-RSV-008, POL-RSV-004 · 006 · 007). 영업시간 · 쉬는 요일 · 걸리는 시간 · 접종 한 칸 수.
-// 바꿔도 이미 잡힌 예약은 그대로다 (서버가 저장된 시각을 쓴다). 칸 이름만 쓴다: 안내 문장은 정책 4-4에 들어오면 더한다.
-// 저장 뒤 안내(토스트)도 정책 4-2에 문구가 없어 띄우지 않고, 저장된 값을 다시 불러와 [저장]이 꺼지는 것으로 알린다.
+// 바꿔도 이미 잡힌 예약은 그대로다 (서버가 저장된 시각을 쓴다). 칸 아래 안내는 정책 4-4, 저장 알림은 4-2 (#507).
 const WEEKDAYS: { code: string; label: string }[] = [
   { code: "MON", label: "월" },
   { code: "TUE", label: "화" },
@@ -57,6 +57,7 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
   );
   const [form, setForm] = useState<Form | null>(null);
   const [touched, setTouched] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const { save, saving, failure: saveFailure, clearFailure } = useSave();
   const saved = data ? toForm(data[0]) : null;
   const coats: CoatTypeOption[] = data?.[1] ?? [];
@@ -102,7 +103,10 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
     // 그 밖의 검사(여는 시각 < 닫는 시각, 30분 단위, 매일 쉬지 않음)는 서버가 하고 칸 오류로 돌려준다
     const result = await save((key) => saveReservationSettings(input, { idempotencyKey: key }), input);
     // 다시 불러오는 동안은 칸을 잠근다(loading): 그사이 입력이 불러온 값에 덮여 사라지지 않게 (PR #487 CodeRabbit 리뷰)
-    if (result) retry();
+    if (result) {
+      setToast(RULE_COPY.reservationSaved);
+      retry();
+    }
   }
 
   return (
@@ -132,11 +136,13 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
         <TextField label="접종 한 칸(30분) 예약 수" type="number" min={1} required value={form.vaccinePerSlot}
           onChange={(vaccinePerSlot) => set({ vaccinePerSlot })} disabled={saving || loading} error={numberError(form.vaccinePerSlot, "vaccinePerSlot")} />
       </div>
+      <p className={styles.guide}>{RULE_COPY.reservationGuide}</p>
       <div className={styles.footer}>
         <Button type="submit" loading={saving} disabled={!dirty}>
           예약 설정 저장
         </Button>
       </div>
+      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
     </form>
   );
 }

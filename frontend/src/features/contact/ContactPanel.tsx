@@ -60,8 +60,9 @@ import {
 import { nowKstHhmm } from "./reservation/reservationSlots";
 import styles from "./contact.module.css";
 
-/** 지난 시각 예약: 서버 RESERVATION_OUT_OF_HOURS와 같은 문구 (정책 4-2 공통 입력 오류) */
-const RESERVATION_TIME_PASSED = "입력한 값을 확인해 주세요.";
+/** 지난 시각 예약: 서버 RESERVATION_OUT_OF_HOURS와 같은 문구 (정책 4-2 '예약 시간 밖', #507) */
+const RESERVATION_TIME_PASSED =
+  "예약할 수 없는 시간이라 저장하지 못했습니다. 영업시간 안에서, 지금보다 뒤이고 2개월 안인 시간을 30분 칸의 시작 시각(예: 10:00, 10:30)으로 골라 주세요.";
 
 // CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
 // 입력 칸은 결과와 상관없이 늘 보인다 (#153 결정). 후속 처리 결과 안내는 #154, [문자 보내기]는 #174, 같은 집 일괄 적용은 #179.
@@ -279,6 +280,7 @@ export function ContactPanel({
       if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
         // 처음 저장이 이미 끝났다: 입력을 비우고 새로 불러오면 '오늘 이미 연락함'과 지난 연락에 저장된 내용이 보인다
         clearAfterSave();
+        setToast(e.message); // 정책 4-2 '같은 저장을 고쳐 다시 보냄' (#507)
         return;
       }
       // 자동으로 다시 보내지 않고 입력을 둔다 (POL-ERR-002). 4xx는 서버 문구(입력 확인 · 무지개다리 등)
@@ -401,6 +403,7 @@ export function ContactPanel({
                     disabled={saving}
                   />
                 ))}
+              {reservationSettings && booked.length > 0 && <p className={styles.hint}>{COPY.reservationNote}</p>}
 
               <SegmentedControl<ContactMethod>
                 label="연락 방법"

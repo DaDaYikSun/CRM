@@ -29,18 +29,18 @@ public enum ErrorCode {
     LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 쓰는 아이디입니다. 다른 아이디를 입력해 주세요."),
     /** 같은 이름의 품종 · 털 유형 선택지 (정책 4-2 '같은 선택지 (B-03)', FR-ADM-005, #182) */
     OPTION_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 선택지입니다. 다른 이름을 입력해 주세요."),
-    // 예약 오류 (API 설계 1-5, K26, #431). [?] 정책 4-2에 문구가 아직 없어 공통 문구를 쓴다 (#427). 정해지면 문구만 바꾼다
+    // 예약 오류 (API 설계 1-5, K26, #431). 문구는 정책 4-2 (#493, #507)
     /** 영업시간 밖 · 쉬는 요일 · 지난 시간 · 2개월 넘음 · 30분 칸 시작이 아님 (POL-RSV-004 · 005 · 021) */
-    RESERVATION_OUT_OF_HOURS(HttpStatus.BAD_REQUEST, "입력한 값을 확인해 주세요."),
+    RESERVATION_OUT_OF_HOURS(HttpStatus.BAD_REQUEST, "예약할 수 없는 시간이라 저장하지 못했습니다. 영업시간 안에서, 지금보다 뒤이고 2개월 안인 시간을 30분 칸의 시작 시각(예: 10:00, 10:30)으로 골라 주세요."),
     /** 같은 미용사의 미용 예약과 겹침, 접종 칸이 다 참, 같은 아이 · 같은 서비스 예약과 시간이 겹침, 잠금 시간 초과 (POL-RSV-007 · 008). #431 완료 조건대로 400 */
-    RESERVATION_CONFLICT(HttpStatus.BAD_REQUEST, "입력한 값을 확인해 주세요."),
+    RESERVATION_CONFLICT(HttpStatus.BAD_REQUEST, "이 시간에는 저장하지 못했습니다. 예약이 이미 찼거나 다른 사람이 같은 칸을 처리 중일 수 있으니, 잠시 뒤 다시 시도하거나 다른 시간이나 담당 미용사를 골라 주세요."),
     /** '예약됨'이 아닌 예약을 고치기 · 취소 · 노쇼 표시 (POL-RSV-009 · 010) */
-    RESERVATION_NOT_BOOKED(HttpStatus.CONFLICT, "입력한 값을 확인해 주세요."),
+    RESERVATION_NOT_BOOKED(HttpStatus.CONFLICT, "이미 취소 · 노쇼 · 방문함으로 바뀐 예약이라 바꿀 수 없습니다. 예약표를 새로 고쳐 확인해 주세요."),
     /**
-     * 같은 저장 키에 다른 본문 (#475, K15). 처음 저장은 이미 끝났다: 화면은 문구 대신 새로 불러와 저장된 내용을 보인다.
-     * [?] 정책 4-2에 문구가 없어 공통 입력 문구를 쓴다
+     * 같은 저장 키에 다른 본문 (#475, K15). 처음 저장은 이미 끝났다: 화면은 새로 불러와 저장된 내용을 보이고 이 문구를 알린다.
+     * 문구는 정책 4-2 '같은 저장을 고쳐 다시 보냄' (#493, #507)
      */
-    IDEMPOTENCY_BODY_CHANGED(HttpStatus.CONFLICT, ErrorCode.VALIDATION_FALLBACK_MESSAGE),
+    IDEMPOTENCY_BODY_CHANGED(HttpStatus.CONFLICT, "이미 저장된 내용이 있어 화면을 새로 불러왔습니다. 고칠 것이 있으면 저장된 기록에서 고쳐 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, null);
 
     /**
