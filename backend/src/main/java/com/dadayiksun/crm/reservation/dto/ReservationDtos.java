@@ -22,6 +22,10 @@ public final class ReservationDtos {
     public record StatusResponse(String status) {
     }
 
+    /** 노쇼 표시 결과와 그 아이가 다시 연락 대상에 나오는 날 (POL-RSV-010) */
+    public record NoShowResponse(String status, LocalDate nextContactDate) {
+    }
+
     public record VaccineType(long vaccineTypeId, String name) {
     }
 

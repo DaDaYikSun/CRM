@@ -41,7 +41,27 @@ import {
 } from "./contactRules";
 import { ResultButtons } from "./ResultButtons";
 import { SmsPreviewDialog } from "./SmsPreviewDialog";
+import {
+  fetchGroomers,
+  fetchReservationSettings,
+  RESERVATION_API_READY,
+  type Groomer,
+  type ReservationSettings,
+} from "@/lib/api/reservation";
+import { ReservationFields } from "./reservation/ReservationFields";
+import {
+  bookedGroups,
+  EMPTY_RESERVATION,
+  hasIncompleteReservation,
+  staleReservationKeys,
+  toReservationDrafts,
+  type ReservationInput,
+} from "./reservation/reservationDrafts";
+import { nowKstHhmm } from "./reservation/reservationSlots";
 import styles from "./contact.module.css";
+
+/** 지난 시각 예약: 서버 RESERVATION_OUT_OF_HOURS와 같은 문구 (정책 4-2 공통 입력 오류) */
+const RESERVATION_TIME_PASSED = "입력한 값을 확인해 주세요.";
 
 // CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
 // 입력 칸은 결과와 상관없이 늘 보인다 (#153 결정). 후속 처리 결과 안내는 #154, [문자 보내기]는 #174, 같은 집 일괄 적용은 #179.
@@ -85,10 +105,17 @@ export function ContactPanel({
   const [memo, setMemo] = useState("");
   // 같은 집 일괄 적용은 기본 꺼 둔다 (POL-CNT-004)
   const [applyToHousehold, setApplyToHousehold] = useState(false);
+  // '예약함'에서 함께 잡는 예약 (#434). RESERVATION_API_READY가 꺼져 있으면 부르지도, 그리지도, 보내지도 않는다
+  const [reservationInputs, setReservationInputs] = useState<Record<string, ReservationInput>>({});
+  const [reservationSettings, setReservationSettings] = useState<ReservationSettings | null>(null);
+  const [groomers, setGroomers] = useState<Groomer[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  // 저장 키는 저장이 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 입력을 고쳐 다시 보내면 서버가 같은 키 · 다른 본문으로 보고
+  // 409 IDEMPOTENCY_BODY_CHANGED를 준다: 처음 저장이 이미 됐으니 새로 불러와 보여 준다. 본문마다 새 키를 쓰면 연락이 두 번
+  // 저장되고, 처음 응답을 그대로 받으면 고친 내용이 빠진 채 성공으로 보였다 (#475, PR #459 · #465 CodeRabbit 리뷰)
+  const saveKey = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   // [문자 보내기]는 결과 저장과 따로인 요청이라 키도 따로 (K15)
   const [smsKey, setSmsKey] = useState(newIdempotencyKey);
@@ -130,6 +157,24 @@ export function ContactPanel({
   const pager = historyPager(historyPage, history);
 
   const items = panel?.pets.flatMap((p) => p.items) ?? [];
+
+  useEffect(() => {
+    if (!RESERVATION_API_READY) return;
+    let stale = false;
+    // 못 불러오면 예약 칸을 보이지 않고 지금처럼 '예약함'만 저장한다 (POL-RSV-011)
+    Promise.all([fetchReservationSettings(), fetchGroomers()])
+      .then(([s, g]) => {
+        if (stale) return;
+        setReservationSettings(s);
+        setGroomers(g);
+      })
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, []);
+  const booked = RESERVATION_API_READY && reservationSettings && panel ? bookedGroups(panel.pets, results) : [];
+  const reservationIncomplete = hasIncompleteReservation(booked, reservationInputs);
 
   // 문자 키는 보낼 항목 목록에 묶는다: 목록이 바뀌면 새 키, 같은 목록을 다시 보내면 같은 키 (K15, PR #245 리뷰).
   // 응답을 못 받은 뒤 목록이 바뀌었는데 같은 키로 보내면 서버가 처음 응답만 돌려줘 새 항목이 기록되지 않는다
@@ -203,11 +248,19 @@ export function ContactPanel({
   async function save() {
     if (!panel) return;
     dialog.current?.close();
+    const stale = staleReservationKeys(booked, reservationInputs, todayKst(), nowKstHhmm());
+    if (stale.length > 0) {
+      const cleared = { ...reservationInputs };
+      for (const k of stale) cleared[k] = { ...cleared[k], startTime: "" };
+      setReservationInputs(cleared);
+      setSaveError(RESERVATION_TIME_PASSED);
+      setSaving(false); // requestSave가 켠 저장 중을 풀어야 다시 고를 수 있다 (PR #459 CodeRabbit 리뷰)
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await saveContact(
-        {
+      const input = {
           guardianId,
           method,
           talkedWith: method === "PHONE" ? talkedWith : null,
@@ -215,24 +268,36 @@ export function ContactPanel({
           nextContactDate: nextDate || null,
           items: items.map((i) => ({ scheduleId: i.scheduleId, result: results[i.scheduleId] as ContactResult })),
           applyToHousehold,
-        },
-        idempotencyKey,
-      );
+          // 스위치가 꺼져 있으면 칸 자체가 없어 본문이 지금과 같다 (#434)
+          ...(booked.length > 0 ? { reservations: toReservationDrafts(booked, reservationInputs) } : {}),
+      };
+      saveKey.current ??= newIdempotencyKey();
+      const saved = await saveContact(input, saveKey.current);
       setToast(savedToast(saved.followUp));
-      setIdempotencyKey(newIdempotencyKey());
-      setResults({});
-      setApplyToHousehold(false);
-      setNextDate("");
-      setNextDateTouched(false);
-      setMemo("");
-      setReload((n) => n + 1);
-      onSaved();
+      clearAfterSave();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
+        // 처음 저장이 이미 끝났다: 입력을 비우고 새로 불러오면 '오늘 이미 연락함'과 지난 연락에 저장된 내용이 보인다
+        clearAfterSave();
+        return;
+      }
       // 자동으로 다시 보내지 않고 입력을 둔다 (POL-ERR-002). 4xx는 서버 문구(입력 확인 · 무지개다리 등)
       setSaveError(e instanceof ApiError && e.status >= 400 && e.status < 500 ? e.message : SAVE_FAILED_MESSAGE);
     } finally {
       setSaving(false);
     }
+  }
+
+  function clearAfterSave() {
+    saveKey.current = null;
+    setResults({});
+    setReservationInputs({});
+    setApplyToHousehold(false);
+    setNextDate("");
+    setNextDateTouched(false);
+    setMemo("");
+    setReload((n) => n + 1);
+    onSaved();
   }
 
   const g = panel?.guardian;
@@ -322,6 +387,21 @@ export function ContactPanel({
                 )}
               </ul>
 
+              {reservationSettings &&
+                booked.map((group) => (
+                  <ReservationFields
+                    key={group.key}
+                    group={group}
+                    settings={reservationSettings}
+                    groomers={groomers}
+                    today={today}
+                    nowHhmm={nowKstHhmm()}
+                    value={reservationInputs[group.key] ?? EMPTY_RESERVATION}
+                    onChange={(next) => setReservationInputs({ ...reservationInputs, [group.key]: next })}
+                    disabled={saving}
+                  />
+                ))}
+
               <SegmentedControl<ContactMethod>
                 label="연락 방법"
                 options={[
@@ -365,15 +445,12 @@ export function ContactPanel({
                 label="같은 집 다른 아이에게도 같은 결과 적용"
                 checked={applyToHousehold}
                 disabled={saving || householdResult(items, results) === null} // 저장 중에는 고정 (PR #310 리뷰)
-                onChange={(checked) => {
-                  setApplyToHousehold(checked);
-                  setIdempotencyKey(newIdempotencyKey());
-                }}
+                onChange={setApplyToHousehold}
               />
 
               {saveError && <Notice tone="danger">{saveError}</Notice>}
               {/* 결과 저장과 문자 보내기는 한쪽이 진행 중이면 다른 쪽을 끈다 (PR #245 리뷰) */}
-              <Button type="submit" size="lg" loading={saving} disabled={smsSending || !canSave(items, results, memo)}>
+              <Button type="submit" size="lg" loading={saving} disabled={smsSending || !canSave(items, results, memo) || reservationIncomplete}>
                 연락 결과 저장
               </Button>
 

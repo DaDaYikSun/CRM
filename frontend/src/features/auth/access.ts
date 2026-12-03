@@ -21,9 +21,9 @@ const STAFF_ONLY: Role[] = ["ADMIN", "DESK"];
 /** 주소 앞부분 → 열 수 있는 역할. 표에 없는 주소는 관리자 · 데스크만 (서버 기본과 같음) */
 const ROUTES: [prefix: string, roles: Role[]][] = [
   ["/forbidden", ALL],
-  ["/search", ALL],
   ["/pets", ALL],
   ["/grooming", ALL],
+  ["/reservations", ALL], // 예약관리: 미용사도 보기 (POL-RSV-003, #433)
   ["/admin", ["ADMIN"]],
   ["/dashboard", STAFF_ONLY],
   ["/targets", STAFF_ONLY],
@@ -39,8 +39,8 @@ export function canOpen(role: Role, pathname: string): boolean {
 
 const MENU: (SidebarItem & { roles: Role[] })[] = [
   { href: "/dashboard", label: "대시보드", roles: STAFF_ONLY },
-  { href: "/targets", label: "연락 대상", roles: STAFF_ONLY },
-  { href: "/search", label: "검색", roles: ALL },
+  { href: "/targets", label: "고객관리", roles: STAFF_ONLY }, // 예전 '연락 대상' (#463)
+  { href: "/reservations", label: "예약관리", roles: ALL }, // 검색 자리 (#464)
   { href: "/register", label: "새로 등록", roles: STAFF_ONLY },
   { href: "/grooming", label: "미용", roles: ALL },
   // 관리자 구역 B-01~B-06 (팀 결정 T8)

@@ -71,6 +71,12 @@ public class SearchRepository {
             // 4자리면 번호 뒤 4자리, 그 밖은 번호 일부 ('010-1234' = '0101234')
             return q.text().length() == 4 ? "g.phone_last4 = :q" : "g.phone LIKE :like";
         }
+        if (q.nameWithLast4()) {
+            // '김민수 1234': 이름(또는 초성) 앞부분 + 번호 뒤 4자리 (정책 4-2 '검색 결과 많음' 안내대로)
+            return "(REPLACE(p.name, ' ', '') LIKE :like OR REPLACE(g.name, ' ', '') LIKE :like"
+                    + " OR REPLACE(p.name_chosung, ' ', '') LIKE :like OR REPLACE(g.name_chosung, ' ', '') LIKE :like)"
+                    + " AND g.phone_last4 = :last4";
+        }
         // 검색어는 띄어쓰기를 지웠으니 이름도 지워 비교한다 ('김 보호' = '김보호' = 'ㄱㅂㅎ', 정책 4-4 S-05, #330).
         // 초성 칸은 이제 저장할 때 띄어쓰기를 빼지만(Chosung), 그 전에 저장된 행도 찾게 여기서도 지운다
         if (q.chosung()) {
@@ -80,8 +86,9 @@ public class SearchRepository {
     }
 
     private static MapSqlParameterSource params(SearchQuery q) {
-        String escaped = q.text().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        String escaped = q.namePart().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         return new MapSqlParameterSource("q", q.text())
-                .addValue("like", q.phone() ? "%" + escaped + "%" : escaped + "%");
+                .addValue("like", q.phone() ? "%" + escaped + "%" : escaped + "%")
+                .addValue("last4", q.last4());
     }
 }
