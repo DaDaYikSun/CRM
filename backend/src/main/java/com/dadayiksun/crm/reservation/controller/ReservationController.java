@@ -22,6 +22,7 @@ import com.dadayiksun.crm.common.response.ApiResponse;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.CreatedResponse;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.Groomer;
+import com.dadayiksun.crm.reservation.dto.ReservationDtos.NoShowResponse;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.ReservationLine;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.ReservationRequest;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.SettingsResponse;
@@ -91,6 +92,13 @@ public class ReservationController {
     public ApiResponse<StatusResponse> cancel(@PathVariable("id") long id, CurrentStaff staff) {
         staff.require(Role.ADMIN, Role.DESK);
         return ApiResponse.of(new StatusResponse(service.cancel(id, staff.staffId())));
+    }
+
+    /** 노쇼 표시 → 다음 날 연락 대상 (POL-RSV-010, #436). 데스크 · 관리자 */
+    @PostMapping("/api/reservations/{id}/no-show")
+    public ApiResponse<NoShowResponse> noShow(@PathVariable("id") long id, CurrentStaff staff) {
+        staff.require(Role.ADMIN, Role.DESK);
+        return ApiResponse.of(new NoShowResponse("NO_SHOW", service.markNoShow(id, staff.staffId())));
     }
 
     /** 예약 칸을 그릴 설정값 (모든 역할, /api/options/**) */

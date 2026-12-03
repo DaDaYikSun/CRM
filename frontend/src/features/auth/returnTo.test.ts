@@ -20,7 +20,7 @@ describe("afterLoginPath", () => {
     expect(afterLoginPath("/guardians/3?tab=pets", "DESK")).toBe("/guardians/3?tab=pets");
     expect(afterLoginPath("/grooming", "GROOMER")).toBe("/grooming");
     expect(afterLoginPath("/guardians/3?tab=pets#memo", "DESK")).toBe("/guardians/3?tab=pets#memo");
-    expect(afterLoginPath("/targets/../search?q=a", "DESK")).toBe("/search?q=a");
+    expect(afterLoginPath("/targets/../guardians?q=a", "DESK")).toBe("/guardians?q=a");
   });
   it("next가 없으면 역할별 첫 화면", () => {
     expect(afterLoginPath(null, "DESK")).toBe("/dashboard");

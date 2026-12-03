@@ -285,3 +285,8 @@
 .selected.processed {
   background: var(--bg-selected);
 }
+
+/* 고객관리 '전체' 탭: 무지개다리 아이는 회색 (POL-END-002, #463) */
+.rainbowPet {
+  color: var(--text-muted);
+}
