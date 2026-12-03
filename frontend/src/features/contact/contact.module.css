@@ -259,3 +259,19 @@
     max-height: none;
   }
 }
+
+/* '예약함' 아래 예약 칸 (#434, POL-RSV-011). 항목 카드와 같은 테두리로 묶는다 */
+.reservation {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--spacing-8);
+  margin: 0;
+  padding: var(--spacing-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-10);
+}
+
+.reservation legend {
+  padding: 0 var(--spacing-4);
+  font-weight: var(--font-bold);
+}

@@ -20,7 +20,8 @@ public interface ReservationCommands {
     }
 
     /** 연락 저장이 주기 행을 잠그기 전에 부른다: 예약 쓰기 잠금 → 아이 행 잠금 (잠금 순서, DB 설계 4-16 아래) */
-    void lockBeforeContact(java.util.Collection<Long> petIds);
+    default void lockBeforeContact(java.util.Collection<Long> petIds) {
+    }
 
     /** contactLogId는 '예약함' 연락 행 (예약 탭에서 만들면 null) */
     Created create(Draft draft, Long contactLogId, long staffId);

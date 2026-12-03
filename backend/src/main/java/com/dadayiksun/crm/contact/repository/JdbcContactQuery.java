@@ -202,16 +202,26 @@ public class JdbcContactQuery implements ContactQuery {
     }
 
     @Override
+    public List<Long> lockOpenScheduleIds(Collection<Long> scheduleIds) {
+        if (scheduleIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.queryForList("SELECT schedule_id FROM schedule WHERE schedule_id IN (:ids) AND status = 'OPEN'"
+                + " ORDER BY schedule_id FOR UPDATE", Map.of("ids", scheduleIds), Long.class);
+    }
+
+    @Override
     public List<OpenSchedule> openSchedules(Collection<Long> scheduleIds) {
         if (scheduleIds.isEmpty()) {
             return List.of();
         }
         return jdbc.query("""
-                SELECT s.schedule_id, s.pet_id, p.guardian_id, p.status AS pet_status
+                SELECT s.schedule_id, s.pet_id, p.guardian_id, p.status AS pet_status, s.service_type, s.vaccine_type_id
                   FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
                  WHERE s.schedule_id IN (:ids) AND s.status = 'OPEN'
                 """, Map.of("ids", scheduleIds), (rs, i) -> new OpenSchedule(rs.getLong("schedule_id"),
-                rs.getLong("pet_id"), rs.getLong("guardian_id"), "ACTIVE".equals(rs.getString("pet_status"))));
+                rs.getLong("pet_id"), rs.getLong("guardian_id"), "ACTIVE".equals(rs.getString("pet_status")),
+                rs.getString("service_type"), rs.getObject("vaccine_type_id", Long.class)));
     }
 
     @Override

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,7 @@ import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
+import com.dadayiksun.crm.reservation.service.ReservationCommands;
 
 /**
  * 연락 결과 저장 (C13, FR-CNT-002, API 설계 3-6).
@@ -41,6 +43,8 @@ import com.dadayiksun.crm.contact.repository.ContactQuery;
  *   <li>같은 집 일괄 적용({@code applyToHousehold}, FR-CNT-006): 켜면 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 같은 묶음으로 남긴다.
  *       기본 꺼짐 (POL-CNT-004). 무지개다리 · 보류 아이는 빠지고, 항목 결과가 섞여 있으면 400 ({@link HouseholdRule})</li>
  *   <li>통화한 사람({@code talkedWith})은 전화 기록에만 남긴다. 문자면 보낸 값이 있어도 null로 저장한다 (POL-CNT-003, #361)</li>
+ *   <li>'예약함'에서 함께 잡는 예약({@code reservations}, #434): 같은 트랜잭션에서 예약 주인 인터페이스
+ *       {@link ReservationCommands}를 부른다 (K17). 겹침 · 영업시간 검사가 실패하면 연락 기록도 되돌린다 (POL-RSV-011 · 014)</li>
  * </ul>
  */
 @Service
@@ -54,20 +58,24 @@ public class ContactSaveService {
     private final ContactLogRepository logs;
     private final ContactFollowUpService followUp;
     private final KstClock clock;
+    private final ReservationCommands reservations;
 
     public ContactSaveService(ContactQuery query, ContactLogRepository logs, ContactFollowUpService followUp,
-                              KstClock clock) {
+                              KstClock clock, ReservationCommands reservations) {
         this.query = query;
         this.logs = logs;
         this.followUp = followUp;
         this.clock = clock;
+        this.reservations = reservations;
     }
 
     /** 저장한 묶음과 후속 처리 결과. 응답과 커밋 뒤 문자 보내기는 {@link ContactSmsDispatcher}가 한다 (K21) */
     public record Saved(String contactGroupId, ContactFollowUpService.Outcome followUp) {
     }
 
-    @Transactional
+    // READ COMMITTED: 예약을 함께 잡을 때 잠금을 얻은 뒤의 읽기(주기 상태 · 예약 설정 · 같은 날 예약)가 커밋된 최신 값을 본다.
+    // 예약 쪽 메서드의 격리 수준은 이 트랜잭션에 들어가면 쓰이지 않으므로 여기서 정한다 (PR #487 CodeRabbit 리뷰, #326와 같은 이유)
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Saved save(SaveContactRequest req, long staffId) {
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         if (req.guardianId() == null) {
@@ -126,6 +134,17 @@ public class ContactSaveService {
         if (!allOwned) {
             throwIfAny(List.of(invalid("items")));
         }
+        List<ReservationCommands.Draft> drafts = reservationDrafts(req, items, results, open);
+        if (!drafts.isEmpty()) {
+            // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
+            // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래)
+            reservations.lockBeforeContact(drafts.stream().map(ReservationCommands.Draft::petId).toList());
+            // 잠금을 기다리는 사이 같은 아이의 방문 저장이 주기를 끝냈을 수 있다: 잠가 읽어 아직 열린 주기만 받는다.
+            // 끝난 주기에 연락 기록과 예약을 잇지 않는다 (PR #487 CodeRabbit 리뷰)
+            if (query.lockOpenScheduleIds(seen).size() != seen.size()) {
+                throwIfAny(List.of(invalid("items")));
+            }
+        }
         if (open.values().stream().anyMatch(s -> !s.petActive())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
@@ -142,12 +161,18 @@ public class ContactSaveService {
         List<HouseholdRule.Schedule> household = applyToHousehold
                 ? query.householdSchedules(req.guardianId(), today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)))
                 : List.of();
+        Map<Long, Long> logIdBySchedule = new HashMap<>();
         for (int i = 0; i < items.size(); i++) {
             ContactQuery.OpenSchedule s = open.get(items.get(i).scheduleId());
             ContactResult result = results.get(i);
             LocalDate next = nextContactDate(result, req.nextContactDate(), retryDefault);
-            logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(), s.petId(), s.scheduleId(),
-                    req.method(), result.name(), talkedWith, memo, next, now, staffId));
+            logIdBySchedule.put(s.scheduleId(), logs.insert(new ContactLogRepository.Row(groupId, req.guardianId(),
+                    s.petId(), s.scheduleId(), req.method(), result.name(), talkedWith, memo, next, now, staffId)));
+        }
+        // 예약은 아이 × 서비스마다 하나. 연결할 연락 행은 그 묶음의 첫 항목 행 (DB 설계 4-15). 실패하면 ApiException으로 모두 되돌린다
+        for (int i = 0; i < drafts.size(); i++) {
+            Long firstSchedule = req.reservations().get(i).scheduleIds().get(0);
+            reservations.create(drafts.get(i), logIdBySchedule.get(firstSchedule), staffId);
         }
         if (applyToHousehold) {
             // 같은 집 다른 아이의 진행 중 주기에도 같은 결과를 같은 묶음으로 남긴다 (FR-CNT-006, API 설계 3-6).
@@ -163,6 +188,45 @@ public class ContactSaveService {
             }
         }
         return new Saved(groupId, followUp.apply(groupId));
+    }
+
+    /**
+     * '예약함'에서 함께 잡는 예약 검사 (#434, API 설계 3-6). 한 줄의 scheduleIds는 이번 items에서 '예약함'을 고른
+     * 그 아이 · 그 서비스의 항목이어야 하고, 한 항목은 한 줄에만. 접종 종류는 그 주기들에서 정한다 (POL-RSV-014)
+     */
+    private static List<ReservationCommands.Draft> reservationDrafts(SaveContactRequest req,
+            List<SaveContactRequest.Item> items, List<ContactResult> results, Map<Long, ContactQuery.OpenSchedule> open) {
+        List<SaveContactRequest.Reservation> rows = req.reservations() == null ? List.of() : req.reservations();
+        Set<Long> booked = new HashSet<>();
+        for (int i = 0; i < items.size(); i++) {
+            if (results.get(i) == ContactResult.BOOKED) {
+                booked.add(items.get(i).scheduleId());
+            }
+        }
+        List<ErrorResponse.FieldError> errors = new ArrayList<>();
+        Set<Long> used = new HashSet<>();
+        Set<String> groups = new HashSet<>();
+        List<ReservationCommands.Draft> drafts = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            SaveContactRequest.Reservation r = rows.get(i);
+            List<Long> ids = r == null || r.scheduleIds() == null ? List.of() : r.scheduleIds();
+            boolean ok = r != null && r.petId() != null && !ids.isEmpty()
+                    && groups.add(r.petId() + ":" + r.serviceType())
+                    && ids.stream().allMatch(id -> booked.contains(id) && used.add(id)
+                            && open.get(id).petId() == r.petId() && open.get(id).serviceType().equals(r.serviceType()));
+            if (!ok) {
+                errors.add(invalid("reservations[" + i + "].scheduleIds"));
+                continue;
+            }
+            List<Long> vaccineTypes = "VACCINE".equals(r.serviceType())
+                    ? ids.stream().map(id -> open.get(id).vaccineTypeId()).distinct().toList()
+                    : List.of();
+            Long groomer = "GROOMING".equals(r.serviceType()) ? r.groomerStaffId() : null; // 접종이면 무시 (API 설계 3-6)
+            drafts.add(new ReservationCommands.Draft(r.petId(), r.serviceType(), vaccineTypes, r.reservedOn(),
+                    r.startTime(), groomer, r.memo()));
+        }
+        throwIfAny(errors);
+        return drafts;
     }
 
     /** 다음 연락 예정일은 '전화 안 받음' 행에만 남긴다. 예약함 · 거절 행에 남으면 #154가 그 항목을 목록에서 미룬다 */
