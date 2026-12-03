@@ -53,6 +53,7 @@ class ReservationServiceTest {
         when(repo.isActiveGroomer(5L)).thenReturn(true);
         when(repo.lockBookedOn(any())).thenReturn(List.of());
         when(repo.insert(any())).thenReturn(31L);
+        when(repo.petIdOf(org.mockito.ArgumentMatchers.anyLong())).thenReturn(Optional.of(12L));
     }
 
     private static Draft grooming(String start, Long groomer) {
@@ -168,14 +169,16 @@ class ReservationServiceTest {
     }
 
     @Test
-    void 만들기와_고치기는_설정_행을_다른_잠금보다_먼저_잡는다() {
+    void 만들기와_고치기는_설정_행_아이_행_순서로_잡는다() {
         // 순서가 다르면 만들기(아이 → 날짜 행)와 고치기(예약 행 → …)가 서로 기다려 교착한다 (PR #459 · #462 CodeRabbit 리뷰)
         when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, "GROOMING", FRI,
                 LocalTime.of(11, 0), LocalTime.of(13, 0), 5L, "BOOKED")));
         service.update(41L, grooming("12:00", 5L), 3L);
         service.create(grooming("15:00", 5L), null, 3L);
+        // 고치기도 설정 → 아이 → 예약 행: 방문 기록(아이 → 예약)과 같은 순서 (PR #458 · #460 신아림 리뷰)
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(repo);
         order.verify(repo).lockReservationWrites();
+        order.verify(repo).pet(12L);
         order.verify(repo).lockById(41L);
         order.verify(repo).lockReservationWrites();
         order.verify(repo).pet(12L);
