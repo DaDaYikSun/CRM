@@ -31,7 +31,7 @@ class RoleAccessRulesTest {
             "GET,/api/dashboard/summary", "GET,/api/reports/1",
             "GET,/api/admin/staff", "POST,/api/admin/staff", "PUT,/api/admin/rules/1",
             "POST,/api/reservations", "PATCH,/api/reservations/3", "POST,/api/reservations/3/cancel",
-            "POST,/api/reservations/3/no-show", "PUT,/api/admin/reservation-settings"
+            "POST,/api/reservations/3/no-show", "GET,/api/reservations/no-show-count", "PUT,/api/admin/reservation-settings"
     })
     void 미용사는_거부(String method, String path) {
         assertThat(allowed(Role.GROOMER, method, path)).as("%s %s", method, path).isFalse();
@@ -54,7 +54,7 @@ class RoleAccessRulesTest {
             "PATCH,/api/pets/1", "POST,/api/pets/1/rainbow", "GET,/api/dashboard/summary", "GET,/api/reports/1",
             "GET,/api/pets/1", "POST,/api/pets/1/visits", "GET,/api/grooming",
             "GET,/api/reservations", "POST,/api/reservations", "PATCH,/api/reservations/3",
-            "POST,/api/reservations/3/cancel", "POST,/api/reservations/3/no-show"
+            "POST,/api/reservations/3/cancel", "POST,/api/reservations/3/no-show", "GET,/api/reservations/no-show-count"
     })
     void 데스크는_허용(String method, String path) {
         assertThat(allowed(Role.DESK, method, path)).as("%s %s", method, path).isTrue();

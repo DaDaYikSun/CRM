@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsNoShowCheck, type ReservationStatus } from "./noShow";
+import { isRepeatNoShow, needsNoShowCheck, repeatNoShowMessage, REPEAT_NO_SHOW_COUNT, type ReservationStatus } from "./noShow";
 
 const r = (status: ReservationStatus, reservedOn = "2026-12-03", startTime = "10:00") => ({ status, reservedOn, startTime });
 
@@ -22,5 +22,20 @@ describe("needsNoShowCheck (POL-RSV-010)", () => {
     for (const s of ["VISITED", "CANCELED", "CANCELED_SAME_DAY", "NO_SHOW"] as const) {
       expect(needsNoShowCheck(r(s), "2026-12-03", "12:00")).toBe(false);
     }
+  });
+});
+
+describe("노쇼 반복 경고 (POL-RSV-022)", () => {
+  it("기준은 2번이고, 그 이상일 때만 경고한다", () => {
+    expect(REPEAT_NO_SHOW_COUNT).toBe(2);
+    expect(isRepeatNoShow(1)).toBe(false);
+    expect(isRepeatNoShow(2)).toBe(true);
+    expect(isRepeatNoShow(5)).toBe(true);
+  });
+  it("아직 못 불러왔거나 실패해 값이 없으면 경고하지 않는다", () => {
+    expect(isRepeatNoShow(null)).toBe(false);
+  });
+  it("문구에 노쇼 횟수가 들어가고 예약은 막지 않는다고 알린다", () => {
+    expect(repeatNoShowMessage(3)).toBe("이 보호자는 노쇼가 3번 있습니다. 예약은 저장할 수 있습니다.");
   });
 });

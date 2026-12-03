@@ -53,4 +53,27 @@ class ReservationNoShowDbTest extends RealDbTest {
         assertThat(s.get("contact_state")).isEqualTo("NONE");
         assertThat(((Date) s.get("next_contact_date")).toLocalDate()).isEqualTo(today.plusDays(1));
     }
+
+    @Test
+    void 보호자의_노쇼_수는_그_보호자의_노쇼_예약만_센다() {
+        long desk = staff("데스크나");
+        long g = guardian(desk, "OK");
+        long other = guardian(desk, "OK");
+        long p = pet(g, "보리", desk);
+        long q = pet(other, "콩이", desk);
+        LocalDate day = clock.today().minusDays(3);
+        for (String status : new String[] {"NO_SHOW", "NO_SHOW", "BOOKED", "CANCELED"}) {
+            insert("""
+                    INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time, status, created_by)
+                    VALUES (?, ?, 'GROOMING', ?, '10:00', '11:00', ?, ?)
+                    """, p, g, day, status, desk);
+        }
+        insert("""
+                INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time, status, created_by)
+                VALUES (?, ?, 'GROOMING', ?, '10:00', '11:00', 'NO_SHOW', ?)
+                """, q, other, day, desk);
+
+        assertThat(service.noShowCount(g)).isEqualTo(2);
+        assertThat(service.noShowCount(other)).isEqualTo(1);
+    }
 }

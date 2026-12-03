@@ -109,6 +109,11 @@ export function cancelReservation(id: number): Promise<{ status: ReservationStat
 }
 
 /** 노쇼 표시 → 다음 날 연락 대상 (POL-RSV-010, #436) */
+/** 보호자의 노쇼 수 (POL-RSV-022, FR-RSV-012). 예약을 만들 때 경고에 쓴다. 데스크 · 관리자만 부른다 */
+export function getGuardianNoShowCount(guardianId: number): Promise<{ count: number }> {
+  return api.get<{ count: number }>(`/api/reservations/no-show-count?guardianId=${guardianId}`);
+}
+
 export function markNoShow(id: number): Promise<{ status: ReservationStatus; nextContactDate: string }> {
   return api.post(`/api/reservations/${id}/no-show`);
 }

@@ -1,6 +1,7 @@
 package com.dadayiksun.crm.reservation.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -8,6 +9,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+
+import com.dadayiksun.crm.common.error.ApiException;
 
 import com.dadayiksun.crm.auth.domain.CurrentStaff;
 import com.dadayiksun.crm.auth.domain.Role;
@@ -50,5 +53,16 @@ class ReservationControllerTest {
             List<ReservationLine> seen = controller.lines(DAY, DAY, null, null, new CurrentStaff(3L, role)).data();
             assertThat(seen).containsExactly(LINE, groomed);
         }
+    }
+
+    @Test
+    void 노쇼_수는_데스크와_관리자에게만_알려_준다() {
+        when(service.noShowCount(9L)).thenReturn(2);
+
+        for (Role role : List.of(Role.DESK, Role.ADMIN)) {
+            assertThat(controller.noShowCount(9L, new CurrentStaff(3L, role)).data().count()).isEqualTo(2);
+        }
+        assertThatThrownBy(() -> controller.noShowCount(9L, new CurrentStaff(5L, Role.GROOMER)))
+                .isInstanceOf(ApiException.class);
     }
 }

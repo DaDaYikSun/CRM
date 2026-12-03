@@ -121,6 +121,13 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public int noShowCount(long guardianId) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM reservation WHERE guardian_id = :guardianId AND status = 'NO_SHOW'",
+                Map.of("guardianId", guardianId), Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    @Override
     public java.util.Set<Long> bookedVaccineTypesFrom(long petId, LocalDate from, long exceptId) {
         return new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT rv.vaccine_type_id FROM reservation r"
                 + " JOIN reservation_vaccine_type rv ON rv.reservation_id = r.reservation_id"

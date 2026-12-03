@@ -14,6 +14,7 @@ import type { VaccineTypeOption } from "@/lib/api/customer";
 import {
   cancelReservation,
   createReservation,
+  getGuardianNoShowCount,
   markNoShow,
   updateReservation,
   type Groomer,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/api/reservation";
 import { searchPreview, type SearchItem } from "@/lib/api/search";
 import { availableStarts, BOOKING_MONTHS, plusMonths, SLOT_MINUTES } from "@/features/contact/reservation/reservationSlots";
-import { needsNoShowCheck } from "./noShow";
+import { isRepeatNoShow, needsNoShowCheck, repeatNoShowMessage } from "./noShow";
 import { blockLabel, NEEDS_CHECK_LABEL, STATUS_LABEL } from "./reservationView";
 import styles from "./reservation.module.css";
 
@@ -31,7 +32,7 @@ import styles from "./reservation.module.css";
 export type ModalMode = { kind: "create"; date: string; startTime?: string } | { kind: "view"; line: ReservationLine };
 
 interface FormValue {
-  pet: { petId: number; label: string } | null;
+  pet: { petId: number; label: string; guardianId?: number } | null;
   serviceType: "VACCINE" | "GROOMING";
   vaccineTypeIds: number[];
   reservedOn: string;
@@ -90,6 +91,8 @@ export function ReservationModal({
   const [found, setFound] = useState<SearchItem[]>([]);
   const [searchFailed, setSearchFailed] = useState(false);
   const [searchAttempt, setSearchAttempt] = useState(0);
+  // 보호자의 노쇼 수 (POL-RSV-022). 못 불러와도 예약은 그대로 할 수 있어 조용히 넘긴다: 경고만 못 보인다
+  const [noShowCount, setNoShowCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 저장 키는 만들기가 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 고쳐 다시 저장하면 서버가 409 IDEMPOTENCY_BODY_CHANGED를
@@ -123,6 +126,19 @@ export function ReservationModal({
       clearTimeout(timer);
     };
   }, [query, mode.kind, searchAttempt]);
+
+  const guardianId = mode.kind === "create" ? value.pet?.guardianId : undefined;
+  useEffect(() => {
+    setNoShowCount(null);
+    if (guardianId === undefined) return;
+    let stale = false;
+    getGuardianNoShowCount(guardianId)
+      .then((r) => !stale && setNoShowCount(r.count))
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, [guardianId]);
 
   const set = (patch: Partial<FormValue>) => setValue((v) => ({ ...v, ...patch }));
   // 미용은 털 유형마다 걸리는 시간이 달라 끝 시각 검사는 서버가 한다 (POL-RSV-006). 여기는 한 칸이 들어가는 시각만
@@ -189,6 +205,7 @@ export function ReservationModal({
       <div className={styles.form}>
         <h2 id="reservation-title" className={styles.dialogTitle}>{title}</h2>
         {error && <Notice tone="danger">{error}</Notice>}
+        {editing && isRepeatNoShow(noShowCount) && <Notice tone="warning">{repeatNoShowMessage(noShowCount)}</Notice>}
 
         {line && !editing && (
           <>
@@ -266,7 +283,7 @@ export function ReservationModal({
                         {found.map((i) => (
                           <li key={i.petId}>
                             <button type="button" className={styles.foundItem}
-                              onClick={() => set({ pet: { petId: i.petId, label: `${i.petName} (${i.guardianName} · ${i.phoneLast4})` } })}>
+                              onClick={() => set({ pet: { petId: i.petId, label: `${i.petName} (${i.guardianName} · ${i.phoneLast4})`, guardianId: i.guardianId } })}>
                               {i.petName} · {i.breedName} · {i.guardianName} {i.phoneLast4}
                             </button>
                           </li>
