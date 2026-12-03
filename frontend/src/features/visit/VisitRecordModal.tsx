@@ -25,6 +25,9 @@ import {
 import styles from "./visit.module.css";
 import { PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 
+/** 데려온 번호를 찾으려고 지난 기록을 넘기는 최대 쪽 수 (#444) */
+const LAST_BROUGHT_BY_MAX_PAGES = 5;
+
 // CMP VisitRecordModal (S-09, FR-VIS-001 · 002, 화면 설계 SCR-S09). S-07 · S-11 위에 연다.
 // 미용사는 접종 구분이 꺼진다 (서버도 403, T3). 데려온 사람 번호(FR-VIS-004)는 #178: 보호자 정보는 바꾸지 않는다.
 // 나가기 경고 (#184 훅, #243): 입력이 있으면 [취소] · Esc에 확인 창. 이 모달은 showModal()로 최상단 층에 뜨므로
@@ -89,15 +92,29 @@ export function VisitRecordModal({
   // 미용사에게는 전체 번호를 주지 않는다 (POL-ACC-011): 데스크 · 관리자만 부른다
   useEffect(() => {
     if (groomer) return;
+    // 아이 · 보호자가 바뀌면 옛 응답과 옛 번호를 버린다 (PR #521 CodeRabbit 리뷰)
+    let stale = false;
+    setSubPhone(null);
+    setLastBroughtBy(null);
     if (guardianId !== undefined) {
       fetchGuardianDetail(guardianId)
-        .then((d) => setSubPhone(d.guardian.subPhone))
-        .catch(() => setSubPhone(null));
+        .then((d) => !stale && setSubPhone(d.guardian.subPhone))
+        .catch(() => !stale && setSubPhone(null));
     }
-    // shortcut: 타임라인 첫 쪽에서만 찾는다. 지난 데려온 번호가 첫 쪽 밖이면 버튼이 없다, 자주 놓치면 서버에 칸을 더한다
-    fetchPetTimeline(petId, 1)
-      .then((t) => setLastBroughtBy(t.items.find((l) => l.kind !== "CONTACT" && l.broughtByPhone)?.broughtByPhone ?? null))
-      .catch(() => setLastBroughtBy(null));
+    // 연락 기록이 쪽을 채워도 지난 방문의 번호를 찾도록 최근 순으로 쪽을 넘긴다.
+    // shortcut: 5쪽(100줄)까지만 본다. 그 밖이면 버튼이 없다, 자주 놓치면 서버에 '최근 데려온 번호'를 더한다
+    (async () => {
+      for (let page = 1; page <= LAST_BROUGHT_BY_MAX_PAGES; page++) {
+        const t = await fetchPetTimeline(petId, page);
+        const found = t.items.find((l) => l.kind !== "CONTACT" && l.broughtByPhone)?.broughtByPhone;
+        if (stale) return;
+        if (found) return setLastBroughtBy(found);
+        if (page * t.size >= t.total) return;
+      }
+    })().catch(() => !stale && setLastBroughtBy(null));
+    return () => {
+      stale = true;
+    };
   }, [groomer, guardianId, petId]);
 
   async function save() {
