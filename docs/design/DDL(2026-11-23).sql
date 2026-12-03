@@ -110,7 +110,7 @@ CREATE TABLE coat_type (
 
 CREATE TABLE breed (
   breed_id              BIGINT       NOT NULL AUTO_INCREMENT,
-  species               ENUM('DOG')  NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [POL-REG-003]',
+  species               ENUM('DOG','CAT','OTHER') NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [POL-REG-003, V10 #414]',
   name                  VARCHAR(50)  NOT NULL COMMENT '품종 이름',
   default_coat_type_id  BIGINT       NULL COMMENT '품종을 고르면 미리 골라 둘 털 유형',
   sort_order            INT          NOT NULL DEFAULT 0,
@@ -213,7 +213,8 @@ CREATE TABLE pet (
   guardian_id             BIGINT         NOT NULL,
   name                    VARCHAR(30)    NOT NULL COMMENT '아이 이름',
   name_chosung            VARCHAR(30)    NOT NULL COMMENT '이름 초성',
-  species                 ENUM('DOG')    NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [NFR-EXT-002]',
+  species                 ENUM('DOG','CAT','OTHER') NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [NFR-EXT-002, V10 #414]',
+  species_other           VARCHAR(20)    NULL COMMENT '기타일 때 동물 이름 [V10 #414]',
   breed_id                BIGINT         NOT NULL,
   coat_type_id            BIGINT         NOT NULL,
   birth_date              DATE           NOT NULL COMMENT '생년월일 (추정이면 오늘 - 대략 나이)',
