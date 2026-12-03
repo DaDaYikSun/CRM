@@ -261,6 +261,19 @@ export function StaffManagement() {
                           </Button>
                         </div>
                       )}
+                      {/* 실수로 비활성화한 직원을 되돌린다 (FR-ADM-001, #497 · QA). 서버는 isActive: true로 다시 연다 */}
+                      {!item.isActive && !isMe && (
+                        <div className={styles.rowActions}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={busy}
+                            onClick={() => void change(item, { isActive: true })}
+                          >
+                            다시 활성화
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
