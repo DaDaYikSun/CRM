@@ -226,6 +226,16 @@ public class JdbcContactQuery implements ContactQuery {
 
     @Override
     public List<HouseholdRule.Schedule> householdSchedules(long guardianId, LocalDate weekEnd) {
+        // 잠금은 lockOpenScheduleIds와 같은 schedule_id 순서로 먼저 건다: 요청한 주기를 먼저 잠근 저장과 반대 순서로
+        // 잠가 교착하지 않게 (PR #481 CodeRabbit 리뷰). 아래 읽기는 같은 트랜잭션이 이미 잠근 행을 정렬해 읽을 뿐이다
+        jdbc.queryForList("""
+                SELECT s.schedule_id
+                  FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
+                 WHERE p.guardian_id = :id AND s.status = 'OPEN'
+                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
+                 ORDER BY s.schedule_id
+                   FOR UPDATE OF s
+                """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), Long.class);
         return jdbc.query("""
                 SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until, s.no_answer_count
                   FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
@@ -234,7 +244,6 @@ public class JdbcContactQuery implements ContactQuery {
                    -- 그 아이를 직접 고를 때만 남긴다 (PR #466 CodeRabbit 리뷰, API 설계 7장 19번)
                    AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
                  ORDER BY p.pet_id, s.due_date, s.schedule_id
-                   FOR UPDATE OF s
                 """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), (rs, i) -> new HouseholdRule.Schedule(rs.getLong("schedule_id"),
                 rs.getLong("pet_id"), "ACTIVE".equals(rs.getString("pet_status")),
                 rs.getDate("contact_hold_until") == null ? null : rs.getDate("contact_hold_until").toLocalDate(),
