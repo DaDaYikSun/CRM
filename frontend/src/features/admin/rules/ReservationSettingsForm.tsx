@@ -76,7 +76,9 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
   if (!form) return null;
 
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
-  const numberError = (text: string) => (touched && isInvalid(text) ? RULE_COPY.invalid : undefined);
+  // 서버가 칸마다 돌려준 오류(30분 단위 · 여는 시각 < 닫는 시각 등)를 그 칸에 보인다. 칸을 고쳐 다시 저장하면 사라진다 (PR #487 CodeRabbit 리뷰)
+  const serverError = (field: string) => saveFailure?.fields.find((f) => f.field === field)?.message;
+  const numberError = (text: string, field: string) => (touched && isInvalid(text) ? RULE_COPY.invalid : undefined) ?? serverError(field);
   const anyInvalid =
     [form.vaccineMinutes, form.vaccinePerSlot, ...COAT_CODES.map((c) => form.groom[c])].some((t) => isInvalid(t)) ||
     form.openTime === "" ||
@@ -106,25 +108,26 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
       {saveFailure && <Notice tone="danger">{saveFailure.message}</Notice>}
       <div className={`${styles.card} ${styles.fields}`}>
         <Select label="예약 여는 시각" required options={TIMES.map((t) => ({ value: t, label: t }))} value={form.openTime}
-          onChange={(openTime) => set({ openTime })} disabled={saving || loading} />
+          onChange={(openTime) => set({ openTime })} disabled={saving || loading} error={serverError("openTime")} />
         <Select label="예약 닫는 시각" required options={TIMES.map((t) => ({ value: t, label: t }))} value={form.closeTime}
-          onChange={(closeTime) => set({ closeTime })} disabled={saving || loading} />
+          onChange={(closeTime) => set({ closeTime })} disabled={saving || loading} error={serverError("closeTime")} />
         <fieldset className={styles.fields}>
           <legend>쉬는 요일</legend>
           {WEEKDAYS.map((d) => (
             <Checkbox key={d.code} label={d.label} checked={form.closed.includes(d.code)} disabled={saving || loading}
               onChange={(on) => set({ closed: on ? [...form.closed, d.code] : form.closed.filter((c) => c !== d.code) })} />
           ))}
+          {serverError("closedWeekdays") && <Notice tone="danger">{serverError("closedWeekdays")}</Notice>}
         </fieldset>
         <TextField label="접종 걸리는 시간(분)" type="number" min={30} required value={form.vaccineMinutes}
-          onChange={(vaccineMinutes) => set({ vaccineMinutes })} disabled={saving || loading} error={numberError(form.vaccineMinutes)} />
+          onChange={(vaccineMinutes) => set({ vaccineMinutes })} disabled={saving || loading} error={numberError(form.vaccineMinutes, "vaccineMinutes")} />
         {COAT_CODES.map((c) => (
           <TextField key={c} label={`미용 걸리는 시간(분): ${coats.find((t) => t.code === c)?.name ?? c}`} type="number"
             min={30} required value={form.groom[c]}
-            onChange={(v) => set({ groom: { ...form.groom, [c]: v } })} disabled={saving || loading} error={numberError(form.groom[c])} />
+            onChange={(v) => set({ groom: { ...form.groom, [c]: v } })} disabled={saving || loading} error={numberError(form.groom[c], `groomMinutes.${c}`)} />
         ))}
         <TextField label="접종 한 칸(30분) 예약 수" type="number" min={1} required value={form.vaccinePerSlot}
-          onChange={(vaccinePerSlot) => set({ vaccinePerSlot })} disabled={saving || loading} error={numberError(form.vaccinePerSlot)} />
+          onChange={(vaccinePerSlot) => set({ vaccinePerSlot })} disabled={saving || loading} error={numberError(form.vaccinePerSlot, "vaccinePerSlot")} />
       </div>
       <div className={styles.footer}>
         <Button type="submit" loading={saving} disabled={!dirty}>
