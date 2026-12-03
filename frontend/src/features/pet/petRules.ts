@@ -81,3 +81,8 @@ export function cardPhotoUrl(photoUrl: string | null, groomer: boolean, failedUr
 export function showsPhoneBanner(role: Role): boolean {
   return role !== "GROOMER";
 }
+
+/** 같은 집 아이 탭: 지금 아이와 형제를 등록 순(pet_id)으로 한 줄에 (누를 때마다 순서가 바뀌지 않게, QA) */
+export function householdTabs<T extends { petId: number }>(current: T, siblings: T[]): T[] {
+  return [current, ...siblings.filter((s) => s.petId !== current.petId)].sort((a, b) => a.petId - b.petId);
+}
