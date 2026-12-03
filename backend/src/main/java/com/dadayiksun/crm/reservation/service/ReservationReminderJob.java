@@ -58,17 +58,26 @@ public class ReservationReminderJob {
         String hospitalPhone = settings.getString(SettingKey.HOSPITAL_PHONE);
         int sent = 0;
         for (ReservationRepository.ReminderTarget t : targets) {
-            // 보내기 직전에 표시를 잡아, 그 사이 취소된 예약에는 보내지 않는다 (POL-RSV-017)
-            if (!reservations.markReminderSent(t.reservationId(), clock.now())) {
-                continue;
-            }
+            // 한 예약의 실패(잠금 대기 초과 등)가 다른 예약 발송을 막지 않게 예약별로 처리한다
+            boolean marked = false;
             try {
+                // 보내기 직전에 표시를 잡아, 그 사이 취소된 예약에는 보내지 않는다 (POL-RSV-017)
+                if (!reservations.markReminderSent(t.reservationId(), clock.now())) {
+                    continue;
+                }
+                marked = true;
                 sms.send(t.phone(), ReservationReminderMessage.build(hospitalName, t.petName(), t.serviceType(),
                         t.vaccineName(), t.reservedOn(), today, t.start(), hospitalPhone));
                 sent++;
             } catch (RuntimeException e) {
-                reservations.releaseReminder(t.reservationId());
                 log.warn("예약 전날 안내 문자를 보내지 못했다 (reservationId={}): {}", t.reservationId(), e.toString());
+                if (marked) {
+                    try {
+                        reservations.releaseReminder(t.reservationId());
+                    } catch (RuntimeException re) {
+                        log.warn("안내 표시를 되돌리지 못했다 (reservationId={}): {}", t.reservationId(), re.toString());
+                    }
+                }
             }
         }        return sent;
     }
