@@ -167,11 +167,11 @@ export function ContactPanel({
         setHistory(null);
         setHistoryError(true);
       });
-    // 2쪽 이상을 보는 중에도 저장 · 문자 뒤 요약은 최신 1쪽 첫 줄이어야 한다 (#441). 실패하면 이전 요약을 둔다
+    // 2쪽 이상을 보는 중에도 저장 · 문자 뒤 요약은 최신 1쪽 첫 줄이어야 한다 (#441)
     if (historyPage > 1) {
       getContactHistory(guardianId, 1)
         .then((h) => !stale && setLatest(h.items[0]))
-        .catch(() => {});
+        .catch(() => !stale && setHistoryError(true)); // 요약 갱신 실패도 숨기지 않고 이력 오류 · 다시 시도로 알린다
     }
     return () => {
       stale = true;
