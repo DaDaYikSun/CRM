@@ -90,8 +90,9 @@ export function ReservationModal({
   const [searchAttempt, setSearchAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 같은 본문이면 같은 키, 본문을 고치면 새 키: 응답만 잃은 뒤 고쳐 다시 저장해도 고친 내용이 빠지지 않는다 (K15, PR #466 CodeRabbit 리뷰)
-  const lastSent = useRef<{ body: string; key: string } | null>(null);
+  // 저장 키는 만들기가 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 고쳐 다시 저장하면 서버가 409 IDEMPOTENCY_BODY_CHANGED를
+  // 준다: 처음 예약이 이미 잡혔으니 닫고 시간표를 새로 불러와 보여 준다 (#475, PR #465 · #466 CodeRabbit 리뷰)
+  const saveKey = useRef<string | null>(null);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -141,6 +142,10 @@ export function ReservationModal({
       await action();
       onChanged();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
+        onChanged();
+        return;
+      }
       setError(errorText(e));
     } finally {
       setBusy(false);
@@ -162,9 +167,8 @@ export function ReservationModal({
       void run(() => updateReservation(mode.line.reservationId, input));
       return;
     }
-    const body = JSON.stringify(input);
-    const key = lastSent.current?.body === body ? lastSent.current.key : newIdempotencyKey();
-    lastSent.current = { body, key };
+    saveKey.current ??= newIdempotencyKey();
+    const key = saveKey.current;
     void run(() => createReservation(input, key));
   }
 
