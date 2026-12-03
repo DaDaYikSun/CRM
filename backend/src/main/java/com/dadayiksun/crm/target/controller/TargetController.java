@@ -30,7 +30,7 @@ public class TargetController {
     @GetMapping
     public ApiResponse<PageResponse<TargetLineResponse>> list(@RequestParam(required = false) String tab,
                                                              @RequestParam(required = false) String page) {
-        return ApiResponse.of(service.list(TargetTab.parse(tab), PageQuery.parse(page)));
+        return ApiResponse.of(service.list(TargetTab.parse(tab), PageQuery.parse(page).withSize(PageQuery.CUSTOMER_LIST_SIZE)));
     }
 
     @GetMapping("/summary")

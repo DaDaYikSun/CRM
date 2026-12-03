@@ -26,12 +26,12 @@ class RoleAccessRulesTest {
             "POST,/api/contacts", "POST,/api/contacts/sms", "POST,/api/contacts/sms/preview", "PATCH,/api/contacts/7",
             "GET,/api/guardians/1/contact-panel", "GET,/api/guardians/1/contacts",
             "GET,/api/guardians/1", "PATCH,/api/guardians/1", "POST,/api/guardians/1/phone-confirm",
-            "GET,/api/guardians/phone-check", "POST,/api/guardians", "POST,/api/guardians/1/pets",
+            "GET,/api/guardians/phone-check", "POST,/api/guardians", "POST,/api/guardians/1/pets", "GET,/api/guardians",
             "PATCH,/api/pets/1", "POST,/api/pets/1/photo", "POST,/api/pets/1/rainbow", "POST,/api/pets/1/rainbow-revert",
             "GET,/api/dashboard/summary", "GET,/api/reports/1",
             "GET,/api/admin/staff", "POST,/api/admin/staff", "PUT,/api/admin/rules/1",
             "POST,/api/reservations", "PATCH,/api/reservations/3", "POST,/api/reservations/3/cancel",
-            "POST,/api/reservations/3/no-show"
+            "POST,/api/reservations/3/no-show", "PUT,/api/admin/reservation-settings"
     })
     void 미용사는_거부(String method, String path) {
         assertThat(allowed(Role.GROOMER, method, path)).as("%s %s", method, path).isFalse();

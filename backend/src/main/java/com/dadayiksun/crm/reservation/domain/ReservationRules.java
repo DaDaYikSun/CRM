@@ -13,6 +13,8 @@ public final class ReservationRules {
 
     /** 시간표 한 칸 (POL-RSV-005, 고정값) */
     public static final int SLOT_MINUTES = 30;
+    /** 시작 시각 + 이만큼 지나야 '확인 필요'이고 노쇼로 표시할 수 있다 (POL-RSV-010, 고정값) */
+    public static final int NO_SHOW_CHECK_MINUTES = 30;
     /** 미래 예약은 오늘부터 이만큼 뒤까지 (POL-RSV-021, 고정값) */
     public static final int BOOKING_MONTHS = 2;
 
