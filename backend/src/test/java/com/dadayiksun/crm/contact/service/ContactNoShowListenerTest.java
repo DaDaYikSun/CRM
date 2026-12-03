@@ -32,6 +32,14 @@ class ContactNoShowListenerTest {
     }
 
     @Test
+    void 같은_서비스로_다시_잡힌_예약이_있으면_다시_올리지_않는다() {
+        query.noShowSchedules.add(101L);
+        listener.onNoShow(new ReservationNoShowMarkedEvent(31L, 12L, "GROOMING", List.of(), LocalDate.of(2026, 12, 4),
+                true));
+        verifyNoInteractions(schedules);
+    }
+
+    @Test
     void 열린_주기가_없으면_아무것도_바꾸지_않는다() {
         listener.onNoShow(new ReservationNoShowMarkedEvent(31L, 12L, "GROOMING", List.of(), LocalDate.of(2026, 12, 4)));
         verifyNoInteractions(schedules);
