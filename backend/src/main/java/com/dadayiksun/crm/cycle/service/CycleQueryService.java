@@ -1,11 +1,20 @@
 package com.dadayiksun.crm.cycle.service;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.cycle.domain.PetProfile;
 import com.dadayiksun.crm.cycle.domain.Schedule;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.cycle.domain.VaccineProgress;
+import com.dadayiksun.crm.cycle.domain.VaccineRule;
+import com.dadayiksun.crm.cycle.repository.CycleSourceQuery;
 import com.dadayiksun.crm.cycle.repository.ScheduleRepository;
 
 /**
@@ -17,9 +26,35 @@ import com.dadayiksun.crm.cycle.repository.ScheduleRepository;
 public class CycleQueryService {
 
     private final ScheduleRepository schedules;
+    private final CycleSourceQuery source;
+    private final KstClock clock;
 
-    public CycleQueryService(ScheduleRepository schedules) {
+    public CycleQueryService(ScheduleRepository schedules, CycleSourceQuery source, KstClock clock) {
         this.schedules = schedules;
+        this.source = source;
+        this.clock = clock;
+    }
+
+    /**
+     * 접종 종류별 진행 (아이 상세 카드, FR-CUS-009, #443). 규칙이 없는 종류는 빠진다.
+     * 접종 기록 날짜와 규칙 행만 세고 예정일 · 누락은 다시 계산하지 않는다 (K17).
+     */
+    public Map<Long, VaccineProgress> vaccineProgress(long petId, Collection<Long> vaccineTypeIds) {
+        Map<Long, VaccineProgress> result = new LinkedHashMap<>();
+        if (vaccineTypeIds.isEmpty()) {
+            return result;
+        }
+        var birthDate = source.petProfile(petId).map(PetProfile::birthDate).orElse(null);
+        Map<Long, List<VaccineRule>> rules = source.activeRulesByType();
+        int year = clock.today().getYear();
+        for (Long typeId : vaccineTypeIds) {
+            List<VaccineRule> rows = rules.get(typeId);
+            if (rows != null) {
+                result.put(typeId, VaccineProgress.of(birthDate, rows,
+                        source.visitDates(petId, ServiceType.VACCINE, typeId), year));
+            }
+        }
+        return result;
     }
 
     /** 아이의 모든 주기, 예정일 순 */
