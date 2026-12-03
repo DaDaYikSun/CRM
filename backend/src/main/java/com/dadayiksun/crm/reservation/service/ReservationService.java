@@ -20,6 +20,7 @@ import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.reservation.domain.ReservationBookedEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationRules;
 import com.dadayiksun.crm.reservation.domain.ReservationSettings;
@@ -98,6 +99,10 @@ public class ReservationService implements ReservationCommands {
         if ("VACCINE".equals(d.serviceType())) {
             reservations.replaceVaccineTypes(id, d.vaccineTypeIds());
         }
+        if (contactLogId == null) {
+            events.publishEvent(new ReservationBookedEvent(id, d.petId(), d.serviceType(),
+                    "VACCINE".equals(d.serviceType()) ? d.vaccineTypeIds() : List.of()));
+        }
         return new Created(id, end);
     }
 
@@ -162,19 +167,29 @@ public class ReservationService implements ReservationCommands {
      */
     @Transactional
     public LocalDate markNoShow(long reservationId, long staffId) {
-        ReservationRepository.Current cur = reservations.lockById(reservationId)
+        // 아이 → 예약 행 순서로 잠근다: 같은 아이의 방문 기록(아이 → 주기 → 예약)과 같은 순서 (PR #458 · #460 신아림 리뷰)
+        long petId = reservations.petIdOf(reservationId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        lockSafe(() -> reservations.pet(petId));
+        ReservationRepository.Current cur = lockSafe(() -> reservations.lockById(reservationId))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if (!"BOOKED".equals(cur.status())) {
             throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
         }
         LocalDateTime now = clock.now();
+        // 날짜가 아직 안 된 예약은 노쇼일 수 없다: 실수로 누르면 주기가 다음 날 오늘 탭에 올라오고 노쇼 지표도 섞인다
+        // (POL-RSV-010, PR #461 신아림 리뷰). 같은 날 시작 + 30분 전 표시는 막지 않는다 [제안]
+        if (cur.reservedOn().isAfter(now.toLocalDate())) {
+            throwIfAny(List.of(invalid("reservedOn")));
+        }
         reservations.markNoShow(reservationId, now, staffId);
         List<Long> types = "VACCINE".equals(cur.serviceType())
                 ? reservations.vaccineTypes(List.of(reservationId)).stream()
                         .map(ReservationRepository.VaccineTypeName::vaccineTypeId).toList()
                 : List.of();
+        boolean stillBooked = reservations.hasOtherBooked(cur.petId(), cur.serviceType(), now.toLocalDate(),
+                reservationId);
         events.publishEvent(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), types,
-                now.toLocalDate()));
+                now.toLocalDate(), stillBooked));
         return now.toLocalDate().plusDays(1);
     }
 

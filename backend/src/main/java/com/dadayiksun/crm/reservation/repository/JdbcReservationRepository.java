@@ -112,6 +112,15 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public boolean hasOtherBooked(long petId, String serviceType, LocalDate from, long exceptId) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM reservation WHERE pet_id = :petId AND service_type = :service"
+                + " AND status = 'BOOKED' AND reserved_on >= :from AND reservation_id <> :exceptId",
+                Map.of("petId", petId, "service", serviceType, "from", Date.valueOf(from), "exceptId", exceptId),
+                Integer.class);
+        return n != null && n > 0;
+    }
+
+    @Override
     public Optional<Long> petIdOf(long reservationId) {
         return jdbc.query("SELECT pet_id FROM reservation WHERE reservation_id = :id", Map.of("id", reservationId),
                 (rs, i) -> rs.getLong(1)).stream().findFirst();

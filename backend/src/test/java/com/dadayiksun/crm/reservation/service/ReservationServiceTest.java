@@ -138,7 +138,8 @@ class ReservationServiceTest {
 
     @Test
     void 노쇼는_예약됨만_표시하고_예약한_접종_종류를_담아_이벤트를_내고_다음_날을_돌려준다() {
-        when(repo.lockById(51L)).thenReturn(Optional.of(new ReservationRepository.Current(51L, 12L, "VACCINE", FRI,
+        LocalDate today = LocalDate.of(2026, 12, 3);
+        when(repo.lockById(51L)).thenReturn(Optional.of(new ReservationRepository.Current(51L, 12L, "VACCINE", today,
                 LocalTime.of(10, 0), LocalTime.of(10, 30), null, "BOOKED")));
         when(repo.vaccineTypes(List.of(51L))).thenReturn(List.of(new ReservationRepository.VaccineTypeName(51L, 1L, "종합백신"),
                 new ReservationRepository.VaccineTypeName(51L, 4L, "심장사상충")));
@@ -146,12 +147,50 @@ class ReservationServiceTest {
         assertThat(service.markNoShow(51L, 3L)).isEqualTo(LocalDate.of(2026, 12, 4)); // 오늘(12/3) + 1
         verify(repo).markNoShow(eq(51L), any(), eq(3L));
         assertThat(published).containsExactly(new com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent(
-                51L, 12L, "VACCINE", List.of(1L, 4L), LocalDate.of(2026, 12, 3)));
+                51L, 12L, "VACCINE", List.of(1L, 4L), LocalDate.of(2026, 12, 3), false));
 
         when(repo.lockById(52L)).thenReturn(Optional.of(new ReservationRepository.Current(52L, 12L, "VACCINE", FRI,
                 LocalTime.of(10, 0), LocalTime.of(10, 30), null, "CANCELED")));
         assertThatThrownBy(() -> service.markNoShow(52L, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_NOT_BOOKED));
+    }
+
+    @Test
+    void 날짜가_아직_안_된_예약은_노쇼로_표시할_수_없다() {
+        // 12/3에 12/4 예약 노쇼: 실수로 누르면 주기가 다음 날 오늘 탭에 오르고 노쇼 지표가 섞인다 (PR #461 신아림 리뷰)
+        when(repo.lockById(53L)).thenReturn(Optional.of(new ReservationRepository.Current(53L, 12L, "GROOMING", FRI,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), 5L, "BOOKED")));
+        assertThatThrownBy(() -> service.markNoShow(53L, 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        org.mockito.Mockito.verify(repo, org.mockito.Mockito.never()).markNoShow(org.mockito.ArgumentMatchers.anyLong(),
+                any(), org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void 같은_서비스로_다시_잡힌_예약이_있으면_노쇼_이벤트에_알리고_아이_행부터_잠근다() {
+        LocalDate today = LocalDate.of(2026, 12, 3);
+        when(repo.lockById(54L)).thenReturn(Optional.of(new ReservationRepository.Current(54L, 12L, "GROOMING", today,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), 5L, "BOOKED")));
+        when(repo.hasOtherBooked(12L, "GROOMING", today, 54L)).thenReturn(true);
+
+        service.markNoShow(54L, 3L);
+
+        assertThat(published).singleElement().satisfies(e -> assertThat(
+                ((com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent) e).stillBooked()).isTrue());
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(repo);
+        order.verify(repo).pet(12L);
+        order.verify(repo).lockById(54L);
+    }
+
+    @Test
+    void 예약_탭에서_잡으면_예약_이벤트를_내고_연락_패널에서_잡으면_내지_않는다() {
+        // 예약 탭: 주기를 '예약함'으로 돌리게 contact에 알린다 (PR #461 신아림 리뷰). 연락 패널: 연락 저장이 이미 한다
+        service.create(grooming("11:00", 5L), null, 3L);
+        assertThat(published).singleElement()
+                .isInstanceOf(com.dadayiksun.crm.reservation.domain.ReservationBookedEvent.class);
+        published.clear();
+        service.create(grooming("15:00", 5L), 77L, 3L);
+        assertThat(published).isEmpty();
     }
 
     @Test
