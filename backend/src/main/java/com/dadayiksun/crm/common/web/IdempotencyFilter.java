@@ -158,7 +158,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             MediaType media = MediaType.parseMediaType(type);
             return "application".equals(media.getType())
                     && ("json".equals(media.getSubtype()) || media.getSubtype().endsWith("+json"));
-        } catch (org.springframework.util.InvalidMimeTypeException e) {
+        } catch (org.springframework.util.InvalidMimeTypeException | org.springframework.http.InvalidMediaTypeException e) {
+            // 'application'처럼 하위 유형이 없는 값: JSON이 아니라고 보고 지금처럼 처리한다 (PR #476 리뷰)
             return false;
         }
     }

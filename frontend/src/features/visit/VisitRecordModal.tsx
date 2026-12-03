@@ -104,6 +104,12 @@ export function VisitRecordModal({
         return;
       }
       // 자동으로 다시 보내지 않고 입력을 둔다 (POL-ERR-002). 4xx는 서버 문구(무지개다리 · 권한 · 입력 확인)
+      // 서버가 답한 실패(4xx · 5xx)는 서버도 그 키를 기억하지 않는다: 다음 저장은 새 키 · 새 '처음 구분'으로 시작한다.
+      // 그래야 거절된 접종 뒤 미용이 저장되고 응답만 잃었을 때 409 안내가 미용으로 나온다 (PR #476 CodeRabbit 리뷰)
+      if (e instanceof ApiError && e.status > 0) {
+        saveKey.current = null;
+        firstService.current = null;
+      }
       setError(e instanceof ApiError && e.status >= 400 && e.status < 500 ? e.message : SAVE_FAILED_MESSAGE);
     } finally {
       setSaving(false);

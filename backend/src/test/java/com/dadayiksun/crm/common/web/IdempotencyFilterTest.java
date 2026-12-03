@@ -87,6 +87,8 @@ class IdempotencyFilterTest {
         assertThat(IdempotencyFilter.isJson(json)).isTrue();
         json.setContentType("application/merge-patch+json");
         assertThat(IdempotencyFilter.isJson(json)).isTrue();
+        json.setContentType("application"); // 하위 유형이 없으면 예외 대신 JSON 아님
+        assertThat(IdempotencyFilter.isJson(json)).isFalse();
     }
 
     @Test
