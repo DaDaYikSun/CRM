@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix } from "./petRules";
+import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix, householdTabs } from "./petRules";
 
 describe("scheduleBadge", () => {
   it("저장된 누락이면 날짜와 상관없이 누락", () => {
@@ -87,5 +87,15 @@ describe("speciesPrefix (아이 상세 동물 종류, #414)", () => {
     expect(speciesPrefix("DOG", null)).toBeNull();
     expect(speciesPrefix("CAT", null)).toBe("고양이");
     expect(speciesPrefix("OTHER", "토끼")).toBe("기타(토끼)");
+  });
+});
+
+describe("householdTabs (같은 집 아이 탭 순서, QA)", () => {
+  it("어느 아이를 보든 등록 순(pet_id)으로 같은 순서", () => {
+    const koko = { petId: 1, name: "코코" };
+    const maru = { petId: 2, name: "마루" };
+    const mungchi = { petId: 3, name: "뭉치" };
+    expect(householdTabs(maru, [koko, mungchi]).map((p) => p.name)).toEqual(["코코", "마루", "뭉치"]);
+    expect(householdTabs(koko, [maru, mungchi]).map((p) => p.name)).toEqual(["코코", "마루", "뭉치"]);
   });
 });
