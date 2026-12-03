@@ -14,7 +14,7 @@ import { todayKst } from "@/lib/utils/date";
 import { ageLabel } from "@/features/search/age";
 import type { PageData, Role } from "@/types/common";
 import { GroomingPanel } from "./GroomingPanel";
-import { GROOMING_COPY, TABS, filterLines, groomingBadge, type GroomingBadge } from "./groomingRules";
+import { GROOMING_COPY, TABS, filterLines, groomingBadge, groupByWeekday, type GroomingBadge } from "./groomingRules";
 import styles from "./grooming.module.css";
 
 const BADGE_TONE: Record<NonNullable<GroomingBadge>, "brand" | "warning" | "danger" | "success"> = {
@@ -95,6 +95,30 @@ export function GroomingScreen({ role }: { role: Role }) {
     setReload((n) => n + 1);
   }, []);
 
+  const renderRow = (line: GroomingLine) => {
+    const badge = groomingBadge(line, today);
+    return (
+      <li key={line.petId}>
+        <button
+          type="button"
+          className={`${styles.row} ${line.groomedToday ? styles.done : ""}`}
+          aria-pressed={selected === line.petId}
+          onClick={() => setSelected(line.petId)}
+        >
+          <span className={styles.avatar} aria-hidden="true" />
+          <span className={styles.rowMain}>
+            <strong className={styles.rowName}>{line.petName}</strong>
+            <span className={`${styles.meta} ${styles.rowMeta}`}>
+              {line.breedName} · {line.coatTypeName} · {ageLabel(line.birthDate, today)} · {line.guardianName} ({line.phoneLast4})
+            </span>
+          </span>
+          {line.dueDate && <span className={styles.due}>{line.dueDate}</span>}
+          {badge && <Badge tone={BADGE_TONE[badge]}>{GROOMING_COPY.badge[badge]}</Badge>}
+        </button>
+      </li>
+    );
+  };
+
   const href = (t: GroomingTab, p = 1) => `/grooming?tab=${t}${p > 1 ? `&page=${p}` : ""}`;
   const hasRows = !!data && data.items.length > 0;
   const rows = data ? filterLines(data.items, query) : [];
@@ -125,31 +149,17 @@ export function GroomingScreen({ role }: { role: Role }) {
                 hint="아이 이름 · 보호자 이름 · 번호 뒤 4자리" />
             </div>
             <p className={styles.sortNote}>예정일이 오래 지난 순 · 오늘 미용한 아이는 아래</p>
-            <ul className={styles.list}>
-              {rows.map((line) => {
-                const badge = groomingBadge(line, today);
-                return (
-                  <li key={line.petId}>
-                    <button
-                      type="button"
-                      className={`${styles.row} ${line.groomedToday ? styles.done : ""}`}
-                      aria-pressed={selected === line.petId}
-                      onClick={() => setSelected(line.petId)}
-                    >
-                      <span className={styles.avatar} aria-hidden="true" />
-                      <span className={styles.rowMain}>
-                        <strong className={styles.rowName}>{line.petName}</strong>
-                        <span className={`${styles.meta} ${styles.rowMeta}`}>
-                          {line.breedName} · {line.coatTypeName} · {ageLabel(line.birthDate, today)} · {line.guardianName} ({line.phoneLast4})
-                        </span>
-                      </span>
-                      {line.dueDate && <span className={styles.due}>{line.dueDate}</span>}
-                      {badge && <Badge tone={BADGE_TONE[badge]}>{GROOMING_COPY.badge[badge]}</Badge>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            {tab === "week" ? (
+              // 이번 주 탭은 요일로 묶는다 (FR-VIS-006, #446). 순서는 서버 그대로
+              groupByWeekday(rows, today).map((g) => (
+                <section key={g.key} aria-label={g.label}>
+                  <h3 className={styles.dayHead}>{g.label}</h3>
+                  <ul className={styles.list}>{g.lines.map(renderRow)}</ul>
+                </section>
+              ))
+            ) : (
+              <ul className={styles.list}>{rows.map(renderRow)}</ul>
+            )}
           </>
         )}
         {data && data.total > 0 && (

@@ -8,12 +8,15 @@ describe("todayCards", () => {
       week: { total: 30, done: 7 },
       missed: 3,
       todayHouseholds: { total: 0, done: 0 },
+      weekHouseholds: { total: 4, done: 1 },
     });
     expect(cards.map((c) => [c.tab, c.value])).toEqual([
       ["today", "12마리 중 5마리 처리"],
       ["week", "30마리 중 7마리 처리"],
       ["missed", "3마리"],
     ]);
+    // 이번 주 카드만 집 단위 한 줄 (#446)
+    expect(cards.map((c) => c.note)).toEqual([null, "이번 주 대상 4집 중 1집 처리", null]);
   });
 
   it("대상이 0이어도 숫자로 보인다", () => {
@@ -22,6 +25,7 @@ describe("todayCards", () => {
       week: { total: 0, done: 0 },
       missed: 0,
       todayHouseholds: { total: 0, done: 0 },
+      weekHouseholds: { total: 4, done: 1 },
     });
     expect(cards.map((c) => c.value)).toEqual([
       "0마리 중 0마리 처리",
@@ -36,6 +40,7 @@ describe("todayCards", () => {
       week: { total: 0, done: 0 },
       missed: 4,
       todayHouseholds: { total: 0, done: 0 },
+      weekHouseholds: { total: 4, done: 1 },
     });
     expect(cards.map((c) => c.progress)).toEqual([0.25, 0, null]);
     expect(doneRatio({ total: 2, done: 5 })).toBe(1);

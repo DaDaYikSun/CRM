@@ -633,3 +633,9 @@
   text-align: center;
   word-break: keep-all;
 }
+
+/* 이번 주 카드의 집 단위 진행 한 줄 (#446) */
+.note {
+  font-size: var(--font-size-12);
+  opacity: 0.8;
+}
