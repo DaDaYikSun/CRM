@@ -248,7 +248,7 @@ export function PetProfileForm({
         options={breeds.filter((b) => b.species === pet.species).map((b) => ({ value: String(b.breedId), label: b.name }))} />
       <Select label="털 유형" required value={coatTypeId} onChange={setCoatTypeId}
         options={coatTypes.map((c) => ({ value: String(c.coatTypeId), label: c.name }))} />
-      <TextField label="체중(kg)" value={weight} onChange={setWeight}
+      <TextField label="체중(kg)" value={weight} onChange={setWeight} placeholder="예) 4.5"
         error={showErrors ? errors.weight : undefined} />
       <TextField label="등록번호" value={registrationNo} maxLength={REGISTRATION_NO_MAX} onChange={setRegistrationNo} />
       <Select label="펫보험" value={insurance} onChange={setInsurance} placeholder={INSURANCE_UNKNOWN_LABEL}
