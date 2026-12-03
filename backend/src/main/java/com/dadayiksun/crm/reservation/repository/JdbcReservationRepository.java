@@ -112,6 +112,12 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public Optional<Long> petIdOf(long reservationId) {
+        return jdbc.query("SELECT pet_id FROM reservation WHERE reservation_id = :id", Map.of("id", reservationId),
+                (rs, i) -> rs.getLong(1)).stream().findFirst();
+    }
+
+    @Override
     public Optional<Current> lockById(long reservationId) {
         return jdbc.query("""
                 SELECT reservation_id, pet_id, service_type, reserved_on, start_time, end_time, groomer_staff_id, status
