@@ -77,8 +77,8 @@
   --spacing-32: 32px;
   --spacing-40: 40px;
 
-  /* --font-noto-sans-kr는 app/layout.tsx의 next/font가 <html>에 단다 */
-  --font-family: var(--font-noto-sans-kr), "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Noto Sans KR 파일은 app/layout.tsx가 @fontsource에서 불러온다 (#486) */
+  --font-family: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-regular: 400;
   --font-medium: 500;
   --font-semibold: 600;
