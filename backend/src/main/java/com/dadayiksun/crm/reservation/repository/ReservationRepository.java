@@ -1,0 +1,93 @@
+package com.dadayiksun.crm.reservation.repository;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import com.dadayiksun.crm.reservation.domain.ReservationRules.Booked;
+
+/**
+ * 예약 묶음 대표의 저장소 (DB 설계 4-15 · 4-16, K16 ④ · K17). reservation · reservation_vaccine_type은 이것으로만 쓴다.
+ * pet · guardian · staff · vaccine_type은 읽기만 한다 (주인이 저장한 값, K17 ②).
+ */
+public interface ReservationRepository {
+
+    /** 예약할 아이: 보호자(복사용), 상태(무지개다리 확인), 털 유형 code(미용 걸리는 시간) */
+    record PetInfo(long guardianId, String status, String coatCode) {
+    }
+
+    /** 아이 행을 잠가 읽는다: 예약 저장이 끝날 때까지 무지개다리 전환이 끼어들지 못한다 (PR #466 CodeRabbit 리뷰, POL-END-001) */
+    Optional<PetInfo> pet(long petId);
+
+    boolean isActiveGroomer(long staffId);
+
+    /** 모두 있고 숨기지 않은 접종 종류인가 */
+    boolean allSelectableVaccineTypes(Collection<Long> vaccineTypeIds);
+
+    /** 예약 만들기 · 고치기를 한 줄로 세운다. 트랜잭션에서 다른 어떤 잠금보다 먼저 부른다 (DB 설계 4-16 아래) */
+    void lockReservationWrites();
+
+    /** 그 날짜의 '예약됨' 예약을 잠가 읽는다 (겹침 검사, DB 설계 4-16 아래). 트랜잭션 안에서만 부른다 */
+    List<Booked> lockBookedOn(LocalDate date);
+
+    record NewRow(long petId, long guardianId, String serviceType, LocalDate reservedOn, LocalTime start,
+            LocalTime end, Long groomerStaffId, String memo, Long contactLogId, long staffId) {
+    }
+
+    long insert(NewRow row);
+
+    /** 접종 종류를 지우고 다시 넣는다 (예약 행은 그대로, DB 설계 4-16) */
+    void replaceVaccineTypes(long reservationId, Collection<Long> vaccineTypeIds);
+
+    /** 고칠 · 취소할 예약 (잠가 읽음) */
+    record Current(long reservationId, long petId, String serviceType, LocalDate reservedOn, LocalTime start,
+            LocalTime end, Long groomerStaffId, String status) {
+    }
+
+    /** 잠그지 않고 예약의 아이만 읽는다 (아이는 바뀌지 않음). 아이 행을 예약 행보다 먼저 잠그려고 */
+    Optional<Long> petIdOf(long reservationId);
+
+    Optional<Current> lockById(long reservationId);
+
+    void updateTime(long reservationId, LocalDate reservedOn, LocalTime start, LocalTime end, Long groomerStaffId,
+            String memo, long staffId);
+
+    void cancel(long reservationId, String status, LocalDateTime at, long staffId);
+
+    /** 예약표 한 줄 (API 설계 3-11) */
+    record Line(long reservationId, long petId, String petName, String guardianName, String phoneLast4,
+            String serviceType, LocalDate reservedOn, LocalTime start, LocalTime end, Long groomerStaffId,
+            String groomerName, String status, String memo, boolean fromContact) {
+    }
+
+    record VaccineTypeName(long reservationId, long vaccineTypeId, String name) {
+    }
+
+    /** from ~ to (양 끝 포함), 날짜 · 시작 시각 순. serviceType · vaccineTypeId가 null이면 거르지 않는다 */
+    List<Line> lines(LocalDate from, LocalDate to, String serviceType, Long vaccineTypeId);
+
+    List<VaccineTypeName> vaccineTypes(Collection<Long> reservationIds);
+
+    record Groomer(long staffId, String name) {
+    }
+
+    /** 방문 → 방문함 (#435): 방문 값 (visit은 읽기만, K17 ②) */
+    record VisitInfo(long petId, String serviceType, Long vaccineTypeId, LocalDate visitDate) {
+    }
+
+    Optional<VisitInfo> visit(long visitId);
+
+    /**
+     * 그 방문으로 끝낼 '예약됨' 예약 (잠가 읽음): 같은 아이 · 같은 서비스 · 같은 날. 접종이면 그 종류를 예약한 것만 (POL-RSV-012 · 016).
+     * 여럿이면 시작이 이른 것
+     */
+    Optional<Long> lockBookedForVisit(long petId, String serviceType, Long vaccineTypeId, LocalDate date);
+
+    void markVisited(long reservationId, long visitId);
+
+    /** 활성 미용사, 이름순 */
+    List<Groomer> activeGroomers();
+}

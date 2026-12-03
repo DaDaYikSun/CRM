@@ -36,7 +36,7 @@ class OptionControllerTest {
 
     @Test
     void 품종은_기본_털_유형을_함께_주고_없으면_null() throws Exception {
-        when(options.breeds()).thenReturn(List.of(new BreedOption(1L, "말티즈", 3L), new BreedOption(2L, "푸들", null)));
+        when(options.breeds()).thenReturn(List.of(new BreedOption(1L, "말티즈", 3L, "DOG"), new BreedOption(2L, "푸들", null, "DOG")));
 
         mvc.perform(get("/api/options/breeds").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(status().isOk())

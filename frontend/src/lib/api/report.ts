@@ -25,6 +25,8 @@ export interface ReportResponse {
     contactSummary: { date: string; summary: string }[] | null;
   };
   footerNote: string | null;
+  /** 병원 공통 진료 · 상담 · 홈케어 안내 (B-05, #413). null이면 그 칸을 그리지 않는다 */
+  careNote: string | null;
 }
 
 export function fetchReport(petId: number): Promise<ReportResponse> {

@@ -64,7 +64,7 @@ public class PetProfileService {
             errors.add(invalid("name"));
         }
         boolean breedChanged = patch.breedId() != null && !patch.breedId().equals(pet.getBreedId());
-        if (breedChanged && !options.isSelectableBreed(patch.breedId())) {
+        if (breedChanged && !options.isSelectableBreed(patch.breedId(), pet.getSpecies())) {
             errors.add(invalid("breedId"));
         }
         boolean coatChanged = patch.coatTypeId() != null && !patch.coatTypeId().equals(pet.getCoatTypeId());
@@ -133,7 +133,7 @@ public class PetProfileService {
         String breed = jdbc.queryForObject("SELECT name FROM breed WHERE breed_id = ?", String.class, p.getBreedId());
         String coat = jdbc.queryForObject("SELECT name FROM coat_type WHERE coat_type_id = ?", String.class,
                 p.getCoatTypeId());
-        return new PetProfileResponse(new PetProfileResponse.PetBlock(p.getPetId(), p.getName(), "DOG",
+        return new PetProfileResponse(new PetProfileResponse.PetBlock(p.getPetId(), p.getName(), p.getSpecies(), p.getSpeciesOther(),
                 p.getStatus().name(), new PetProfileResponse.Named(p.getBreedId(), breed),
                 new PetProfileResponse.Named(p.getCoatTypeId(), coat), p.getBirthDate(), p.isBirthDateEstimated(),
                 p.getRegistrationNo(), PetPhotoService.urlOf(p.getPetId(), p.getPhotoUrl()), p.getHasPetInsurance(),
