@@ -76,7 +76,7 @@ class ReservationRulesTest {
 
     @Test
     void 접종_정원은_칸마다_센다() {
-        // 접종 60분 설정에서 10:00~10:30, 10:30~11:00이 있으면 새 10:00~11:00은 칸마다 2건 → 정원 2면 막힘 (PR #458 리뷰)
+        // 접종 60분 설정에서 10:00~10:30, 10:30~11:00이 있으면 새 10:00~11:00은 칸마다 2건 → 정원 2면 허용, 1이면 막힘 (PR #458 리뷰)
         List<Booked> split = List.of(new Booked(1, "VACCINE", t("10:00"), t("10:30"), null),
                 new Booked(2, "VACCINE", t("10:30"), t("11:00"), null));
         assertThat(ReservationRules.conflicts(split, "VACCINE", null, t("10:00"), t("11:00"), 2, null)).isFalse();

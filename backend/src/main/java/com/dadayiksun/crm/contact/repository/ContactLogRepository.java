@@ -6,7 +6,8 @@ import java.time.LocalDateTime;
 /** contact_log 쓰기. contact는 이 테이블에만 쓴다 (K17 ①). */
 public interface ContactLogRepository {
 
-    void insert(Row row);
+    /** 새 contact_log_id (예약의 contact_log_id에 씀, #434) */
+    long insert(Row row);
 
     /** 2일차 안내 문자 모의 발송 기록 한 행 (POL-TGT-006, POL-CNT-005). 연락 결과와 같은 트랜잭션 (K21) */
     void insertMockSms(MockSmsRow row);

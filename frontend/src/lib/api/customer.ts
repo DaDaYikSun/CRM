@@ -2,6 +2,7 @@
 // #145: 선택지 C5 (API 설계 3-2), 번호 확인 · 등록 C6 (API 설계 3-3).
 // 다른 이슈(#151 · 초안 19 · 20 · 21)가 이 파일에 함수를 더한다.
 
+import type { PageData } from "@/types/common";
 import { api, type SaveOptions } from "./client";
 
 /** GET /api/options/breeds. defaultCoatTypeId가 있으면 털 유형을 미리 고른다 (DB 4-4) */
@@ -211,4 +212,19 @@ export function fetchSettings(): Promise<{ missThresholdDays: number; rainbowHol
 /** S-07 번호 확인 배너 [확인함]: 확인 날짜를 오늘로, '번호 오류'도 푼다. 관리자 · 데스크만 (서버가 막는다) */
 export function confirmPhone(guardianId: number, options: SaveOptions): Promise<{ phoneCheckedAt: string }> {
   return api.post(`/api/guardians/${guardianId}/phone-confirm`, undefined, options);
+}
+
+/** 고객관리 '전체' 탭 한 줄 = 보호자 한 명 (#463). 번호는 뒤 4자리만 (NFR-SEC-003) */
+export interface GuardianListLine {
+  guardianId: number;
+  name: string;
+  phoneLast4: string;
+  noContact: boolean;
+  pets: { petId: number; name: string; status: "ACTIVE" | "RAINBOW" }[];
+  nextDueDate: string | null; // 활동 중인 아이의 가장 가까운 예정일
+}
+
+/** 모든 보호자, 이름순 10명씩 (#463) */
+export function getGuardians(page: number): Promise<PageData<GuardianListLine>> {
+  return api.get(`/api/guardians?page=${page}`);
 }
