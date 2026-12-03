@@ -16,8 +16,8 @@ import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
 import {
+  CARE_NOTE_LABEL,
   FOOTER_MAX,
-  LOCKED_SECTION_LABEL,
   PET_NAME_PLACEHOLDER,
   SECTION_LABELS,
   TEMPLATE_SAVED_TOAST,
@@ -26,6 +26,7 @@ import {
   PERIOD_OPTIONS,
   periodValue,
   previewReport,
+  careNoteError,
   sectionError,
   titleError,
   toInput,
@@ -69,6 +70,8 @@ export function ReportTemplateSettings() {
 
   const titleMessage = touched ? titleError(form) : undefined;
   const sectionMessage = touched ? sectionError(form) : undefined;
+  // 줄 수는 쓰는 동안 바로 알린다 (10줄, PR #420 리뷰)
+  const careMessage = careNoteError(form);
   // 입력을 고치면 이전 저장 오류는 지운다 (PR #286 CodeRabbit)
   const update = (patch: Partial<ReportTemplate>) => {
     clearFailure();
@@ -79,7 +82,7 @@ export function ReportTemplateSettings() {
     event.preventDefault();
     if (!form) return;
     setTouched(true);
-    if (titleError(form) || sectionError(form)) return;
+    if (titleError(form) || sectionError(form) || careNoteError(form)) return;
     const input = toInput(form);
     const result = await save((key) => saveReportTemplate(input, { idempotencyKey: key }), input);
     if (result) {
@@ -130,7 +133,6 @@ export function ReportTemplateSettings() {
                   onChange={(checked) => update({ sections: { ...form.sections, [key]: checked } })}
                 />
               ))}
-              <Checkbox label={LOCKED_SECTION_LABEL} checked={false} disabled onChange={() => undefined} />
               {sectionMessage && <p className={fieldStyles.error}>{sectionMessage}</p>}
             </fieldset>
 
@@ -153,6 +155,20 @@ export function ReportTemplateSettings() {
                 onChange={(e) => update({ footerNote: e.target.value })}
                 disabled={busy}
               />
+            </label>
+
+            {/* 병원 공통 안내 하나 (#413). 비우면 리포트에 이 칸이 없다 */}
+            <label className={fieldStyles.field}>
+              <span className={fieldStyles.label}>{CARE_NOTE_LABEL}</span>
+              <textarea
+                className={fieldStyles.control}
+                rows={4}
+                value={form.careNote ?? ""}
+                onChange={(e) => update({ careNote: e.target.value })}
+                disabled={busy}
+                aria-invalid={careMessage ? true : undefined}
+              />
+              {careMessage && <p className={fieldStyles.error}>{careMessage}</p>}
             </label>
           </div>
           <div className={adminStyles.footer}>
