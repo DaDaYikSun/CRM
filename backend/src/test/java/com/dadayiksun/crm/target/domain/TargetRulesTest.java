@@ -194,6 +194,16 @@ class TargetRulesTest {
         @Test
         void 오늘_처리했어도_무지개다리_보류_연락_원치_않음은_빠진다() {
             assertThat(in(row(1).processedToday().noContact().build(), TODAY)).isFalse();
+            assertThat(in(row(1).processedToday().noContact().build(), TargetTab.DONE)).isFalse();
+        }
+
+        @Test
+        void 처리됨_탭은_누락_줄에_오늘_거절을_남겨도_보인다() {
+            TargetCandidate c = row(1).due(TargetFixtures.TODAY.minusDays(20)).missedAt(TargetFixtures.TODAY.minusDays(6))
+                    .state(ContactState.REFUSED).processedToday().build();
+            assertThat(in(c, MISSED)).isFalse();
+            assertThat(in(c, TargetTab.DONE)).isTrue();
+            assertThat(in(row(2).build(), TargetTab.DONE)).isFalse();
         }
     }
 }
