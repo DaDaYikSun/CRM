@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TargetItem } from "@/lib/api/target";
-import { itemLabel, scheduleState, stateBadge } from "./scheduleState";
+import { elapsedLabel, itemLabel, scheduleState, stateBadge } from "./scheduleState";
 
 const base: TargetItem = { scheduleId: 1, serviceType: "VACCINE", vaccineTypeName: "종합백신", dueDate: "2026-11-25", missed: false };
 const TODAY = "2026-11-25";
@@ -27,5 +27,18 @@ describe("scheduleState", () => {
   it("미용 항목 이름은 미용", () => {
     expect(itemLabel({ ...base, serviceType: "GROOMING", vaccineTypeName: null })).toBe("미용");
     expect(itemLabel(base)).toBe("종합백신");
+  });
+});
+
+describe("elapsedLabel (#440)", () => {
+  const today = "2026-12-03";
+  it("누락은 판정일이 1일째", () => {
+    expect(elapsedLabel({ dueDate: "2026-11-01", missed: true, missedAt: "2026-12-03" }, today)).toBe("누락 1일째");
+    expect(elapsedLabel({ dueDate: "2026-11-01", missed: true, missedAt: "2026-11-24" }, today)).toBe("누락 10일째");
+  });
+  it("예정일이 지난 날 수, 오늘 · 앞날은 없음", () => {
+    expect(elapsedLabel({ dueDate: "2026-11-30", missed: false, missedAt: null }, today)).toBe("예정일 3일 지남");
+    expect(elapsedLabel({ dueDate: today, missed: false, missedAt: null }, today)).toBeNull();
+    expect(elapsedLabel({ dueDate: "2026-12-05", missed: false, missedAt: null }, today)).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { CautionTag } from "@/components/ui/CautionTag";
 import type { TargetItem, TargetLine } from "@/lib/api/target";
-import { itemLabel, scheduleState, stateBadge } from "./scheduleState";
+import { elapsedLabel, itemLabel, scheduleState, stateBadge } from "./scheduleState";
 import { METHOD_LABEL, processedDetail, tagText } from "./lineInfo";
 import styles from "./target.module.css";
 
@@ -25,11 +25,13 @@ function ScheduleChip({ item, today }: { item: TargetItem; today: string }) {
   const tone = state === "missed" ? "danger" : state === "late" ? "warning" : state === "today" ? "brand" : "neutral";
   // 상태마다 칩 테두리 · 바탕을 캔버스처럼 바꾼다 (누락 빨강 · 예정 지남 노랑 · 오늘 파랑, #394)
   const stateClass = state === "normal" ? "" : styles[state];
+  const elapsed = elapsedLabel(item, today);
   return (
     <span className={`${styles.chip} ${stateClass}`}>
       <span>{itemLabel(item)}</span>
       <span className={styles.due}>{item.dueDate}</span>
       {badge && <Badge tone={tone}>{badge}</Badge>}
+      {elapsed && <span className={styles.due}>{elapsed}</span>}
     </span>
   );
 }
