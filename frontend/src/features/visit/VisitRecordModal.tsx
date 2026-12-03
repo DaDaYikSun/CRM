@@ -58,8 +58,9 @@ export function VisitRecordModal({
   const [error, setError] = useState<string | null>(null);
   const [typesFailed, setTypesFailed] = useState(false);
   const [typesAttempt, setTypesAttempt] = useState(0);
-  // 같은 내용으로 다시 보낼 때만 같은 키를 쓴다. 내용이 바뀌면 새 키 (응답을 못 받은 뒤 내용을 바꿔 보내도 옛 응답이 오지 않게)
-  const lastSent = useRef<{ body: string; key: string } | null>(null);
+  // 저장 키는 저장이 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 내용을 고쳐 보내면 서버가 409 IDEMPOTENCY_BODY_CHANGED를
+  // 준다: 처음 방문이 이미 저장됐으니 저장된 것으로 닫는다. 내용마다 새 키를 쓰면 같은 방문이 두 번 저장됐다 (#475)
+  const saveKey = useRef<string | null>(null);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(
     isVisitDirty({ service, vaccineTypeId, visitDate, memo, broughtBy }, openedService, openedDate),
   );
@@ -84,15 +85,18 @@ export function VisitRecordModal({
       memo: memo.trim() || null,
       broughtByPhone: broughtByValue(broughtBy),
     };
-    const body = JSON.stringify(input);
-    const key = lastSent.current?.body === body ? lastSent.current.key : newIdempotencyKey();
-    lastSent.current = { body, key };
+    saveKey.current ??= newIdempotencyKey();
+    const key = saveKey.current;
     setSaving(true);
     setError(null);
     try {
       await recordVisit(petId, input, key);
       onSaved(savedMessage(service));
     } catch (e) {
+      if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
+        onSaved(savedMessage(service)); // 처음 저장이 끝났다. 화면이 새로 불러와 저장된 방문을 보인다
+        return;
+      }
       // 자동으로 다시 보내지 않고 입력을 둔다 (POL-ERR-002). 4xx는 서버 문구(무지개다리 · 권한 · 입력 확인)
       setError(e instanceof ApiError && e.status >= 400 && e.status < 500 ? e.message : SAVE_FAILED_MESSAGE);
     } finally {
