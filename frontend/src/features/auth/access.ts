@@ -39,7 +39,7 @@ export function canOpen(role: Role, pathname: string): boolean {
 
 const MENU: (SidebarItem & { roles: Role[] })[] = [
   { href: "/dashboard", label: "대시보드", roles: STAFF_ONLY },
-  { href: "/targets", label: "연락 대상", roles: STAFF_ONLY },
+  { href: "/targets", label: "고객관리", roles: STAFF_ONLY }, // 예전 '연락 대상' (#463)
   { href: "/reservations", label: "예약관리", roles: ALL }, // 검색 자리 (#464)
   { href: "/register", label: "새로 등록", roles: STAFF_ONLY },
   { href: "/grooming", label: "미용", roles: ALL },
