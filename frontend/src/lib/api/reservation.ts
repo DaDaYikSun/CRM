@@ -50,3 +50,65 @@ export async function fetchReservationSettings(): Promise<ReservationSettings> {
 export function fetchGroomers(): Promise<Groomer[]> {
   return api.get<Groomer[]>("/api/options/groomers");
 }
+
+// ---------------------------------------------------------------- 예약표 · 예약 모달 (#433, API 설계 3-11)
+
+export type ReservationStatus = "BOOKED" | "VISITED" | "CANCELED" | "CANCELED_SAME_DAY" | "NO_SHOW";
+
+/** 예약표 한 줄. 미용사에게는 guardianName · fromContact가 null (POL-RSV-003, #432) */
+export interface ReservationLine {
+  reservationId: number;
+  petId: number;
+  petName: string;
+  guardianName: string | null;
+  phoneLast4: string;
+  serviceType: "VACCINE" | "GROOMING";
+  vaccineTypes: { vaccineTypeId: number; name: string }[];
+  reservedOn: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string;
+  groomer: Groomer | null;
+  status: ReservationStatus;
+  memo: string | null;
+  fromContact: boolean | null;
+}
+
+/** POST · PATCH 입력. PATCH는 petId · serviceType을 읽지 않고 나머지를 모두 보낸다 */
+export interface ReservationInput {
+  petId: number;
+  serviceType: "VACCINE" | "GROOMING";
+  reservedOn: string;
+  startTime: string;
+  groomerStaffId: number | null;
+  vaccineTypeIds: number[];
+  memo: string | null;
+}
+
+export function getReservations(
+  from: string,
+  to: string,
+  serviceType?: "VACCINE" | "GROOMING",
+  vaccineTypeId?: number,
+): Promise<ReservationLine[]> {
+  const q = new URLSearchParams({ from, to });
+  if (serviceType) q.set("serviceType", serviceType);
+  if (vaccineTypeId) q.set("vaccineTypeId", String(vaccineTypeId));
+  return api.get<ReservationLine[]>(`/api/reservations?${q.toString()}`);
+}
+
+export function createReservation(input: ReservationInput, idempotencyKey: string): Promise<{ reservationId: number; endTime: string }> {
+  return api.post("/api/reservations", input, { idempotencyKey });
+}
+
+export function updateReservation(id: number, input: ReservationInput): Promise<{ reservationId: number; endTime: string }> {
+  return api.patch(`/api/reservations/${id}`, input);
+}
+
+export function cancelReservation(id: number): Promise<{ status: ReservationStatus }> {
+  return api.post(`/api/reservations/${id}/cancel`);
+}
+
+/** 노쇼 표시 → 다음 날 연락 대상 (POL-RSV-010, #436) */
+export function markNoShow(id: number): Promise<{ status: ReservationStatus; nextContactDate: string }> {
+  return api.post(`/api/reservations/${id}/no-show`);
+}

@@ -28,6 +28,18 @@ public final class ContactFakes {
     }
 
     public static class Query implements ContactQuery {
+        /** 노쇼 리스너가 찾을 열린 주기 id (#436) */
+        public final List<Long> noShowSchedules = new ArrayList<>();
+        /** 마지막으로 물은 접종 종류 (노쇼 뒤 종류마다 올리는지 보려고) */
+        public final List<Long> askedNoShowTypes = new ArrayList<>();
+
+        @Override
+        public List<Long> openScheduleIdsOf(long petId, String serviceType, Collection<Long> vaccineTypeIds) {
+            askedNoShowTypes.clear();
+            askedNoShowTypes.addAll(vaccineTypeIds);
+            return noShowSchedules;
+        }
+
         public ContactPanelResponse.Guardian guardian;
         public final List<PanelItem> panelItems = new ArrayList<>();
         public ContactPanelResponse.TodayContact todayContact;

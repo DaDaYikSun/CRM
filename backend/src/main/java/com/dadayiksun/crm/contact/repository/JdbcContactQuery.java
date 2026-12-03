@@ -63,7 +63,8 @@ public class JdbcContactQuery implements ContactQuery {
                   JOIN pet p ON p.pet_id = s.pet_id
                   LEFT JOIN vaccine_type vt ON vt.vaccine_type_id = s.vaccine_type_id
                  WHERE p.guardian_id = :id AND p.status = 'ACTIVE' AND s.status = 'OPEN'
-                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
+                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL
+                    OR (s.contact_state IN ('NONE', 'NO_ANSWER') AND s.next_contact_date IS NOT NULL))  -- 노쇼 뒤 다시 연락 · 그 뒤 전화 안 받음 (#436)
                  ORDER BY p.pet_id, s.due_date, COALESCE(vt.sort_order, 0), s.schedule_id
                 """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), (rs, i) -> new PanelItem(
                 rs.getLong("pet_id"), rs.getString("pet_name"), new ContactPanelResponse.Item(
@@ -189,6 +190,18 @@ public class JdbcContactQuery implements ContactQuery {
     }
 
     @Override
+    public List<Long> openScheduleIdsOf(long petId, String serviceType, Collection<Long> vaccineTypeIds) {
+        if ("VACCINE".equals(serviceType) && vaccineTypeIds.isEmpty()) {
+            return List.of();
+        }
+        String typeFilter = "VACCINE".equals(serviceType) ? " AND vaccine_type_id IN (:types)" : "";
+        return jdbc.queryForList("SELECT schedule_id FROM schedule WHERE pet_id = :petId AND service_type = :service"
+                        + " AND status = 'OPEN'" + typeFilter + " ORDER BY schedule_id",
+                Map.of("petId", petId, "service", serviceType, "types", vaccineTypeIds.isEmpty() ? List.of(-1L) : vaccineTypeIds),
+                Long.class);
+    }
+
+    @Override
     public List<Long> lockOpenScheduleIds(Collection<Long> scheduleIds) {
         if (scheduleIds.isEmpty()) {
             return List.of();
@@ -217,6 +230,8 @@ public class JdbcContactQuery implements ContactQuery {
                 SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until, s.no_answer_count
                   FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
                  WHERE p.guardian_id = :id AND s.status = 'OPEN'
+                   -- 같은 집 일괄 적용은 API 설계 3-6 범위만: 이번 주 일요일까지 또는 누락. 노쇼 뒤 다시 올라온 먼 예정은
+                   -- 그 아이를 직접 고를 때만 남긴다 (PR #466 CodeRabbit 리뷰, API 설계 7장 19번)
                    AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
                  ORDER BY p.pet_id, s.due_date, s.schedule_id
                    FOR UPDATE OF s

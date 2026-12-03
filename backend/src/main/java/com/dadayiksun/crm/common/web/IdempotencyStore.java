@@ -18,7 +18,12 @@ public class IdempotencyStore {
     /** 같은 키를 같은 요청으로 보는 시간. */
     public static final Duration TTL = Duration.ofMinutes(10);
 
-    public record StoredResponse(int status, String contentType, byte[] body) {
+    /** fingerprint: 처음 요청 본문의 지문 (JSON만, 아니면 null). 같은 키에 다른 본문이 오면 거절하려고 (#475) */
+    public record StoredResponse(int status, String contentType, byte[] body, String fingerprint) {
+
+        public StoredResponse(int status, String contentType, byte[] body) {
+            this(status, contentType, body, null);
+        }
     }
 
     /** first가 true면 이 요청이 처리한다. false면 {@link #await}로 처음 요청의 응답을 기다린다. */
