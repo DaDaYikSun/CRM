@@ -1,3 +1,4 @@
+import type { Species } from "./customer";
 // 백오피스 API (ADM, admin) — 관리자만 (API 설계 3-10). 공용 호출 함수 client.ts만 쓴다 (frontend/README.md).
 // #150: 직원 관리 C16. 다른 이슈(초안 25 · 30 · 31 · 32 · 33)가 이 파일에 함수를 더한다.
 import type { PageData, Role } from "@/types/common";
@@ -124,10 +125,13 @@ export interface BreedItem {
   defaultCoatTypeId: number | null;
   sortOrder: number;
   isActive: boolean;
+  /** 동물 종류. 만든 뒤에는 바꾸지 않는다 (#414) */
+  species: Species;
 }
 
-/** PATCH는 보낸 칸만 바꾼다. 기본 털 유형을 비우려면 clearDefaultCoatType: true */
+/** PATCH는 보낸 칸만 바꾼다. 기본 털 유형을 비우려면 clearDefaultCoatType: true. species는 추가(POST)에서만 (#414) */
 export interface BreedInput {
+  species?: Species;
   name?: string;
   defaultCoatTypeId?: number;
   clearDefaultCoatType?: boolean;
@@ -205,6 +209,8 @@ export interface ReportTemplate {
   historyMonths: number | null;
   /** 아래 안내 문구 (300자까지). null이면 없음 */
   footerNote: string | null;
+  /** 병원 공통 진료 · 상담 · 홈케어 안내 (500자까지, #413). null이면 없음 */
+  careNote: string | null;
 }
 
 export function getReportTemplate(): Promise<ReportTemplate> {

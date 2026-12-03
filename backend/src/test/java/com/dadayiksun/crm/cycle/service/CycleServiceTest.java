@@ -65,6 +65,16 @@ class CycleServiceTest {
         }
 
         @Test
+        void 고양이_기타는_접종_예정을_만들지_않는다() {
+            // 접종 규칙 표는 강아지 기준이라 고양이 · 기타는 접종 예정 없음 (#414)
+            source.pets.put(1L, new PetProfile(1, LocalDate.of(2026, 10, 1), true, 70, TODAY, false));
+            service.createInitialSchedules(1);
+
+            assertThat(schedules.findOpen(1, ServiceType.VACCINE, RABIES)).isEmpty();
+            assertThat(schedules.findOpenByPet(1)).isEmpty();
+        }
+
+        @Test
         void 첫_미용을_기록하면_그때부터_다음_미용_예정이_생긴다() {
             source.pets.put(1L, new PetProfile(1, LocalDate.of(2026, 10, 1), true, 70, TODAY));
             service.createInitialSchedules(1);
