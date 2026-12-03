@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelItem } from "@/lib/api/contact";
-import { canSave, defaultNextContactDate, formatPhone, historyPager, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, savedToast, secondDayCopy, todayContactMessage } from "./contactRules";
+import { canSave, defaultNextContactDate, formatPhone, historyPager, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, lastContactLine, panelShortcut, savedToast, secondDayCopy, todayContactMessage } from "./contactRules";
 
 const TODAY = "2026-11-25";
 
@@ -131,5 +131,27 @@ describe("todayContactMessage (정책 4-2 '오늘 이미 연락함', POL-CNT-006
   it("이름 끝 받침과 상관없이 '님이'로 자연스럽다", () => {
     expect(todayContactMessage("오데스크", "09:36")).toBe("오늘 오데스크 님이 09:36에 연락했습니다.");
     expect(todayContactMessage("한실장", "14:50")).toBe("오늘 한실장 님이 14:50에 연락했습니다.");
+  });
+});
+
+describe("지난 연락 요약 · 단축키 (#441)", () => {
+  it("최근 기록 하나와 선호 연락을 한 줄로", () => {
+    expect(lastContactLine({ date: "2026-11-28", summary: "전화 · 본인 · 전화 안 받음" }, "SMS")).toBe(
+      "지난 연락: 11/28 전화 · 본인 · 전화 안 받음 · 문자 선호",
+    );
+    expect(lastContactLine({ date: "2026-12-03", summary: "문자" }, null)).toBe("지난 연락: 12/3 문자");
+    expect(lastContactLine(undefined, "PHONE")).toBeNull();
+  });
+
+  it("숫자는 결과, 결과 버튼의 Enter는 저장, 글 쓰는 칸 · 조합키는 무시", () => {
+    const button = { tag: "BUTTON", resultButton: true };
+    expect(panelShortcut("1", button, false)).toEqual({ result: "BOOKED" });
+    expect(panelShortcut("5", { tag: "DIV", resultButton: false }, false)).toEqual({ result: "WRONG_NUMBER" });
+    expect(panelShortcut("6", button, false)).toBeNull();
+    expect(panelShortcut("Enter", button, false)).toBe("save");
+    expect(panelShortcut("Enter", { tag: "BUTTON", resultButton: false }, false)).toBeNull();
+    expect(panelShortcut("2", { tag: "TEXTAREA", resultButton: false }, false)).toBeNull();
+    expect(panelShortcut("2", { tag: "INPUT", resultButton: false }, false)).toBeNull();
+    expect(panelShortcut("2", button, true)).toBeNull();
   });
 });

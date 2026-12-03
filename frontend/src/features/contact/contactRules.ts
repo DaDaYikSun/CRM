@@ -24,6 +24,7 @@ export const COPY = {
   // [문자 보내기]만 하고 SmsSender가 실패했을 때. 연락 결과를 저장하지 않았으니 '연락 결과는 저장했습니다'를 쓰지 않는다 (K21, #328)
   smsFailed: "연락 기록은 남겼습니다. 문자는 보내지 못했습니다. 문자 보내기 버튼으로 다시 시도해 주세요.", // 정책 4-2 문자 발송 실패 ([문자 보내기]만 했을 때)
   nightWarning: "지금은 밤 9시~아침 8시입니다. 접종·미용 안내 문자는 병원 운영 시간에 보내 주세요.", // 정책 4-2 야간 문자 경고
+  shortcutHint: "숫자 1~5: 모든 항목 결과(왼쪽부터) · Enter: 저장", // 정책 4-4 S-04 결과 버튼 아래 [제안] (FR-CNT-008, #441)
 } as const;
 
 // POL-CNT-007 고정값: 21시~다음 날 8시 (한국 시간)
@@ -127,4 +128,34 @@ export function isContactDirty(results: Results, memo: string, nextDateTouched: 
 /** 지난 연락 [이전] · [다음]. 조회가 실패해도(history 없음) 1쪽이 아니면 [이전]은 남겨 돌아갈 수 있게 한다 (#326) */
 export function historyPager(page: number, history: PageData<unknown> | null): { prev: boolean; next: boolean } {
   return { prev: page > 1, next: !!history && page * history.size < history.total };
+}
+
+/**
+ * 지난 연락 요약 한 줄 (FR-CNT-008, #441, 정책 4-4 [제안]). latest는 지난 연락 1쪽 첫 줄(최근 순).
+ * 예: '지난 연락: 11/28 전화 · 본인 · 전화 안 받음 · 문자 선호'. 기록이 없으면 null
+ */
+export function lastContactLine(
+  latest: { date: string; summary: string } | undefined,
+  preferred: "PHONE" | "SMS" | null,
+): string | null {
+  if (!latest) return null;
+  const day = `${Number(latest.date.slice(5, 7))}/${Number(latest.date.slice(8, 10))}`;
+  const pref = preferred ? ` · ${preferred === "PHONE" ? "전화" : "문자"} 선호` : "";
+  return `지난 연락: ${day} ${latest.summary}${pref}`;
+}
+
+/**
+ * 연락 패널 단축키 (FR-CNT-008, #441). 숫자 1~5는 모든 항목에 그 결과, 결과 버튼에서 Enter는 저장.
+ * 글을 쓰는 칸(메모 · 날짜 · 선택)과 Ctrl · Alt · Meta 조합은 건드리지 않는다
+ */
+export function panelShortcut(
+  key: string,
+  target: { tag: string; resultButton: boolean },
+  modified: boolean,
+): { result: ContactResult } | "save" | null {
+  if (modified || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tag)) return null;
+  const n = Number(key);
+  if (key.length === 1 && n >= 1 && n <= RESULTS.length) return { result: RESULTS[n - 1] };
+  if (key === "Enter" && target.resultButton) return "save";
+  return null;
 }
