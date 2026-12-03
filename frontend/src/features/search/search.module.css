@@ -167,3 +167,15 @@
   min-height: var(--control-height-md);
   padding: 0 var(--spacing-8);
 }
+
+/* 최근 본 아이 제목 · 새 결과를 기다리는 동안 이전 결과를 흐리게 (#442) */
+.recentTitle {
+  margin: 0;
+  padding: var(--spacing-6) var(--spacing-16);
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+}
+
+.pending {
+  opacity: 0.6;
+}

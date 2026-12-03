@@ -290,3 +290,32 @@
 .rainbowPet {
   color: var(--text-muted);
 }
+
+/* 목록 편의 (#440): 거르기 · 오늘 진행 · 다음 보호자 */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-12);
+  padding: var(--spacing-10) var(--spacing-16);
+  border-bottom: 1px solid var(--bg-subtle);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  padding: var(--spacing-10) var(--spacing-16);
+  border-bottom: 1px solid var(--bg-subtle);
+  font-size: var(--font-size-13);
+}
+
+.progress progress {
+  flex: 1;
+  max-width: 240px;
+  accent-color: var(--action-primary);
+}
+
+.nextGuardian {
+  padding: var(--spacing-10) var(--spacing-16);
+  border-bottom: 1px solid var(--bg-subtle);
+}
