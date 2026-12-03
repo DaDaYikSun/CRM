@@ -73,7 +73,9 @@ public class ContactSaveService {
     public record Saved(String contactGroupId, ContactFollowUpService.Outcome followUp) {
     }
 
-    @Transactional
+    // READ COMMITTED: 예약을 함께 잡을 때 잠금을 얻은 뒤의 읽기(주기 상태 · 예약 설정 · 같은 날 예약)가 커밋된 최신 값을 본다.
+    // 예약 쪽 메서드의 격리 수준은 이 트랜잭션에 들어가면 쓰이지 않으므로 여기서 정한다 (PR #487 CodeRabbit 리뷰, #326와 같은 이유)
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Saved save(SaveContactRequest req, long staffId) {
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         if (req.guardianId() == null) {
@@ -137,6 +139,11 @@ public class ContactSaveService {
             // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
             // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래)
             reservations.lockBeforeContact(drafts.stream().map(ReservationCommands.Draft::petId).toList());
+            // 잠금을 기다리는 사이 같은 아이의 방문 저장이 주기를 끝냈을 수 있다: 잠가 읽어 아직 열린 주기만 받는다.
+            // 끝난 주기에 연락 기록과 예약을 잇지 않는다 (PR #487 CodeRabbit 리뷰)
+            if (query.lockOpenScheduleIds(seen).size() != seen.size()) {
+                throwIfAny(List.of(invalid("items")));
+            }
         }
         if (open.values().stream().anyMatch(s -> !s.petActive())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);

@@ -78,7 +78,9 @@ export function staleReservationKeys(
   return groups
     .filter((g) => {
       const v = inputs[g.key];
-      return v !== undefined && v.reservedOn === today && v.startTime !== "" && v.startTime <= nowHhmm;
+      if (v === undefined || v.reservedOn === "" || v.startTime === "") return false;
+      // 패널을 연 채 자정을 넘기면 어제 날짜 칸도 지났다 (PR #487 CodeRabbit 리뷰)
+      return v.reservedOn < today || (v.reservedOn === today && v.startTime <= nowHhmm);
     })
     .map((g) => g.key);
 }

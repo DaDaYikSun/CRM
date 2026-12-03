@@ -93,7 +93,11 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
               <ErrorState onRetry={() => setAttempt((n) => n + 1)} />
             </div>
           ) : items.length > 0 ? (
-            items.map((it) => <SearchResultRow key={it.petId} item={it} compact />)
+            <>
+              {items.map((it) => <SearchResultRow key={it.petId} item={it} compact />)}
+              {/* 서버 미리보기 상한 5건(SearchService.PREVIEW_SIZE)이 차면 더 있을 수 있다: 정책 4-2 '검색 결과 많음' */}
+              {items.length >= 5 && <p className={styles.many}>번호 뒤 4자리를 함께 넣으면 더 빨리 찾을 수 있습니다.</p>}
+            </>
           ) : (
             <div role="status" className={styles.empty}>
               <p className={styles.emptyText}>검색 결과 0건</p>

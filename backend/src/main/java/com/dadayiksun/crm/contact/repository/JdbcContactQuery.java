@@ -202,6 +202,15 @@ public class JdbcContactQuery implements ContactQuery {
     }
 
     @Override
+    public List<Long> lockOpenScheduleIds(Collection<Long> scheduleIds) {
+        if (scheduleIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.queryForList("SELECT schedule_id FROM schedule WHERE schedule_id IN (:ids) AND status = 'OPEN'"
+                + " ORDER BY schedule_id FOR UPDATE", Map.of("ids", scheduleIds), Long.class);
+    }
+
+    @Override
     public List<OpenSchedule> openSchedules(Collection<Long> scheduleIds) {
         if (scheduleIds.isEmpty()) {
             return List.of();

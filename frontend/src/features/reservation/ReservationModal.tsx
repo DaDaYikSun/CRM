@@ -126,7 +126,11 @@ export function ReservationModal({
 
   const set = (patch: Partial<FormValue>) => setValue((v) => ({ ...v, ...patch }));
   // 미용은 털 유형마다 걸리는 시간이 달라 끝 시각 검사는 서버가 한다 (POL-RSV-006). 여기는 한 칸이 들어가는 시각만
-  const minutes = value.serviceType === "VACCINE" ? settings.vaccineMinutes : SLOT_MINUTES;
+  // 미용은 털 유형을 여기서 모르니 가장 짧은 미용 시간으로 거른다. 정확한 끝은 서버가 본다 (POL-RSV-006, PR #487 리뷰)
+  const minutes =
+    value.serviceType === "VACCINE"
+      ? settings.vaccineMinutes
+      : Math.min(...Object.values(settings.groomMinutes), Number.MAX_SAFE_INTEGER) || SLOT_MINUTES;
   const starts = value.reservedOn ? availableStarts(value.reservedOn, today, nowHhmm, settings, minutes) : [];
   // 고칠 때 지금 시각은 지났어도 목록에 남긴다 (그대로 저장하면 서버가 판단)
   const timeOptions = value.startTime && !starts.includes(value.startTime) ? [value.startTime, ...starts] : starts;
@@ -228,8 +232,8 @@ export function ReservationModal({
                   <Button variant="secondary" size="sm" loading={busy} onClick={() => void run(() => cancelReservation(line.reservationId))}>
                     예약 취소
                   </Button>
-                  {/* 날짜가 아직 안 된 예약은 노쇼일 수 없다 (서버도 400, PR #461 신아림 리뷰) */}
-                  {line.reservedOn <= today && (
+                  {/* 시작 + 30분이 지나 '확인 필요'일 때만 노쇼 (서버도 그 전에는 400, POL-RSV-010, PR #461 리뷰) */}
+                  {needsNoShowCheck(line, today, nowHhmm) && (
                     <Button variant="danger" size="sm" loading={busy} onClick={() => void run(() => markNoShow(line.reservationId))}>
                       노쇼
                     </Button>
@@ -297,7 +301,7 @@ export function ReservationModal({
             )}
 
             <div className={styles.grid}>
-              <TextField label="예약 날짜" type="date" required min={today} max={plusMonths(today, BOOKING_MONTHS)}
+              <TextField label="예약 날짜" type="date" required min={line && value.reservedOn === line.reservedOn ? undefined : today} max={plusMonths(today, BOOKING_MONTHS)}
                 value={value.reservedOn} onChange={(reservedOn) => set({ reservedOn, startTime: "" })} />
               <Select label="예약 시간" required placeholder="선택" options={timeOptions.map((s) => ({ value: s, label: s }))}
                 value={value.startTime} onChange={(startTime) => set({ startTime })} disabled={timeOptions.length === 0} />
@@ -311,7 +315,12 @@ export function ReservationModal({
             <div className={styles.actions}>
               <Button type="submit" loading={busy} disabled={!canSave}>저장</Button>
               <Button variant="ghost" type="button" disabled={busy}
-                onClick={() => (mode.kind === "view" ? setEditing(false) : onClose())}>취소</Button>
+                onClick={() => {
+                  if (mode.kind !== "view") return onClose();
+                  // 고치기를 취소하면 고친 값도 버린다: 다시 [고치기]를 눌렀을 때 남아 함께 저장되지 않게 (PR #487 리뷰)
+                  setValue(fromLine(mode.line));
+                  setEditing(false);
+                }}>취소</Button>
             </div>
           </form>
         )}
