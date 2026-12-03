@@ -54,7 +54,7 @@ public class ReservationSettingsReader {
         Arrays.stream(value.split(",")).map(String::trim).filter(s -> !s.isEmpty())
                 .forEach(s -> days.add(Arrays.stream(DayOfWeek.values())
                         // 세 글자와 똑같을 때만: "S"가 SATURDAY로 잡히면 설정 실수가 숨는다 (PR #466 CodeRabbit 리뷰)
-                        .filter(d -> d.name().substring(0, 3).equals(s.toUpperCase()))
+                        .filter(d -> d.name().substring(0, 3).equals(s.toUpperCase(java.util.Locale.ROOT)))
                         .findFirst()
                         .orElseThrow(() -> new IllegalStateException("모르는 요일: " + s))));
         return days;

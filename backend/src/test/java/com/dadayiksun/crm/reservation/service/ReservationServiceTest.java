@@ -139,20 +139,48 @@ class ReservationServiceTest {
     @Test
     void 노쇼는_예약됨만_표시하고_예약한_접종_종류를_담아_이벤트를_내고_다음_날을_돌려준다() {
         LocalDate today = LocalDate.of(2026, 12, 3);
+        // 지금 09:00, 08:00 예약이라 시작 + 30분(08:30)이 지났다
         when(repo.lockById(51L)).thenReturn(Optional.of(new ReservationRepository.Current(51L, 12L, "VACCINE", today,
-                LocalTime.of(10, 0), LocalTime.of(10, 30), null, "BOOKED")));
+                LocalTime.of(8, 0), LocalTime.of(8, 30), null, "BOOKED")));
         when(repo.vaccineTypes(List.of(51L))).thenReturn(List.of(new ReservationRepository.VaccineTypeName(51L, 1L, "종합백신"),
                 new ReservationRepository.VaccineTypeName(51L, 4L, "심장사상충")));
 
         assertThat(service.markNoShow(51L, 3L)).isEqualTo(LocalDate.of(2026, 12, 4)); // 오늘(12/3) + 1
         verify(repo).markNoShow(eq(51L), any(), eq(3L));
         assertThat(published).containsExactly(new com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent(
-                51L, 12L, "VACCINE", List.of(1L, 4L), LocalDate.of(2026, 12, 3), false));
+                51L, 12L, "VACCINE", List.of(1L, 4L), LocalDate.of(2026, 12, 3), false, List.of()));
 
         when(repo.lockById(52L)).thenReturn(Optional.of(new ReservationRepository.Current(52L, 12L, "VACCINE", FRI,
                 LocalTime.of(10, 0), LocalTime.of(10, 30), null, "CANCELED")));
         assertThatThrownBy(() -> service.markNoShow(52L, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_NOT_BOOKED));
+    }
+
+    @Test
+    void 시작_30분이_지나기_전에는_노쇼로_표시할_수_없다() {
+        // 지금 09:00, 08:40 예약은 09:10이 되어야 노쇼 (POL-RSV-010, PR #461 CodeRabbit 리뷰)
+        when(repo.lockById(55L)).thenReturn(Optional.of(new ReservationRepository.Current(55L, 12L, "GROOMING",
+                LocalDate.of(2026, 12, 3), LocalTime.of(8, 40), LocalTime.of(9, 40), 5L, "BOOKED")));
+        assertThatThrownBy(() -> service.markNoShow(55L, 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+    }
+
+    @Test
+    void 접종은_종류마다_다시_잡혔는지_보고_모두_잡혔으면_다음_연락일이_없다() {
+        LocalDate today = LocalDate.of(2026, 12, 3);
+        when(repo.lockById(56L)).thenReturn(Optional.of(new ReservationRepository.Current(56L, 12L, "VACCINE", today,
+                LocalTime.of(8, 0), LocalTime.of(8, 30), null, "BOOKED")));
+        when(repo.vaccineTypes(List.of(56L))).thenReturn(List.of(new ReservationRepository.VaccineTypeName(56L, 1L, "종합백신"),
+                new ReservationRepository.VaccineTypeName(56L, 4L, "심장사상충")));
+        when(repo.bookedVaccineTypesFrom(12L, today, 56L)).thenReturn(Set.of(4L, 9L));
+
+        assertThat(service.markNoShow(56L, 3L)).isEqualTo(today.plusDays(1)); // 1은 아직 안 잡힘
+        assertThat(((com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent) published.get(0))
+                .rebookedVaccineTypeIds()).containsExactly(4L);
+
+        published.clear();
+        when(repo.bookedVaccineTypesFrom(12L, today, 56L)).thenReturn(Set.of(1L, 4L));
+        assertThat(service.markNoShow(56L, 3L)).isNull();
     }
 
     @Test
@@ -170,10 +198,11 @@ class ReservationServiceTest {
     void 같은_서비스로_다시_잡힌_예약이_있으면_노쇼_이벤트에_알리고_아이_행부터_잠근다() {
         LocalDate today = LocalDate.of(2026, 12, 3);
         when(repo.lockById(54L)).thenReturn(Optional.of(new ReservationRepository.Current(54L, 12L, "GROOMING", today,
-                LocalTime.of(10, 0), LocalTime.of(11, 0), 5L, "BOOKED")));
+                LocalTime.of(8, 0), LocalTime.of(9, 0), 5L, "BOOKED")));
         when(repo.hasOtherBooked(12L, "GROOMING", today, 54L)).thenReturn(true);
 
-        service.markNoShow(54L, 3L);
+        // 다시 올리는 주기가 없으니 다음 연락일은 없다 (PR #461 · #481 리뷰)
+        assertThat(service.markNoShow(54L, 3L)).isNull();
 
         assertThat(published).singleElement().satisfies(e -> assertThat(
                 ((com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent) e).stillBooked()).isTrue());
