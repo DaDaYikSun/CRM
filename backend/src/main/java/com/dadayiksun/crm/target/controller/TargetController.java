@@ -21,9 +21,6 @@ import com.dadayiksun.crm.target.service.TargetQueryService;
 @RequestMapping("/api/targets")
 public class TargetController {
 
-    /** 고객관리 목록은 한 쪽에 10개 (2026-12-02 류다연 결정, #463) */
-    static final int PAGE_SIZE = 10;
-
     private final TargetQueryService service;
 
     public TargetController(TargetQueryService service) {
@@ -33,7 +30,7 @@ public class TargetController {
     @GetMapping
     public ApiResponse<PageResponse<TargetLineResponse>> list(@RequestParam(required = false) String tab,
                                                              @RequestParam(required = false) String page) {
-        return ApiResponse.of(service.list(TargetTab.parse(tab), PageQuery.parse(page).withSize(PAGE_SIZE)));
+        return ApiResponse.of(service.list(TargetTab.parse(tab), PageQuery.parse(page).withSize(PageQuery.CUSTOMER_LIST_SIZE)));
     }
 
     @GetMapping("/summary")

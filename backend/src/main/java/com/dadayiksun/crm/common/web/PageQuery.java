@@ -19,6 +19,8 @@ import java.util.List;
 public record PageQuery(int page, int size) {
 
     public static final int SIZE = 20;
+    /** 고객관리 목록(연락 대상 탭 · 전체 탭)의 한 쪽 크기 (NFR-PERF-002, 2026-12-02 류다연 결정 #463, 고정값) */
+    public static final int CUSTOMER_LIST_SIZE = 10;
 
     public PageQuery(int page) {
         this(page, SIZE);

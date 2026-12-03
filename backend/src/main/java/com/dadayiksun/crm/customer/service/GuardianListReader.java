@@ -23,9 +23,6 @@ import com.dadayiksun.crm.customer.dto.GuardianListLine;
 @Service
 public class GuardianListReader {
 
-    /** 고객관리 목록은 한 쪽에 10개 (#463) */
-    public static final int PAGE_SIZE = 10;
-
     private final NamedParameterJdbcTemplate jdbc;
 
     public GuardianListReader(NamedParameterJdbcTemplate jdbc) {
@@ -34,7 +31,7 @@ public class GuardianListReader {
 
     @Transactional(readOnly = true)
     public PageResponse<GuardianListLine> list(PageQuery requested) {
-        PageQuery q = requested.withSize(PAGE_SIZE);
+        PageQuery q = requested.withSize(PageQuery.CUSTOMER_LIST_SIZE);
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM guardian", Map.of(), Long.class);
         long count = total == null ? 0 : total;
         if (q.isBeyond(count)) {
