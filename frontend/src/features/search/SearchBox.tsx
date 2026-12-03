@@ -24,23 +24,30 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
   // 마지막으로 받은 결과와 그 검색어. 새 결과를 기다리는 동안 흐리게 남겨 둔다 (#442). 빈 결과 문구도 그 검색어로 쓴다
   const [result, setResult] = useState<{ q: string; items: SearchItem[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(false); // 최신 검색어의 응답을 기다리는 중 (요청 기준, 검색어 비교 아님)
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (!q.trim()) return;
+    if (!q.trim()) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     let stale = false;
     const timer = setTimeout(() => {
       searchPreview(q)
         .then((r) => {
           if (stale) return;
           setResult({ q: q.trim(), items: r });
+          setLoading(false);
           setFailed(false);
         })
         .catch(() => {
           if (stale) return;
           setResult(null);
+          setLoading(false);
           setFailed(true);
         });
     }, DEBOUNCE_MS);
@@ -66,7 +73,7 @@ export function SearchBox({ canRegister }: { canRegister: boolean }) {
 
   const query = q.trim();
   const show = open && query !== "" && (failed || result !== null);
-  const pending = result !== null && result.q !== query;
+  const pending = loading && result !== null;
   const recent = open && query === "" ? getRecentPets() : [];
   const items = result?.items ?? [];
   const shownQ = result?.q ?? query;
