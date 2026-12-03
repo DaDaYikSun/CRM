@@ -30,6 +30,11 @@ import styles from "./reservation.module.css";
 // 화면 이름 · 칸 이름만 쓰고, 안내 문장은 화면 설계 뒤 정책 4-4에 들어오면 더한다 (정책 2-10 머리).
 type View = "DAY" | "WEEK";
 
+/** 일간 줄: 지금 설정의 30분 칸 + 그 밖에서 시작하는 그날 예약의 시각, 시간순 */
+function daySlots(slots: string[], dayLines: ReservationLine[]): string[] {
+  return [...new Set([...slots, ...dayLines.map((r) => r.startTime)])].sort();
+}
+
 /** 예약 없는 날: 정책 4장 표에 없는 빈 상태라 POL-ERR-008 공통 문구 */
 const EMPTY_DAY = "아직 기록이 없습니다.";
 
@@ -121,7 +126,9 @@ export function ReservationScreen({ role }: { role: Role }) {
           <h2 className={styles.dayTitle}>{dayLabel(date)}</h2>
           {/* 30분 칸마다 한 줄, 그 칸에 시작하는 예약을 둔다 (POL-RSV-005) */}
           <ol className={styles.slots}>
-            {slotStarts(settings, SLOT_MINUTES).map((slot) => {
+            {/* 지금 설정의 칸에 더해, 영업시간을 바꾸기 전에 잡혀 지금 칸 밖에서 시작하는 예약도 그 시각 줄로 보인다
+                (이미 잡힌 예약은 그대로, POL-RSV-006 · 007, PR #481 · #487 리뷰). 빈 칸 버튼은 지금 예약할 수 있는 칸에만 */}
+            {daySlots(slotStarts(settings, SLOT_MINUTES), days.get(date) ?? []).map((slot) => {
               const here = (days.get(date) ?? []).filter((r) => r.startTime === slot);
               return (
                 <li key={slot} className={styles.slot}>

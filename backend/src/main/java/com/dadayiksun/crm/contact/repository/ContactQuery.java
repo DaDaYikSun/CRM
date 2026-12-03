@@ -36,6 +36,9 @@ public interface ContactQuery {
     /** 진행 중(OPEN)인 예정만 돌려준다. 없거나 끝난 예정은 빠진다 */
     List<OpenSchedule> openSchedules(Collection<Long> scheduleIds);
 
+    /** 아직 열린(OPEN) 주기 id를 잠가 읽는다 (FOR UPDATE). 예약을 함께 잡는 연락 저장이 잠금 뒤 다시 확인할 때 */
+    List<Long> lockOpenScheduleIds(Collection<Long> scheduleIds);
+
     /**
      * 노쇼 → 다음 날 연락 대상 (#436, POL-RSV-010): 그 아이 · 서비스의 열린(OPEN) 주기 id.
      * 접종이면 vaccineTypeIds에 든 종류만 (예약한 종류). 미용이면 vaccineTypeIds는 비어 있다

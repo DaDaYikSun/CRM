@@ -72,6 +72,25 @@ class ContactSaveServiceTest {
     }
 
     @Test
+    void 잠금을_기다리는_사이_주기가_끝났으면_400이고_연락도_예약도_저장하지_않는다() {
+        // 같은 아이의 방문 저장이 먼저 주기를 끝낸 경우 (PR #487 CodeRabbit 리뷰)
+        query.open.clear();
+        query.open.addAll(List.of(new OpenSchedule(101, 12, GUARDIAN, true, "VACCINE", 1L),
+                new OpenSchedule(102, 12, GUARDIAN, true, "VACCINE", 4L)));
+        query.closedAfterLock.add(102L);
+        SaveContactRequest req = new SaveContactRequest(GUARDIAN, "PHONE", "SELF", null, null,
+                List.of(new SaveContactRequest.Item(101L, "BOOKED"), new SaveContactRequest.Item(102L, "BOOKED")), false,
+                List.of(new SaveContactRequest.Reservation(12L, "VACCINE", List.of(101L, 102L), LocalDate.of(2026, 12, 9),
+                        LocalTime.of(10, 0), null, null)));
+
+        assertThatThrownBy(() -> service.save(req, STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields())
+                        .extracting(ErrorResponse.FieldError::field).containsExactly("items"));
+        assertThat(logs.rows).isEmpty();
+        assertThat(reserved).isEmpty();
+    }
+
+    @Test
     void 예약함이_아닌_항목으로_예약을_잡으면_400이고_연락도_저장하지_않는다() {
         query.open.clear();
         query.open.add(new OpenSchedule(103, 13, GUARDIAN, true, "GROOMING", null));
