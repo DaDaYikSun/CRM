@@ -112,9 +112,10 @@ export function ContactPanel({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  // 같은 내용으로 다시 보낼 때만 같은 키를 쓴다. 응답을 못 받은 뒤 예약 시간 등을 바꿔 보내면 새 키라 서버가 옛 응답을 돌려주며
-  // 바뀐 내용을 버리지 않는다 (VisitRecordModal과 같은 방식, PR #459 CodeRabbit 리뷰, K15)
-  const lastSent = useRef<{ body: string; key: string } | null>(null);
+  // 저장 키는 저장이 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 입력을 고쳐 다시 보내면 서버가 같은 키 · 다른 본문으로 보고
+  // 409 IDEMPOTENCY_BODY_CHANGED를 준다: 처음 저장이 이미 됐으니 새로 불러와 보여 준다. 본문마다 새 키를 쓰면 연락이 두 번
+  // 저장되고, 처음 응답을 그대로 받으면 고친 내용이 빠진 채 성공으로 보였다 (#475, PR #459 · #465 CodeRabbit 리뷰)
+  const saveKey = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   // [문자 보내기]는 결과 저장과 따로인 요청이라 키도 따로 (K15)
   const [smsKey, setSmsKey] = useState(newIdempotencyKey);
@@ -270,26 +271,33 @@ export function ContactPanel({
           // 스위치가 꺼져 있으면 칸 자체가 없어 본문이 지금과 같다 (#434)
           ...(booked.length > 0 ? { reservations: toReservationDrafts(booked, reservationInputs) } : {}),
       };
-      const body = JSON.stringify(input);
-      const key = lastSent.current?.body === body ? lastSent.current.key : newIdempotencyKey();
-      lastSent.current = { body, key };
-      const saved = await saveContact(input, key);
+      saveKey.current ??= newIdempotencyKey();
+      const saved = await saveContact(input, saveKey.current);
       setToast(savedToast(saved.followUp));
-      lastSent.current = null;
-      setResults({});
-      setReservationInputs({});
-      setApplyToHousehold(false);
-      setNextDate("");
-      setNextDateTouched(false);
-      setMemo("");
-      setReload((n) => n + 1);
-      onSaved();
+      clearAfterSave();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
+        // 처음 저장이 이미 끝났다: 입력을 비우고 새로 불러오면 '오늘 이미 연락함'과 지난 연락에 저장된 내용이 보인다
+        clearAfterSave();
+        return;
+      }
       // 자동으로 다시 보내지 않고 입력을 둔다 (POL-ERR-002). 4xx는 서버 문구(입력 확인 · 무지개다리 등)
       setSaveError(e instanceof ApiError && e.status >= 400 && e.status < 500 ? e.message : SAVE_FAILED_MESSAGE);
     } finally {
       setSaving(false);
     }
+  }
+
+  function clearAfterSave() {
+    saveKey.current = null;
+    setResults({});
+    setReservationInputs({});
+    setApplyToHousehold(false);
+    setNextDate("");
+    setNextDateTouched(false);
+    setMemo("");
+    setReload((n) => n + 1);
+    onSaved();
   }
 
   const g = panel?.guardian;
@@ -437,7 +445,7 @@ export function ContactPanel({
                 label="같은 집 다른 아이에게도 같은 결과 적용"
                 checked={applyToHousehold}
                 disabled={saving || householdResult(items, results) === null} // 저장 중에는 고정 (PR #310 리뷰)
-                onChange={setApplyToHousehold} // 본문이 바뀌므로 저장 키도 새로 정해진다 (lastSent)
+                onChange={setApplyToHousehold}
               />
 
               {saveError && <Notice tone="danger">{saveError}</Notice>}
