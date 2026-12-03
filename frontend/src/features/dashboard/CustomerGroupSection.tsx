@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { getCustomerGroups, type CustomerGroups } from "@/lib/api/dashboard";
 import { loadFailure, type Failure } from "@/lib/api/failure";
 import { CUSTOMER_GROUP_COPY as COPY, groupFigures, riskMoreNote } from "./customerGroups";
+import { METRICS_COPY } from "./metrics";
 import styles from "./dashboard.module.css";
 
 // S-02 고객 그룹 · 누락 위험 아이 (FR-DASH-006, #332). 읽기만 한다: 연락은 S-03 · S-04에서 남긴다.
@@ -53,7 +54,9 @@ export function CustomerGroupSection() {
           }
         />
       ) : data === null ? (
-        <div aria-busy="true" />
+        <p className={styles.status} role="status" aria-busy="true">
+          {METRICS_COPY.loading}
+        </p>
       ) : (
         <>
           <ul className={styles.groupList}>

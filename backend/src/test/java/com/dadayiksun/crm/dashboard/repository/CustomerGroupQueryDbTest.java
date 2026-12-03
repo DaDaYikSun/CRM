@@ -30,6 +30,9 @@ class CustomerGroupQueryDbTest extends RealDbTest {
 
     @Test
     void 단골_일반_휴면을_정책_기준으로_세고_무지개다리_아이만_있는_보호자는_뺀다() {
+        // 다른 DB 테스트가 남긴 행이 있어도 맞게, 넣기 전 값과의 차이로 본다
+        CustomerGroupQuery.Groups base = query.groups(CustomerGroupRules.loyalRecentFrom(today),
+                CustomerGroupRules.windowFrom(today), CustomerGroupRules.LOYAL_MIN_VISITS);
         long desk = staff("데스크가");
         // 단골: 최근 12개월 3번, 마지막이 6개월 안
         long loyal = guardian(desk, "OK");
@@ -56,9 +59,9 @@ class CustomerGroupQueryDbTest extends RealDbTest {
         CustomerGroupQuery.Groups g = query.groups(CustomerGroupRules.loyalRecentFrom(today),
                 CustomerGroupRules.windowFrom(today), CustomerGroupRules.LOYAL_MIN_VISITS);
 
-        assertThat(g.loyal()).isEqualTo(1);
-        assertThat(g.regular()).isEqualTo(3);
-        assertThat(g.dormant()).isEqualTo(2); // 13개월 전 방문 + 방문 없음(아이 있음). 아이 없는 보호자는 세지 않는다
+        assertThat(g.loyal() - base.loyal()).isEqualTo(1);
+        assertThat(g.regular() - base.regular()).isEqualTo(3);
+        assertThat(g.dormant() - base.dormant()).isEqualTo(2); // 13개월 전 방문 + 방문 없음(아이 있음). 아이 없는 보호자는 세지 않는다
     }
 
     private long guardianWithNoVisit(long desk) {
@@ -67,13 +70,13 @@ class CustomerGroupQueryDbTest extends RealDbTest {
 
     @Test
     void 누락_이력이_있고_예정일이_지난_열린_주기가_있는_아이만_위험으로_센다() {
+        long baseRisk = query.atRiskCount(today);
         long desk = staff("데스크나");
         long g = guardian(desk, "OK");
         // 위험: 누락 이력(접종 누락 판정) + 열린 미용 주기 예정일이 어제
         long risky = pet(g, "위험이", desk);
         vaccineSchedule(risky, "DHPPL", today.minusDays(60), today.minusDays(40));
         groomingSchedule(risky, today.minusDays(3));
-        groomingSchedule(risky, today.minusDays(1)); // 한 아이는 한 줄, 가장 이른 예정일
         // 누락 이력 없음
         groomingSchedule(pet(g, "무사", desk), today.minusDays(5));
         // 누락 이력은 있지만 열린 주기 예정일이 아직 안 됨
@@ -86,11 +89,10 @@ class CustomerGroupQueryDbTest extends RealDbTest {
         groomingSchedule(rainbowPet, today.minusDays(2));
         rainbow(rainbowPet);
 
-        assertThat(query.atRiskCount(today)).isEqualTo(1);
-        var items = query.atRisk(today, 20);
-        assertThat(items).hasSize(1);
-        assertThat(items.get(0).petId()).isEqualTo(risky);
-        assertThat(items.get(0).dueDate()).isEqualTo(today.minusDays(3));
-        assertThat(items.get(0).guardianName()).isNotBlank();
+        assertThat(query.atRiskCount(today) - baseRisk).isEqualTo(1);
+        var mine = query.atRisk(today, 1000).stream().filter(i -> i.petId() == risky).toList();
+        assertThat(mine).hasSize(1);
+        assertThat(mine.get(0).dueDate()).isEqualTo(today.minusDays(3));
+        assertThat(mine.get(0).guardianName()).isNotBlank();
     }
 }

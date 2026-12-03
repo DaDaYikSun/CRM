@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missedGuide, pagerSummary, prevPage, processedDetail, tagText } from "./lineInfo";
+import { missedGuide, pagerSummary, prevPage, processedDetail, tagText, nextGuardian } from "./lineInfo";
 
 describe("tagText (주의 태그 글자, FR-TGT-004)", () => {
   it("태그 이름은 보호자 상세와 같은 글자", () => {
@@ -51,5 +51,20 @@ describe("missedGuide (누락 탭 기준 안내, #415)", () => {
       "예정일에서 누락 기준이 지나도록 그 서비스로 오지 않은 아이입니다. 누락 기준은 지금 14일이고, 기준을 바꾸기 전에 잡힌 예정은 그때 기준으로 봅니다. 매일 0시에 판정합니다.",
     );
     expect(missedGuide(21)).toContain("지금 21일");
+  });
+});
+
+describe("nextGuardian (#440)", () => {
+  const line = (guardianId: number, done = false) => ({
+    guardianId,
+    guardianName: `보호자${guardianId}`,
+    processedToday: done ? { staffName: "데스크", time: "10:00", result: null } : null,
+  });
+  it("저장한 줄 다음의 처리 안 한 보호자, 끝이면 앞에서부터", () => {
+    expect(nextGuardian([line(1), line(2, true), line(3)], 1)).toEqual({ guardianId: 3, guardianName: "보호자3" });
+    expect(nextGuardian([line(1), line(2), line(3)], 3)).toEqual({ guardianId: 1, guardianName: "보호자1" });
+  });
+  it("다 처리했으면 없다", () => {
+    expect(nextGuardian([line(1), line(2, true)], 1)).toBeNull();
   });
 });
