@@ -17,6 +17,8 @@ import {
   type CoatTypeInput,
   type CoatTypeItem,
 } from "@/lib/api/admin";
+import type { Species } from "@/lib/api/customer";
+import { SPECIES_LABEL } from "@/features/customer/register/registerRules";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { useSave } from "@/lib/hooks/useSave";
 import { changedFields, mergeDrafts } from "./mergeDrafts";
@@ -73,7 +75,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
 
   const [breedDrafts, setBreedDrafts] = useState<Record<number, RowDraft>>({});
   const [coatDrafts, setCoatDrafts] = useState<Record<number, RowDraft>>({});
-  const [newBreed, setNewBreed] = useState({ name: "", coat: "" });
+  const [newBreed, setNewBreed] = useState<{ name: string; coat: string; species: Species }>({ name: "", coat: "", species: "DOG" });
   const [toast, setToast] = useState<string | null>(null);
   const breedSave = useSave();
   const coatSave = useSave();
@@ -131,11 +133,11 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
 
   async function addBreed(event: FormEvent) {
     event.preventDefault();
-    const input: BreedInput = { name: newBreed.name.trim(), ...(newBreed.coat ? { defaultCoatTypeId: Number(newBreed.coat) } : {}) };
+    const input: BreedInput = { species: newBreed.species, name: newBreed.name.trim(), ...(newBreed.coat ? { defaultCoatTypeId: Number(newBreed.coat) } : {}) };
     if (!input.name) return;
     const created = await breedSave.save((key) => createBreed(input, { idempotencyKey: key }), input);
     if (created) {
-      setNewBreed({ name: "", coat: "" });
+      setNewBreed((n) => ({ name: "", coat: "", species: n.species }));
       setToast(savedToast(created));
       breedQuery.retry();
     }
@@ -205,6 +207,7 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
         <table className={styles.table}>
           <thead>
             <tr>
+              <th scope="col">동물 종류</th>
               <th scope="col">이름</th>
               <th scope="col">기본 털 유형</th>
               <th scope="col">순서</th>
@@ -221,6 +224,8 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
               const changed = !same(d, breedDraft(b));
               return (
                 <tr key={b.breedId}>
+                  {/* 동물 종류는 만든 뒤 바꾸지 않는다 (#414) */}
+                  <td>{SPECIES_LABEL[b.species]}</td>
                   <td>
                     <input className={styles.text} aria-label={`${b.name} 이름`} maxLength={50} value={d.name}
                       disabled={breedSave.saving} onChange={(e) => editRow(setBreedDrafts, b.breedId, { name: e.target.value })} />
@@ -253,6 +258,12 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
         </table>
       </div>
       <form className={styles.addRow} onSubmit={(e) => void addBreed(e)}>
+        <select className={styles.text} aria-label="새 품종 동물 종류" value={newBreed.species} disabled={breedSave.saving}
+          onChange={(e) => setNewBreed((n) => ({ ...n, species: e.target.value as Species }))}>
+          {(Object.keys(SPECIES_LABEL) as Species[]).map((sp) => (
+            <option key={sp} value={sp}>{SPECIES_LABEL[sp]}</option>
+          ))}
+        </select>
         <input className={styles.text} aria-label="새 품종 이름" placeholder="새 품종 이름" maxLength={50} value={newBreed.name}
           disabled={breedSave.saving} onChange={(e) => setNewBreed((n) => ({ ...n, name: e.target.value }))} />
         <select className={styles.text} aria-label="새 품종 기본 털 유형" value={newBreed.coat} disabled={breedSave.saving}

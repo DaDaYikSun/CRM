@@ -76,6 +76,7 @@ CREATE TABLE report_template (
   show_guidance       TINYINT(1)    NOT NULL DEFAULT 1 COMMENT '병원에서 드린 안내 (연락 기록 요약)',
   history_months      SMALLINT      NULL DEFAULT 12 COMMENT '지난 이력 기간(개월), NULL = 전체',
   footer_text         VARCHAR(300)  NULL DEFAULT '진료 내용은 이 요약에 담지 않습니다. 예정일은 아이의 기록으로 계산한 날짜입니다.' COMMENT '아래 안내 문구 [T5, POL-RPT-001]',
+  care_note           VARCHAR(500)  NULL COMMENT '병원 공통 진료 · 상담 · 홈케어 안내 (V9, #413)',
   updated_by          BIGINT        NULL,
   updated_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (report_template_id),
@@ -109,7 +110,7 @@ CREATE TABLE coat_type (
 
 CREATE TABLE breed (
   breed_id              BIGINT       NOT NULL AUTO_INCREMENT,
-  species               ENUM('DOG')  NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [POL-REG-003]',
+  species               ENUM('DOG','CAT','OTHER') NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [POL-REG-003, V10 #414]',
   name                  VARCHAR(50)  NOT NULL COMMENT '품종 이름',
   default_coat_type_id  BIGINT       NULL COMMENT '품종을 고르면 미리 골라 둘 털 유형',
   sort_order            INT          NOT NULL DEFAULT 0,
@@ -212,7 +213,8 @@ CREATE TABLE pet (
   guardian_id             BIGINT         NOT NULL,
   name                    VARCHAR(30)    NOT NULL COMMENT '아이 이름',
   name_chosung            VARCHAR(30)    NOT NULL COMMENT '이름 초성',
-  species                 ENUM('DOG')    NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [NFR-EXT-002]',
+  species                 ENUM('DOG','CAT','OTHER') NOT NULL DEFAULT 'DOG' COMMENT '동물 종류 [NFR-EXT-002, V10 #414]',
+  species_other           VARCHAR(20)    NULL COMMENT '기타일 때 동물 이름 [V10 #414]',
   breed_id                BIGINT         NOT NULL,
   coat_type_id            BIGINT         NOT NULL,
   birth_date              DATE           NOT NULL COMMENT '생년월일 (추정이면 오늘 - 대략 나이)',

@@ -193,7 +193,8 @@ public class CycleService {
             List<LocalDate> doses = source.visitDates(pet.petId(), ServiceType.VACCINE, typeId);
             // 선택 접종은 그 종류의 접종 기록이 있는 아이만 예정한다 (#204, 접종 규칙 표 2장 8번).
             // 기록이 없으면 예정일 없음: 새로 열지 않고, 다시 계산이면 아직 오지 않은 열린 주기를 VOID한다
-            Optional<LocalDate> due = selective.contains(typeId) && doses.isEmpty()
+            // 고양이 · 기타는 접종 예정을 만들지 않는다: 새로 열지 않고, 다시 계산이면 아직 오지 않은 열린 주기를 VOID (#414)
+            Optional<LocalDate> due = !pet.vaccinePlanned() || selective.contains(typeId) && doses.isEmpty()
                     ? Optional.empty()
                     : SchedulePlanner.nextVaccineDue(pet, e.getValue(), doses);
             apply(pet.petId(), ServiceType.VACCINE, typeId, due, threshold, today, recalc, openerOf(visit, ServiceType.VACCINE, typeId));

@@ -56,7 +56,7 @@ public class PetDetailReader {
                 : new PetDetail.GroomInterval(((Number) groom.get("groom_interval_days")).intValue(),
                         String.valueOf(groom.get("groom_interval_basis")));
         String phone = g.getPhone();
-        var pet = new PetDetail.PetBlock(p.getPetId(), p.getName(), "DOG", p.getStatus().name(),
+        var pet = new PetDetail.PetBlock(p.getPetId(), p.getName(), p.getSpecies(), p.getSpeciesOther(), p.getStatus().name(),
                 new PetDetail.Named(p.getBreedId(), breed), new PetDetail.Named(p.getCoatTypeId(), coat),
                 p.getBirthDate(), p.isBirthDateEstimated(), p.getRegistrationNo(),
                 PetPhotoService.urlOf(p.getPetId(), p.getPhotoUrl()), p.getHasPetInsurance(), p.getWeightKg(),

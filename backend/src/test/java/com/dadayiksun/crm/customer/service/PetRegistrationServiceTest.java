@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -70,7 +71,7 @@ class PetRegistrationServiceTest {
             ReflectionTestUtils.setField(p, "petId", ids.incrementAndGet());
             return p;
         });
-        when(options.isSelectableBreed(anyLong())).thenReturn(true);
+        when(options.isSelectableBreed(anyLong(), anyString())).thenReturn(true);
         when(options.isSelectableCoatType(anyLong())).thenReturn(true);
     }
 
@@ -79,7 +80,7 @@ class PetRegistrationServiceTest {
     }
 
     private static PetInput pet(LocalDate birthDate, PetInput.ApproxAge approx) {
-        return new PetInput("보리", birthDate, approx, 1L, 3L);
+        return new PetInput("보리", birthDate, approx, 1L, 3L, null, null);
     }
 
     @Test
@@ -137,7 +138,7 @@ class PetRegistrationServiceTest {
 
     @Test
     void 선택지에_없는_품종_털_유형_ID는_400이고_저장하지_않는다() {
-        when(options.isSelectableBreed(anyLong())).thenReturn(false);
+        when(options.isSelectableBreed(anyLong(), anyString())).thenReturn(false);
         when(options.isSelectableCoatType(anyLong())).thenReturn(false);
 
         assertThatThrownBy(() -> service.registerGuardian(
@@ -176,6 +177,28 @@ class PetRegistrationServiceTest {
         service.registerGuardian(request("010 0000 0000", null, null, pet(LocalDate.of(2024, 1, 1), null)));
         verify(guardians, org.mockito.Mockito.times(2)).save(any(Guardian.class));
         verify(guardians, never()).findByPhoneOrderByGuardianIdAsc(any());
+    }
+
+    @Test
+    void 기타는_동물_이름이_필요하고_고양이는_고양이_품종으로_저장한다() {
+        when(guardians.existsById(7L)).thenReturn(true);
+        PetInput otherNoName = new PetInput("보리", LocalDate.of(2023, 5, 2), null, 1L, 3L, "OTHER", "  ");
+        assertThatThrownBy(() -> service.addPet(7L, otherNoName))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields())
+                        .extracting(ErrorResponse.FieldError::field).containsExactly("pet.speciesOther"));
+        PetInput bird = new PetInput("보리", LocalDate.of(2023, 5, 2), null, 1L, 3L, "BIRD", null);
+        assertThatThrownBy(() -> service.addPet(7L, bird))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields())
+                        .extracting(ErrorResponse.FieldError::field).containsExactly("pet.species"));
+        verify(pets, never()).save(any());
+
+        // 기타가 아니면 동물 이름은 길이도 보지 않고 저장하지 않는다 (21자 넘어도 통과, PR #447 리뷰)
+        service.addPet(7L, new PetInput("나비", LocalDate.of(2023, 5, 2), null, 1L, 3L, "CAT", "무".repeat(25)));
+        verify(options).isSelectableBreed(1L, "CAT");
+        ArgumentCaptor<Pet> p = ArgumentCaptor.forClass(Pet.class);
+        verify(pets).save(p.capture());
+        assertThat(p.getValue().getSpecies()).isEqualTo("CAT");
+        assertThat(p.getValue().getSpeciesOther()).isNull(); // 기타가 아니면 동물 이름을 저장하지 않는다
     }
 
     @Test

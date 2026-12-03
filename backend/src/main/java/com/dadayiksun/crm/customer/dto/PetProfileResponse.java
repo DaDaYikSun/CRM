@@ -9,7 +9,7 @@ import java.time.LocalDate;
  */
 public record PetProfileResponse(PetBlock pet) {
 
-    public record PetBlock(Long petId, String name, String species, String status, Named breed, Named coatType,
+    public record PetBlock(Long petId, String name, String species, String speciesOther, String status, Named breed, Named coatType,
             LocalDate birthDate, boolean birthDateEstimated, String registrationNo, String photoUrl,
             Boolean hasPetInsurance, BigDecimal weightKg, LocalDate contactHoldUntil) {
     }

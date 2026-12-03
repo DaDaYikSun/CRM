@@ -21,6 +21,7 @@ import {
   VISIT_COPY,
 } from "./visitRules";
 import styles from "./visit.module.css";
+import { PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 
 // CMP VisitRecordModal (S-09, FR-VIS-001 · 002, 화면 설계 SCR-S09). S-07 · S-11 위에 연다.
 // 미용사는 접종 구분이 꺼진다 (서버도 403, T3). 데려온 사람 번호(FR-VIS-004)는 #178: 보호자 정보는 바꾸지 않는다.
@@ -165,6 +166,7 @@ export function VisitRecordModal({
           type="tel"
           value={broughtBy}
           maxLength={13}
+          placeholder={PHONE_PLACEHOLDER}
           autoComplete="off"
           error={isBroughtByValid(broughtBy) ? undefined : VISIT_COPY.valueCheck}
           onChange={setBroughtBy}
