@@ -78,6 +78,18 @@ class IdempotencyFilterTest {
     }
 
     @Test
+    void multipart의_boundary에_json이_들어_있어도_JSON으로_보지_않는다() {
+        MockHttpServletRequest upload = new MockHttpServletRequest("POST", "/api/pets/1/photo");
+        upload.setContentType("multipart/form-data; boundary=json-boundary");
+        assertThat(IdempotencyFilter.isJson(upload)).isFalse();
+        MockHttpServletRequest json = new MockHttpServletRequest("POST", "/api/contacts");
+        json.setContentType("application/json;charset=UTF-8");
+        assertThat(IdempotencyFilter.isJson(json)).isTrue();
+        json.setContentType("application/merge-patch+json");
+        assertThat(IdempotencyFilter.isJson(json)).isTrue();
+    }
+
+    @Test
     void 처리하는_쪽은_읽은_본문을_그대로_받는다() throws Exception {
         chain = (req, res) -> {
             handled.incrementAndGet();

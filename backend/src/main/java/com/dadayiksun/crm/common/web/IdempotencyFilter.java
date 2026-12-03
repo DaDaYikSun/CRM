@@ -90,7 +90,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String storeKey = scope(request) + "|" + request.getMethod() + "|" + request.getRequestURI()
                 + "|" + request.getHeader(HEADER).trim();
         String fingerprint = null;
-        if (isJson(request)) {
+        if (isJson(request) && fitsFingerprint(request)) {
             byte[] body = request.getInputStream().readAllBytes();
             fingerprint = sha256(body);
             request = new CachedBody(request, body);
@@ -148,9 +148,31 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         replay(stored, response);
     }
 
-    private static boolean isJson(HttpServletRequest request) {
+    /** 미디어 유형이 application/json 또는 +json일 때만 (multipart의 boundary 값에 json이 들어 있어도 아님, PR #476 리뷰) */
+    static boolean isJson(HttpServletRequest request) {
         String type = request.getContentType();
-        return type != null && type.toLowerCase().contains("json");
+        if (type == null) {
+            return false;
+        }
+        try {
+            MediaType media = MediaType.parseMediaType(type);
+            return "application".equals(media.getType())
+                    && ("json".equals(media.getSubtype()) || media.getSubtype().endsWith("+json"));
+        } catch (org.springframework.util.InvalidMimeTypeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 지문을 낼 본문 크기 상한. 길이를 모르거나 이보다 크면 본문을 메모리에 미리 읽지 않고 지문 없이 지금처럼 처리한다
+     * (처음 응답을 돌려주는 동작은 같다, PR #476 리뷰). 저장 폼 JSON은 몇 KB라 넉넉하다.
+     * shortcut: 큰 JSON을 거절하는 상한은 정하지 않았다. 필요하면 서버 설정(요청 크기)이나 배포 프록시에서 정한다
+     */
+    static final long FINGERPRINT_MAX_BYTES = 1024 * 1024;
+
+    private static boolean fitsFingerprint(HttpServletRequest request) {
+        long length = request.getContentLengthLong();
+        return length >= 0 && length <= FINGERPRINT_MAX_BYTES;
     }
 
     private static String sha256(byte[] body) {

@@ -61,6 +61,8 @@ export function VisitRecordModal({
   // 저장 키는 저장이 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 내용을 고쳐 보내면 서버가 409 IDEMPOTENCY_BODY_CHANGED를
   // 준다: 처음 방문이 이미 저장됐으니 저장된 것으로 닫는다. 내용마다 새 키를 쓰면 같은 방문이 두 번 저장됐다 (#475)
   const saveKey = useRef<string | null>(null);
+  // 409 안내는 처음 보낸 구분으로 한다: 재시도에서 구분을 바꿨어도 저장된 것은 처음 것이다 (PR #476 CodeRabbit 리뷰)
+  const firstService = useRef<VisitServiceType | null>(null);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(
     isVisitDirty({ service, vaccineTypeId, visitDate, memo, broughtBy }, openedService, openedDate),
   );
@@ -85,7 +87,10 @@ export function VisitRecordModal({
       memo: memo.trim() || null,
       broughtByPhone: broughtByValue(broughtBy),
     };
-    saveKey.current ??= newIdempotencyKey();
+    if (saveKey.current === null) {
+      saveKey.current = newIdempotencyKey();
+      firstService.current = service;
+    }
     const key = saveKey.current;
     setSaving(true);
     setError(null);
@@ -94,7 +99,7 @@ export function VisitRecordModal({
       onSaved(savedMessage(service));
     } catch (e) {
       if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
-        onSaved(savedMessage(service)); // 처음 저장이 끝났다. 화면이 새로 불러와 저장된 방문을 보인다
+        onSaved(savedMessage(firstService.current ?? service)); // 처음 저장이 끝났다. 화면이 새로 불러와 저장된 방문을 보인다
         return;
       }
       // 자동으로 다시 보내지 않고 입력을 둔다 (POL-ERR-002). 4xx는 서버 문구(무지개다리 · 권한 · 입력 확인)
