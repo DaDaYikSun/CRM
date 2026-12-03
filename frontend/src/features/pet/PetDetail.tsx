@@ -18,7 +18,7 @@ import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
-import { PET_COPY, SEVERE_TAG, cardPhotoUrl, phoneBannerMessage, scheduleBadge, showsPhoneBanner, siblingTabLabel } from "./petRules";
+import { PET_COPY, SEVERE_TAG, cardPhotoUrl, phoneBannerMessage, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix } from "./petRules";
 import { Timeline } from "./Timeline";
 import { VisitRecordModal } from "@/features/visit/VisitRecordModal";
 import type { VisitServiceType } from "@/lib/api/visit";
@@ -112,7 +112,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
                 {!groomer && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>수정</Button>}
               </div>
               <p className={styles.meta}>
-                {pet.birthDate} ({ageLabel(pet.birthDate)}) · {pet.breed.name} · {pet.coatType.name}
+                {pet.birthDate} ({ageLabel(pet.birthDate)}) · {speciesPrefix(pet.species, pet.speciesOther) && `${speciesPrefix(pet.species, pet.speciesOther)} · `}{pet.breed.name} · {pet.coatType.name}
               </p>
               {/* 선택 항목 (FR-CUS-004, SCR-S07-02 프로필 카드: 체중 · 등록번호 · 펫보험). 빈 칸은 '-' */}
               <p className={styles.meta}>

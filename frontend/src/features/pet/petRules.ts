@@ -14,6 +14,16 @@ export const PET_COPY = {
   timelineFooter: "20개씩 보여줍니다 · 모든 기록에 기록한 직원과 시간이 자동으로 붙습니다.",
 } as const;
 
+/**
+ * 아이 상세 프로필 줄 앞에 붙이는 동물 종류 (#414). 강아지는 지금처럼 붙이지 않는다.
+ * 고양이는 '고양이', 기타는 '기타(토끼)'. 글자는 정책 4-4 S-08 동물 종류 선택지와 같다
+ */
+export function speciesPrefix(species: string, speciesOther: string | null): string | null {
+  if (species === "CAT") return "고양이";
+  if (species === "OTHER") return speciesOther ? `기타(${speciesOther})` : "기타";
+  return null;
+}
+
 /** 같은 집 아이 탭 이름: 무지개다리면 '(무지개다리)'를 붙인다. 지금 보는 탭 · 형제 탭이 같이 쓴다 (#412) */
 export function siblingTabLabel(name: string, status: string): string {
   return status === "RAINBOW" ? `${name} (${PET_COPY.rainbow})` : name;
