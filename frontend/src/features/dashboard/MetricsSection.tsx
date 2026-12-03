@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TextField } from "@/components/ui/TextField";
-import { getMetrics, getTrends, type Metrics } from "@/lib/api/dashboard";
+import { getMetrics, getReservationMetrics, getTrends, type Metrics } from "@/lib/api/dashboard";
 import { loadFailure, type Failure } from "@/lib/api/failure";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { METRICS_COPY, hasContacts, methodRows, resultRows, revisitCards, type ConversionRow } from "./metrics";
+import { reservationCells } from "./reservationMetrics";
 import { DistributionBars, TrendChart } from "./TrendSection";
 import { hasTrendData } from "./trendChart";
 import {
@@ -122,6 +123,9 @@ export function MetricsSection() {
   const heading = useRef<HTMLHeadingElement>(null);
   // 추이 · 분포는 큰 카드와 가운데 카드가 같이 쓴다. 한 번만 부른다 (#185 API)
   const trends = useQueryWithRetry(() => getTrends(period.from, period.to), [period.from, period.to]);
+
+  // 예약 지표 (#438): 같은 기간으로 센다
+  const reservation = useQueryWithRetry(() => getReservationMetrics(period.from, period.to), [period.from, period.to]);
 
   useEffect(() => {
     let stale = false;
@@ -294,6 +298,30 @@ export function MetricsSection() {
           </Card>
         </>
       )}
+
+      <Card id="reservation-heading" title="예약 지표" area={styles.areaReservation} busy={reservation.loading}>
+        {reservation.failure && !reservation.data ? (
+          <ErrorState
+            message={reservation.failure.message}
+            onRetry={reservation.failure.retry ? reservation.retry : undefined}
+            retrying={reservation.loading}
+          />
+        ) : !reservation.data ? (
+          <p className={styles.status} role="status">
+            {LOADING}
+          </p>
+        ) : (
+          <div className={styles.metricGrid}>
+            {reservationCells(reservation.data).map((c) => (
+              <div key={c.label} className={styles.metricCell}>
+                <span className={styles.metricLabel}>{c.label}</span>
+                <strong className={styles.metricValue}>{c.value ?? "-"}</strong>
+                <span className={styles.detail}>{c.detail}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </>
   );
 }
