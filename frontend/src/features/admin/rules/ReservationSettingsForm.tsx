@@ -72,7 +72,13 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   if (failure && !data) {
-    return <ErrorState message={failure.message} onRetry={failure.retry ? retry : undefined} retrying={loading} />;
+    // 저장은 끝났으니 다시 불러오기가 실패해도 저장 알림은 남긴다 (PR #508 CodeRabbit 리뷰)
+    return (
+      <>
+        <ErrorState message={failure.message} onRetry={failure.retry ? retry : undefined} retrying={loading} />
+        {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+      </>
+    );
   }
   if (!form) return null;
 
