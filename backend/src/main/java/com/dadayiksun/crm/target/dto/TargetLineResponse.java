@@ -27,8 +27,11 @@ public record TargetLineResponse(
     public record Pet(long petId, String name, List<Item> items, List<Item> moreItems) {
     }
 
-    /** 예정 항목 하나. {@code missed}는 저장된 누락 판정이 있는지 (T13) */
-    public record Item(long scheduleId, String serviceType, String vaccineTypeName, LocalDate dueDate, boolean missed) {
+    /**
+     * 예정 항목 하나. {@code missed}는 저장된 누락 판정이 있는지 (T13), {@code missedAt}은 그 판정일 ('누락 n일째', #440)
+     */
+    public record Item(long scheduleId, String serviceType, String vaccineTypeName, LocalDate dueDate, boolean missed,
+            LocalDate missedAt) {
     }
 
     /**

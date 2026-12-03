@@ -114,7 +114,7 @@ public final class TargetLineAssembler {
 
         private static TargetLineResponse.Item item(TargetCandidate r) {
             return new TargetLineResponse.Item(r.scheduleId(), r.serviceType().name(), r.vaccineTypeName(),
-                    r.dueDate(), r.missed());
+                    r.dueDate(), r.missed(), r.missedAt());
         }
     }
 }

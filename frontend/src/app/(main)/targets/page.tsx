@@ -2,10 +2,19 @@
 
 import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageGuide } from "@/components/ui/PageGuide";
-import { getTargetSummary, getTargets, type TargetLine, type TargetSummary, type TargetTab } from "@/lib/api/target";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import {
+  getTargetSummary,
+  getTargets,
+  type TargetFilter,
+  type TargetLine,
+  type TargetListTab,
+  type TargetSummary,
+} from "@/lib/api/target";
 import { fetchSettings, getGuardians, type GuardianListLine } from "@/lib/api/customer";
 import type { PageData } from "@/types/common";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
@@ -13,7 +22,7 @@ import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
 import { GuardianRow } from "@/features/target/GuardianRow";
-import { missedGuide, pagerSummary, prevPage } from "@/features/target/lineInfo";
+import { TARGET_LIST_COPY, missedGuide, nextGuardian, pagerSummary, prevPage } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -25,7 +34,10 @@ import contactStyles from "@/features/contact/contact.module.css";
 // 줄을 누르면 목록을 그대로 두고 오른쪽에 연락 패널(S-04, #153)이 열린다. 저장하면 목록 · 탭 숫자를 다시 부른다.
 // 패널에 저장하지 않은 입력이 있으면 다른 보호자 줄 · [닫기] · 링크에 나가기 경고 (FR-COM-003, #243).
 // 줄 클릭은 링크가 아니라 훅이 자동으로 못 잡으므로 confirmLeave로 감싼다.
-type Tab = TargetTab | "all";
+// 처리됨 탭 · 서비스 · 누락 기간 거르기 · 오늘 진행 · 저장 뒤 다음 보호자는 FR-TGT-005 (#440). 거르기는 ?service= · ?period= 로 남긴다.
+type Tab = TargetListTab | "all";
+type Service = NonNullable<TargetFilter["service"]> | "all";
+type Period = NonNullable<TargetFilter["period"]> | "all";
 type Loaded =
   | { shown: string; kind: "all"; result: PageData<GuardianListLine> }
   | { shown: string; kind: "targets"; result: PageData<TargetLine> };
@@ -34,37 +46,59 @@ const EMPTY: Record<Tab, string> = {
   today: "오늘 연락할 아이가 없습니다. 이번 주 탭에서 미리 연락할 수 있습니다.",
   week: "이번 주 연락할 아이가 없습니다.",
   missed: "누락된 아이가 없습니다.",
+  done: TARGET_LIST_COPY.emptyDone,
   all: "아직 기록이 없습니다.", // 정책 4장에 없는 빈 상태라 POL-ERR-008 공통 문구
 };
 const TABS: { value: Tab; label: string }[] = [
   { value: "today", label: "오늘" },
   { value: "week", label: "이번 주(월~일)" },
   { value: "missed", label: "누락" },
+  { value: "done", label: "처리됨" },
   { value: "all", label: "전체" },
 ];
 
 function parseTab(raw: string | null): Tab {
-  return raw === "week" || raw === "missed" || raw === "all" ? raw : "today";
+  return raw === "week" || raw === "missed" || raw === "done" || raw === "all" ? raw : "today";
+}
+
+function parseService(raw: string | null): Service {
+  return raw === "vaccine" || raw === "grooming" ? raw : "all";
+}
+
+function parsePeriod(raw: string | null): Period {
+  return raw === "3m" || raw === "6m" ? raw : "all";
 }
 
 function tabCount(summary: TargetSummary | null, tab: Tab): number | null {
-  if (!summary || tab === "all") return null;
+  if (!summary || tab === "all" || tab === "done") return null;
   return tab === "missed" ? summary.missed : summary[tab].total;
+}
+
+/** 다음 보호자 추천에 그 목록 조건 키를 붙인다. 조건이 바뀌면 키가 달라져 버튼이 사라진다 (PR #517 CodeRabbit 리뷰) */
+function withKey<T extends object>(g: T | null, key: string): (T & { key: string }) | null {
+  return g && { ...g, key };
 }
 
 function Targets() {
   const params = useSearchParams();
   const tab = parseTab(params.get("tab"));
   const page = Math.max(1, Number(params.get("page")) || 1);
+  const service = parseService(params.get("service"));
+  const period = tab === "missed" ? parsePeriod(params.get("period")) : "all";
+  const router = useRouter();
   const [reload, setReload] = useState(0);
   // 조회 실패 · [다시 시도]는 공통 훅 (POL-ERR-001, #168). 권한 없음(403)은 서버 문구 그대로 (T10 · T11)
-  const shown = `${tab}:${page}`;
+  const shown = `${tab}:${page}:${service}:${period}`;
+  const filter: TargetFilter = {
+    service: service === "all" ? undefined : service,
+    period: period === "all" ? undefined : period,
+  };
   const lines = useQueryWithRetry<Loaded>(
     () =>
       tab === "all"
         ? getGuardians(page).then((result) => ({ shown, result, kind: "all" as const }))
-        : getTargets(tab, page).then((result) => ({ shown, result, kind: "targets" as const })),
-    [tab, page, reload],
+        : getTargets(tab, page, filter).then((result) => ({ shown, result, kind: "targets" as const })),
+    [tab, page, service, period, reload],
   );
   // 탭 숫자만 쓰므로 요약이 실패해도 목록은 보인다 (숫자만 비움)
   const counts = useQueryWithRetry(() => getTargetSummary(), [tab, page, reload]);
@@ -87,6 +121,13 @@ function Targets() {
     counts.retry();
   };
   const [selected, setSelected] = useState<number | null>(null);
+  // 저장 뒤 열 수 있는 다음 보호자 (#440). 자동으로 바꾸지 않는다: 패널의 저장 안내(다음 연락일 등)를 읽을 수 있게
+  const [next, setNext] = useState<{ guardianId: number; guardianName: string; key: string } | null>(null);
+  // 다음 보호자 조회의 세대: 보호자를 고르거나 목록 조건이 바뀌면 옛 응답을 버린다 (PR #517 CodeRabbit 리뷰)
+  const nextTicket = useRef(0);
+  const listKey = `${tab}|${page}|${service}|${period}`;
+  const listKeyRef = useRef(listKey);
+  listKeyRef.current = listKey;
   const [panelDirty, setPanelDirty] = useState(false);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(panelDirty);
   const today = todayKst();
@@ -94,10 +135,19 @@ function Targets() {
   const select = (guardianId: number | null) =>
     confirmLeave(() => {
       setPanelDirty(false);
+      setNext(null);
+      nextTicket.current++;
       setSelected(guardianId);
     });
 
-  const href = (t: Tab, p = 1) => `/targets?tab=${t}${p > 1 ? `&page=${p}` : ""}`;
+  // 탭을 바꾸면 거르기는 서비스만 남긴다 (누락 기간은 누락 탭에서만)
+  const href = (t: Tab, p = 1, s: Service = service, per: Period = period) => {
+    const q = new URLSearchParams({ tab: t });
+    if (p > 1) q.set("page", String(p));
+    if (t !== "all" && s !== "all") q.set("service", s);
+    if (t === "missed" && per !== "all") q.set("period", per);
+    return `/targets?${q.toString()}`;
+  };
   // 마지막보다 큰 페이지는 items가 비고 total만 온다 (K16 ⑥). 그때도 전체 수와 [이전]은 남긴다 (#326)
   const hasRows = !!data && data.items.length > 0;
   // 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 [이전]은 남긴다. 전체 수는 data가 있을 때만 (#326)
@@ -131,6 +181,49 @@ function Targets() {
           );
         })}
       </nav>
+      {tab !== "all" && (
+        <div className={styles.filters}>
+          <SegmentedControl<Service>
+            label="서비스"
+            options={[
+              { value: "all", label: "전체" },
+              { value: "vaccine", label: "접종" },
+              { value: "grooming", label: "미용" },
+            ]}
+            value={service}
+            onChange={(s) => router.push(href(tab, 1, s))}
+          />
+          {tab === "missed" && (
+            <SegmentedControl<Period>
+              label="누락 기간"
+              options={[
+                { value: "3m", label: "최근 3개월" },
+                { value: "6m", label: "최근 6개월" },
+                { value: "all", label: "전체" },
+              ]}
+              value={period}
+              onChange={(per) => router.push(href(tab, 1, service, per))}
+            />
+          )}
+        </div>
+      )}
+      {tab === "today" && summary && (
+        <div className={styles.progress}>
+          <span>{TARGET_LIST_COPY.todayProgress(summary.todayHouseholds)}</span>
+          <progress
+            max={Math.max(1, summary.todayHouseholds.total)}
+            value={summary.todayHouseholds.done}
+            aria-label={TARGET_LIST_COPY.todayProgress(summary.todayHouseholds)}
+          />
+        </div>
+      )}
+      {next && next.key === listKey && selected !== null && (
+        <div className={styles.nextGuardian}>
+          <Button size="sm" variant="secondary" onClick={() => select(next.guardianId)}>
+            {TARGET_LIST_COPY.openNext(next.guardianName)}
+          </Button>
+        </div>
+      )}
       {tab === "missed" && settings.data && (
         <p className={styles.sortNote}>{missedGuide(settings.data.missThresholdDays)}</p>
       )}
@@ -215,7 +308,20 @@ function Targets() {
         <ContactPanel
           key={selected}
           guardianId={selected}
-          onSaved={() => setReload((n) => n + 1)}
+          onSaved={() => {
+            setReload((n) => n + 1);
+            // 저장한 보호자 다음의 아직 처리 안 한 줄 (#440). 이 쪽에 없고 다음 쪽이 있으면 다음 쪽 맨 앞부터 (PR #517 CodeRabbit 리뷰)
+            const r = loaded?.kind === "targets" ? loaded.result : null;
+            const here = r ? nextGuardian(r.items, selected) : null;
+            const ticket = ++nextTicket.current;
+            const key = listKey;
+            setNext(withKey(here, key));
+            if (r && !here && tab !== "all" && r.page * r.size < r.total) {
+              getTargets(tab, page + 1, filter)
+                .then((more) => ticket === nextTicket.current && key === listKeyRef.current && setNext(withKey(nextGuardian(more.items, null), key)))
+                .catch(() => ticket === nextTicket.current && key === listKeyRef.current && setNext(null));
+            }
+          }}
           onClose={() => select(null)}
           onDirtyChange={setPanelDirty}
         />
