@@ -41,7 +41,7 @@ class TargetControllerTest {
                 .andExpect(jsonPath("$.data.items[0].phoneLast4").value("0000"))
                 .andExpect(jsonPath("$.data.items[0].pets[0].items[0].scheduleId").value(101))
                 .andExpect(jsonPath("$.data.page").value(1))
-                .andExpect(jsonPath("$.data.size").value(20))
+                .andExpect(jsonPath("$.data.size").value(10))
                 .andExpect(jsonPath("$.data.total").value(1));
     }
 
