@@ -96,6 +96,7 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
     };
     // 그 밖의 검사(여는 시각 < 닫는 시각, 30분 단위, 매일 쉬지 않음)는 서버가 하고 칸 오류로 돌려준다
     const result = await save((key) => saveReservationSettings(input, { idempotencyKey: key }), input);
+    // 다시 불러오는 동안은 칸을 잠근다(loading): 그사이 입력이 불러온 값에 덮여 사라지지 않게 (PR #487 CodeRabbit 리뷰)
     if (result) retry();
   }
 
@@ -105,25 +106,25 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
       {saveFailure && <Notice tone="danger">{saveFailure.message}</Notice>}
       <div className={`${styles.card} ${styles.fields}`}>
         <Select label="예약 여는 시각" required options={TIMES.map((t) => ({ value: t, label: t }))} value={form.openTime}
-          onChange={(openTime) => set({ openTime })} disabled={saving} />
+          onChange={(openTime) => set({ openTime })} disabled={saving || loading} />
         <Select label="예약 닫는 시각" required options={TIMES.map((t) => ({ value: t, label: t }))} value={form.closeTime}
-          onChange={(closeTime) => set({ closeTime })} disabled={saving} />
+          onChange={(closeTime) => set({ closeTime })} disabled={saving || loading} />
         <fieldset className={styles.fields}>
           <legend>쉬는 요일</legend>
           {WEEKDAYS.map((d) => (
-            <Checkbox key={d.code} label={d.label} checked={form.closed.includes(d.code)} disabled={saving}
+            <Checkbox key={d.code} label={d.label} checked={form.closed.includes(d.code)} disabled={saving || loading}
               onChange={(on) => set({ closed: on ? [...form.closed, d.code] : form.closed.filter((c) => c !== d.code) })} />
           ))}
         </fieldset>
         <TextField label="접종 걸리는 시간(분)" type="number" min={30} required value={form.vaccineMinutes}
-          onChange={(vaccineMinutes) => set({ vaccineMinutes })} disabled={saving} error={numberError(form.vaccineMinutes)} />
+          onChange={(vaccineMinutes) => set({ vaccineMinutes })} disabled={saving || loading} error={numberError(form.vaccineMinutes)} />
         {COAT_CODES.map((c) => (
           <TextField key={c} label={`미용 걸리는 시간(분): ${coats.find((t) => t.code === c)?.name ?? c}`} type="number"
             min={30} required value={form.groom[c]}
-            onChange={(v) => set({ groom: { ...form.groom, [c]: v } })} disabled={saving} error={numberError(form.groom[c])} />
+            onChange={(v) => set({ groom: { ...form.groom, [c]: v } })} disabled={saving || loading} error={numberError(form.groom[c])} />
         ))}
         <TextField label="접종 한 칸(30분) 예약 수" type="number" min={1} required value={form.vaccinePerSlot}
-          onChange={(vaccinePerSlot) => set({ vaccinePerSlot })} disabled={saving} error={numberError(form.vaccinePerSlot)} />
+          onChange={(vaccinePerSlot) => set({ vaccinePerSlot })} disabled={saving || loading} error={numberError(form.vaccinePerSlot)} />
       </div>
       <div className={styles.footer}>
         <Button type="submit" loading={saving} disabled={!dirty}>
