@@ -39,6 +39,16 @@ public class PetSchedules implements PetScheduleReader {
                 .toList();
     }
 
+    @Override
+    public List<VaccineProgressItem> vaccineProgress(long petId) {
+        List<Long> typeIds = cycle.findOpenSchedules(petId).stream()
+                .map(Schedule::vaccineTypeId).filter(java.util.Objects::nonNull).distinct().toList();
+        return cycle.vaccineProgress(petId, typeIds).entrySet().stream()
+                .map(e -> new VaccineProgressItem(e.getKey(), e.getValue().primaryTotal(), e.getValue().primaryDone(),
+                        e.getValue().thisYear()))
+                .toList();
+    }
+
     /** 쓰지 않게 된 종류(선택지에 없음)는 null: 화면은 '접종'으로 보인다 */
     private static VaccineTypeItem vaccineType(Map<Long, VaccineTypeOption> types, Long id) {
         VaccineTypeOption t = id == null ? null : types.get(id);

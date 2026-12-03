@@ -316,3 +316,38 @@ a.tab:hover {
 .rainbow .photo {
   filter: grayscale(1);
 }
+
+/* 접종 진행 · 남은 날 막대 (#443). 지나면 빨강 */
+.progressLine {
+  font-size: var(--font-size-13);
+  letter-spacing: 0.02em;
+}
+
+.dueBar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font-size: var(--font-size-12);
+}
+
+.dueTrack {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.dueFill {
+  display: block;
+  height: 100%;
+  background: var(--action-primary);
+}
+
+.dueOver {
+  background: var(--status-danger-text);
+}
+
+.dueOverText {
+  color: var(--status-danger-text);
+}

@@ -25,11 +25,14 @@ public class PetDetailAssembler {
 
     public Response assemble(Long petId) {
         PetDetail detail = customer.read(petId);
-        return new Response(detail.pet(), detail.guardian(), detail.siblings(), cycle.openSchedules(petId));
+        return new Response(detail.pet(), detail.guardian(), detail.siblings(), cycle.openSchedules(petId),
+                cycle.vaccineProgress(petId));
     }
 
     /** API 설계 3-3 {@code GET /api/pets/{id}} 모양. */
     public record Response(PetDetail.PetBlock pet, PetDetail.GuardianBlock guardian, List<PetDetail.Sibling> siblings,
-            List<PetScheduleReader.ScheduleItem> schedules) {
+            List<PetScheduleReader.ScheduleItem> schedules,
+            /** 접종 진행 (FR-CUS-009, #443). 기록 날짜 · 메모는 담지 않고 횟수만이라 미용사도 본다 (접종 상태, POL-ACC-011) */
+            List<PetScheduleReader.VaccineProgressItem> vaccineProgress) {
     }
 }

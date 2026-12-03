@@ -45,6 +45,8 @@ export interface PetDetailResponse {
     dueDate: string;
     missed: boolean;
   }[];
+  /** 접종 종류별 진행 (FR-CUS-009, #443). primaryTotal · primaryDone은 기초가 남았을 때만, 아니면 null */
+  vaccineProgress: { vaccineTypeId: number; primaryTotal: number | null; primaryDone: number | null; thisYear: number }[];
 }
 
 export type TimelineType = "ALL" | "VACCINE" | "GROOMING" | "CONTACT";

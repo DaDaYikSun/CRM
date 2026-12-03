@@ -18,7 +18,7 @@ import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
-import { PET_COPY, SEVERE_TAG, cardPhotoUrl, phoneBannerMessage, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix, householdTabs } from "./petRules";
+import { PET_COPY, SEVERE_TAG, cardPhotoUrl, dueBar, progressLabel, phoneBannerMessage, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix, householdTabs } from "./petRules";
 import { Timeline } from "./Timeline";
 import { VisitRecordModal } from "@/features/visit/VisitRecordModal";
 import type { VisitServiceType } from "@/lib/api/visit";
@@ -64,7 +64,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   if (loadError) return <Notice tone="danger">{loadError}</Notice>;
   // 아이 상세의 로딩 문구는 정책에 없다: 글자 없이 스켈레톤과 aria-busy만 둔다 (문구를 지어내지 않는다)
   if (!detail) return <div className={styles.skeleton} aria-busy="true" />;
-  const { pet, guardian, siblings, schedules } = detail;
+  const { pet, guardian, siblings, schedules, vaccineProgress } = detail;
   const rainbow = pet.status === "RAINBOW";
   const today = todayKst();
   // 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S07-02)
@@ -183,6 +183,11 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
             {schedules.map((s) => {
               const badge = scheduleBadge(s.missed, s.dueDate, today);
               const tone = badge === "missed" ? styles.nextMissed : badge === "late" ? styles.nextLate : "";
+              // 접종 진행 · 남은 날 막대 (FR-CUS-009, #443)
+              const progress = s.vaccineType
+                ? progressLabel(vaccineProgress?.find((p) => p.vaccineTypeId === s.vaccineType?.vaccineTypeId))
+                : null;
+              const bar = dueBar(s.dueDate, today);
               return (
                 <div key={s.scheduleId} className={`${styles.next} ${tone}`}>
                   <span className={styles.nextName}>
@@ -192,6 +197,16 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
                     <span className={`${styles.dueDate} ${badge === "missed" ? styles.missedDate : ""}`}>{s.dueDate}</span>
                     {badge === "missed" && <Badge tone="danger">{PET_COPY.missed}</Badge>}
                     {badge === "late" && <Badge tone="warning">{PET_COPY.late}</Badge>}
+                  </div>
+                  {progress && <span className={styles.progressLine}>{progress}</span>}
+                  <div className={styles.dueBar}>
+                    <span className={styles.dueTrack} aria-hidden="true">
+                      <span
+                        className={bar.over ? `${styles.dueFill} ${styles.dueOver}` : styles.dueFill}
+                        style={{ width: `${Math.round(bar.fill * 100)}%` }}
+                      />
+                    </span>
+                    <span className={bar.over ? styles.dueOverText : styles.meta}>{bar.label}</span>
                   </div>
                 </div>
               );
