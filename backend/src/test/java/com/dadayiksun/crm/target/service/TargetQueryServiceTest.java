@@ -2,6 +2,7 @@ package com.dadayiksun.crm.target.service;
 
 import static com.dadayiksun.crm.target.domain.TargetFixtures.row;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -15,6 +16,8 @@ import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.common.web.PageQuery;
 import com.dadayiksun.crm.target.domain.TargetCandidate;
+import com.dadayiksun.crm.target.domain.TargetFilter;
+import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.target.domain.TargetCandidate.ContactState;
 import com.dadayiksun.crm.target.domain.TargetTab;
 import com.dadayiksun.crm.target.dto.TargetLineResponse;
@@ -70,6 +73,8 @@ class TargetQueryServiceTest {
         assertThat(sum.today()).isEqualTo(new TargetSummaryResponse.Count(2, 1));
         assertThat(sum.week()).isEqualTo(new TargetSummaryResponse.Count(3, 1));
         assertThat(sum.missed()).isEqualTo(1);
+        // 오늘 탭 집 수: 가(처리 안 함) · 나(처리함) → 2집 중 1집 (#440)
+        assertThat(sum.todayHouseholds()).isEqualTo(new TargetSummaryResponse.Count(2, 1));
         assertThat(petsIn(s, TargetTab.TODAY)).isEqualTo(sum.today().total());
         assertThat(petsIn(s, TargetTab.WEEK)).isEqualTo(sum.week().total());
         assertThat(petsIn(s, TargetTab.MISSED)).isEqualTo(sum.missed());
@@ -118,5 +123,32 @@ class TargetQueryServiceTest {
     private static long petsIn(TargetQueryService s, TargetTab tab) {
         return s.list(tab, PageQuery.parse("1")).items().stream()
                 .flatMap(line -> line.pets().stream()).map(TargetLineResponse.Pet::petId).distinct().count();
+    }
+
+    @Test
+    void 처리됨_탭은_오늘_결과를_남긴_줄만_서비스와_누락_기간으로_거를_수_있다() {
+        // #440, FR-TGT-005. 오늘 2026-11-25
+        List<TargetCandidate> rows = List.of(
+                row(1).guardian(1, "가").pet(1, "보리").processedToday().build(),
+                row(2).guardian(2, "나").pet(2, "콩이").grooming().build(),
+                row(3).guardian(3, "다").pet(3, "초코").due(LocalDate.of(2026, 11, 1)).missedAt(LocalDate.of(2026, 11, 16)).build(),
+                row(4).guardian(4, "라").pet(4, "나나").grooming().due(LocalDate.of(2026, 4, 1))
+                        .missedAt(LocalDate.of(2026, 5, 1)).build());
+        TargetQueryService s = service(kst(2026, 11, 25, 10), rows);
+        PageQuery p = PageQuery.parse("1");
+
+        assertThat(guardians(s.list(TargetTab.DONE, p))).containsExactly(1L);
+        assertThat(guardians(s.list(TargetTab.TODAY, p, TargetFilter.parse("grooming", null)))).containsExactly(2L);
+        assertThat(guardians(s.list(TargetTab.MISSED, p, TargetFilter.parse(null, "3m")))).containsExactly(3L);
+        assertThat(guardians(s.list(TargetTab.MISSED, p, TargetFilter.parse(null, "all")))).containsExactly(4L, 3L);
+        // 누락 판정일을 줄에 싣는다 ('누락 n일째')
+        assertThat(s.list(TargetTab.MISSED, p).items().get(1).pets().get(0).items().get(0).missedAt())
+                .isEqualTo(LocalDate.of(2026, 11, 16));
+        assertThatThrownBy(() -> TargetFilter.parse("bath", null)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> TargetFilter.parse(null, "1y")).isInstanceOf(ApiException.class);
+    }
+
+    private static List<Long> guardians(PageResponse<TargetLineResponse> page) {
+        return page.items().stream().map(TargetLineResponse::guardianId).toList();
     }
 }

@@ -7,6 +7,7 @@ describe("todayCards", () => {
       today: { total: 12, done: 5 },
       week: { total: 30, done: 7 },
       missed: 3,
+      todayHouseholds: { total: 0, done: 0 },
     });
     expect(cards.map((c) => [c.tab, c.value])).toEqual([
       ["today", "12마리 중 5마리 처리"],
@@ -20,6 +21,7 @@ describe("todayCards", () => {
       today: { total: 0, done: 0 },
       week: { total: 0, done: 0 },
       missed: 0,
+      todayHouseholds: { total: 0, done: 0 },
     });
     expect(cards.map((c) => c.value)).toEqual([
       "0마리 중 0마리 처리",
@@ -33,6 +35,7 @@ describe("todayCards", () => {
       today: { total: 12, done: 3 },
       week: { total: 0, done: 0 },
       missed: 4,
+      todayHouseholds: { total: 0, done: 0 },
     });
     expect(cards.map((c) => c.progress)).toEqual([0.25, 0, null]);
     expect(doneRatio({ total: 2, done: 5 })).toBe(1);

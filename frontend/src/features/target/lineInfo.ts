@@ -49,3 +49,21 @@ export const TARGET_COPY = {
 export function missedGuide(missThresholdDays: number): string {
   return TARGET_COPY.missedGuide.replace("{일수}", String(missThresholdDays));
 }
+
+/** 목록 편의 문구 (FR-TGT-005, #440, 정책 4-2 · 4-4 [제안]) */
+export const TARGET_LIST_COPY = {
+  emptyDone: "오늘 처리한 보호자가 없습니다.",
+  todayProgress: (h: { total: number; done: number }) => `오늘 ${h.total}집 중 ${h.done}집 처리`,
+  openNext: (name: string) => `다음 보호자 열기: ${name}`,
+} as const;
+
+/** 저장한 보호자 다음 줄부터 아직 처리 안 한 첫 보호자, 끝까지 없으면 앞에서부터. 없으면 null (#440) */
+export function nextGuardian(
+  lines: Pick<TargetLine, "guardianId" | "guardianName" | "processedToday">[],
+  current: number | null,
+): { guardianId: number; guardianName: string } | null {
+  const at = lines.findIndex((l) => l.guardianId === current);
+  const ordered = [...lines.slice(at + 1), ...lines.slice(0, Math.max(at, 0))];
+  const found = ordered.find((l) => l.guardianId !== current && l.processedToday === null);
+  return found ? { guardianId: found.guardianId, guardianName: found.guardianName } : null;
+}
