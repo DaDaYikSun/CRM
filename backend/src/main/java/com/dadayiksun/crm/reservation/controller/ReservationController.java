@@ -22,6 +22,7 @@ import com.dadayiksun.crm.common.response.ApiResponse;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.CreatedResponse;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.Groomer;
+import com.dadayiksun.crm.reservation.dto.ReservationDtos.NoShowCountResponse;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.NoShowResponse;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.ReservationLine;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.ReservationRequest;
@@ -99,6 +100,16 @@ public class ReservationController {
     public ApiResponse<NoShowResponse> noShow(@PathVariable("id") long id, CurrentStaff staff) {
         staff.require(Role.ADMIN, Role.DESK);
         return ApiResponse.of(new NoShowResponse("NO_SHOW", service.markNoShow(id, staff.staffId())));
+    }
+
+    /**
+     * 보호자의 노쇼 수 (POL-RSV-022, FR-RSV-012). 예약 모달이 2번 이상이면 경고를 띄운다. 데스크 · 관리자만:
+     * 표에 없는 경로라 RoleAccessRules 기본(관리자 · 데스크)이 막고 여기서도 한 번 더 본다 (NFR-SEC-002)
+     */
+    @GetMapping("/api/reservations/no-show-count")
+    public ApiResponse<NoShowCountResponse> noShowCount(@RequestParam("guardianId") long guardianId, CurrentStaff staff) {
+        staff.require(Role.ADMIN, Role.DESK);
+        return ApiResponse.of(new NoShowCountResponse(service.noShowCount(guardianId)));
     }
 
     /** 예약 칸을 그릴 설정값 (모든 역할, /api/options/**) */

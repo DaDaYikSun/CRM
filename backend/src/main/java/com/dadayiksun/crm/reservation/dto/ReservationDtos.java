@@ -26,6 +26,10 @@ public final class ReservationDtos {
     public record NoShowResponse(String status, LocalDate nextContactDate) {
     }
 
+    /** 보호자의 노쇼 수. 2번 이상이면 예약 모달이 경고를 띄운다 (POL-RSV-022, FR-RSV-012). 기준은 화면이 안다 */
+    public record NoShowCountResponse(int count) {
+    }
+
     public record VaccineType(long vaccineTypeId, String name) {
     }
 

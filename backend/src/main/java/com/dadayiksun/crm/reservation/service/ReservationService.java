@@ -174,6 +174,12 @@ public class ReservationService implements ReservationCommands {
         return status;
     }
 
+    /** 보호자의 노쇼 수 (POL-RSV-022). 읽기만 한다 */
+    @Transactional(readOnly = true)
+    public int noShowCount(long guardianId) {
+        return reservations.noShowCount(guardianId);
+    }
+
     /**
      * 노쇼 표시 (POL-RSV-010, FR-RSV-004, #436). '예약됨'이고 시작 + 30분이 지난 예약만('확인 필요'와 같은 경계, PR #461 리뷰).
      * '노쇼 표시됨'을 내면 contact가 열린 주기를 다음 날 연락 대상으로 돌린다. 실제로 다시 올리는 주기가 있을 때만 다음 연락일을,

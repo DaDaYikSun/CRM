@@ -26,3 +26,15 @@ export function needsNoShowCheck(
   const [h, m] = nowHhmm.split(":").map(Number);
   return days * 1440 + h * 60 + m >= addMinutes(r.startTime, NO_SHOW_CHECK_MINUTES);
 }
+
+/** 노쇼가 이만큼 이상인 보호자는 예약을 만들 때 경고한다 (POL-RSV-022, 고정값 2번). 예약은 막지 않는다 */
+export const REPEAT_NO_SHOW_COUNT = 2;
+
+export function isRepeatNoShow(count: number | null): count is number {
+  return count !== null && count >= REPEAT_NO_SHOW_COUNT;
+}
+
+/** 경고 문구 (정책 4-2 [제안], #502 · PR #503): 승인되면 이 문구가 그대로다. 바뀌면 여기 한 곳만 고친다 */
+export function repeatNoShowMessage(count: number): string {
+  return `이 보호자는 노쇼가 ${count}번 있습니다. 예약은 저장할 수 있습니다.`;
+}

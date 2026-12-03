@@ -66,6 +66,9 @@ public interface ReservationRepository {
     /** 노쇼 표시 (POL-RSV-010, #436). 데스크가 직접 하고 자동으로 바꾸지 않는다 */
     void markNoShow(long reservationId, LocalDateTime at, long staffId);
 
+    /** 그 보호자의 노쇼 예약 수. 예약을 만들 때 만든 시점의 보호자 칸(guardian_id)으로 센다 (POL-RSV-022, FR-RSV-012) */
+    int noShowCount(long guardianId);
+
     /** 예약표 한 줄 (API 설계 3-11) */
     record Line(long reservationId, long petId, String petName, String guardianName, String phoneLast4,
             String serviceType, LocalDate reservedOn, LocalTime start, LocalTime end, Long groomerStaffId,
