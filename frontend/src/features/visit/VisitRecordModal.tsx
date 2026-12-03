@@ -12,7 +12,7 @@ import { fetchPetTimeline } from "@/lib/api/pet";
 import { recordVisit, type VisitServiceType } from "@/lib/api/visit";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { todayKst } from "@/lib/utils/date";
-import { formatHospitalPhone } from "@/lib/utils/phone";
+import { formatHospitalPhone, phoneLast4 } from "@/lib/utils/phone";
 import {
   broughtByValue,
   canSave,
@@ -212,7 +212,7 @@ export function VisitRecordModal({
             )}
             {lastBroughtBy && (
               <Button size="sm" variant="secondary" onClick={() => setBroughtBy(formatHospitalPhone(lastBroughtBy))}>
-                {VISIT_COPY.fillLastBroughtBy} {formatHospitalPhone(lastBroughtBy)}
+                {VISIT_COPY.fillLastBroughtBy} (뒤 {phoneLast4(lastBroughtBy)})
               </Button>
             )}
           </div>
