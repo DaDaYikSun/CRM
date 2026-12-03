@@ -50,7 +50,7 @@ class ReportControllerTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 30);
     private static final String FOOTER = "진료 내용은 이 요약에 담지 않습니다. 예정일은 아이의 기록으로 계산한 날짜입니다.";
     private static final ReportTemplate DEFAULT_TEMPLATE =
-            new ReportTemplate("{아이 이름}의 일정 요약", true, true, true, true, 12, FOOTER);
+            new ReportTemplate("{아이 이름}의 일정 요약", true, true, true, true, 12, FOOTER, "산책 뒤 발을 닦아 주세요");
 
     @Autowired
     private MockMvc mvc;
@@ -112,6 +112,7 @@ class ReportControllerTest {
                     .andExpect(jsonPath("$.data.guardianName").value("김보호"))
                     .andExpect(jsonPath("$.data.issuedOn").value("2026-11-30"))
                     .andExpect(jsonPath("$.data.footerNote").value(FOOTER))
+                    .andExpect(jsonPath("$.data.careNote").value("산책 뒤 발을 닦아 주세요"))
                     .andExpect(jsonPath("$.data.sections.petInfo.breedName").value("말티즈"))
                     .andExpect(jsonPath("$.data.sections.petInfo.coatTypeName").value("장모"))
                     .andExpect(jsonPath("$.data.sections.petInfo.groomIntervalDays").value(34))
@@ -146,7 +147,7 @@ class ReportControllerTest {
 
     @Test
     void 양식에서_끈_항목은_null이고_그_Reader는_부르지_않는다() throws Exception {
-        when(templates.read()).thenReturn(new ReportTemplate("{아이 이름} 요약", false, true, false, false, 12, null));
+        when(templates.read()).thenReturn(new ReportTemplate("{아이 이름} 요약", false, true, false, false, 12, null, null));
 
         mvc.perform(get("/api/reports/12").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(status().isOk())
@@ -161,7 +162,7 @@ class ReportControllerTest {
 
     @Test
     void 기간이_null이면_전체_이력() throws Exception {
-        when(templates.read()).thenReturn(new ReportTemplate("{아이 이름}의 일정 요약", true, true, true, true, null, FOOTER));
+        when(templates.read()).thenReturn(new ReportTemplate("{아이 이름}의 일정 요약", true, true, true, true, null, FOOTER, null));
 
         mvc.perform(get("/api/reports/12").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(jsonPath("$.data.sections.history.length()").value(3));
