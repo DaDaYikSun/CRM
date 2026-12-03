@@ -9,7 +9,12 @@ export interface BreedOption {
   breedId: number;
   name: string;
   defaultCoatTypeId: number | null;
+  /** 동물 종류. 화면이 고른 종류의 품종만 보인다 (#414) */
+  species: Species;
 }
+
+/** 동물 종류 (POL-REG-003, #414). 고양이 · 기타는 접종 예정을 만들지 않는다 */
+export type Species = "DOG" | "CAT" | "OTHER";
 
 /** GET /api/options/coat-types (단모 · 중모 · 장모 · 곱슬, T1) */
 export interface CoatTypeOption {
@@ -42,6 +47,9 @@ export interface PetInput {
   approxAge: ApproxAge | null;
   breedId: number;
   coatTypeId: number;
+  species: Species;
+  /** 기타일 때만 동물 이름 (20자, #414) */
+  speciesOther: string | null;
 }
 
 export interface GuardianInput {
