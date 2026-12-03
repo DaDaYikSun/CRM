@@ -53,7 +53,7 @@ class PetPhotoServiceTest {
         TransactionTemplate tx = mock(TransactionTemplate.class);
         when(tx.execute(any())).thenAnswer(i -> i.<TransactionCallback<Object>>getArgument(0).doInTransaction(null));
         service = new PetPhotoService(repo, tx, dir.resolve("photos").toString(), DataSize.ofKilobytes(100));
-        Pet p = Pet.register(7L, "보리", 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), false));
+        Pet p = Pet.register(7L, "보리", "DOG", null, 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), false));
         ReflectionTestUtils.setField(p, "petId", 12L);
         pets.put(12L, p);
     }

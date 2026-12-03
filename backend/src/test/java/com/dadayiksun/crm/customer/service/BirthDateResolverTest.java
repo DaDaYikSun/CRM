@@ -34,7 +34,7 @@ class BirthDateResolverTest {
     }
 
     private static PetInput pet(LocalDate birthDate, PetInput.ApproxAge approx) {
-        return new PetInput("보리", birthDate, approx, 1L, 1L);
+        return new PetInput("보리", birthDate, approx, 1L, 1L, null, null);
     }
 
     @Test
