@@ -38,13 +38,13 @@ public class OptionQueryService {
 
     public List<BreedOption> breeds() {
         return jdbc.query("""
-                SELECT breed_id, name, default_coat_type_id
+                SELECT breed_id, name, default_coat_type_id, species
                   FROM breed
                  WHERE is_active = 1
                  ORDER BY sort_order, breed_id
                 """,
                 (rs, i) -> new BreedOption(rs.getLong("breed_id"), rs.getString("name"),
-                        rs.getObject("default_coat_type_id", Long.class)));
+                        rs.getObject("default_coat_type_id", Long.class), rs.getString("species")));
     }
 
     public List<CoatTypeOption> coatTypes() {

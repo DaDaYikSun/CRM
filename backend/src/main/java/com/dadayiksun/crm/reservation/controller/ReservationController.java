@@ -49,8 +49,19 @@ public class ReservationController {
             @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam("to") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(value = "serviceType", required = false) String serviceType,
-            @RequestParam(value = "vaccineTypeId", required = false) Long vaccineTypeId) {
-        return ApiResponse.of(service.lines(from, to, serviceType, vaccineTypeId));
+            @RequestParam(value = "vaccineTypeId", required = false) Long vaccineTypeId, CurrentStaff staff) {
+        List<ReservationLine> lines = service.lines(from, to, serviceType, vaccineTypeId);
+        return ApiResponse.of(staff.role() == Role.GROOMER ? lines.stream().map(ReservationController::forGroomer).toList()
+                : lines);
+    }
+
+    /**
+     * 미용사에게는 POL-RSV-003의 칸만 (아이 이름 · 서비스(접종이면 종류) · 시간 · 담당 미용사 · 예약 메모 · 번호 뒤 4자리, #432).
+     * 보호자 이름과 연락 기록 연결은 가린다 (연락 기록 · 보호자 정보 거부, POL-ACC-011). 번호는 모든 역할이 뒤 4자리만 받는다
+     */
+    static ReservationLine forGroomer(ReservationLine l) {
+        return new ReservationLine(l.reservationId(), l.petId(), l.petName(), null, l.phoneLast4(), l.serviceType(),
+                l.vaccineTypes(), l.reservedOn(), l.startTime(), l.endTime(), l.groomer(), l.status(), l.memo(), null);
     }
 
     @PostMapping("/api/reservations")

@@ -31,7 +31,7 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
     @Override
     public Optional<PetProfile> petProfile(long petId) {
         return jdbc.query("""
-                SELECT p.pet_id, p.birth_date, p.status, c.default_groom_weeks, DATE(p.created_at) AS registered_on
+                SELECT p.pet_id, p.birth_date, p.status, p.species, c.default_groom_weeks, DATE(p.created_at) AS registered_on
                   FROM pet p JOIN coat_type c ON c.coat_type_id = p.coat_type_id
                  WHERE p.pet_id = ?
                 """, (rs, i) -> new PetProfile(
@@ -39,7 +39,8 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
                         rs.getDate("birth_date").toLocalDate(),
                         "ACTIVE".equals(rs.getString("status")),
                         rs.getInt("default_groom_weeks") * 7,
-                        rs.getDate("registered_on").toLocalDate()), petId)
+                        rs.getDate("registered_on").toLocalDate(),
+                        "DOG".equals(rs.getString("species"))), petId)
                 .stream().findFirst();
     }
 

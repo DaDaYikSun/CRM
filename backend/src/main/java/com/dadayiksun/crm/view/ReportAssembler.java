@@ -79,7 +79,7 @@ public class ReportAssembler {
         return new Response(t.titleFor(pet.name()),
                 new Hospital(settings.getString(SettingKey.HOSPITAL_NAME), settings.getString(SettingKey.HOSPITAL_PHONE)),
                 detail.guardian().name(), clock.today(),
-                new Sections(petInfo, next, history, contactSummary), t.footerText());
+                new Sections(petInfo, next, history, contactSummary), t.footerText(), t.careNote());
     }
 
     /** 지난 접종 · 미용: 양식의 기간 안(오늘 포함, 한국 시간)에서 최근 순 (API 설계 3-9). 기간이 null이면 전체 */
@@ -97,9 +97,9 @@ public class ReportAssembler {
             .comparing(TimelineLine::date, Comparator.reverseOrder())
             .thenComparing(TimelineLine::id, Comparator.reverseOrder());
 
-    /** API 설계 3-9 모양. guardianName · issuedOn · petInfo의 털 유형 · 개인 미용 주기는 화면 설계 SCR-S10-02 항목이라 더했다. */
+    /** API 설계 3-9 모양. guardianName · issuedOn · petInfo의 털 유형 · 개인 미용 주기는 화면 설계 SCR-S10-02 항목이라 더했다. careNote는 병원 공통 진료 · 상담 · 홈케어 안내 (#413). */
     public record Response(String title, Hospital hospital, String guardianName, LocalDate issuedOn,
-            Sections sections, String footerNote) {
+            Sections sections, String footerNote, String careNote) {
     }
 
     public record Hospital(String name, String phone) {
