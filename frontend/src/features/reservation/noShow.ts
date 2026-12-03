@@ -21,8 +21,8 @@ export function needsNoShowCheck(
   nowHhmm: string,
 ): boolean {
   if (r.status !== "BOOKED") return false;
-  if (r.reservedOn < today) return true;
-  if (r.reservedOn > today) return false;
+  // 날짜까지 합쳐 분으로 센다: 어제 23:50 예약은 오늘 00:20부터 '확인 필요' (자정 넘김, PR #461 CodeRabbit 리뷰)
+  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${r.reservedOn}T00:00:00Z`)) / 86_400_000;
   const [h, m] = nowHhmm.split(":").map(Number);
-  return h * 60 + m >= addMinutes(r.startTime, NO_SHOW_CHECK_MINUTES);
+  return days * 1440 + h * 60 + m >= addMinutes(r.startTime, NO_SHOW_CHECK_MINUTES);
 }
