@@ -84,7 +84,11 @@ public class ReservationSettingsService {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, errors.get(0).message(), List.copyOf(errors));
         }
         // 예약 저장과 같은 행을 먼저 잠가, 설정을 바꾸는 사이 예약이 옛 값으로 저장되지 않게 한다 (DB 설계 4-16 아래)
-        settings.lockForUpdate(ReservationSettingsReader.OPEN_TIME);
+        try {
+            settings.lockForUpdate(ReservationSettingsReader.OPEN_TIME);
+        } catch (org.springframework.dao.PessimisticLockingFailureException e) {
+            throw new ApiException(ErrorCode.RESERVATION_CONFLICT); // 예약 저장이 행을 오래 잡고 있으면 500 대신 400 (예약 쪽 lockSafe와 같게)
+        }
         String closedValue = WEEKDAYS.stream().filter(closed::contains).reduce((a, b) -> a + "," + b).orElse("");
         saveString(ReservationSettingsReader.OPEN_TIME, ReservationService.hhmm(open));
         saveString(ReservationSettingsReader.CLOSE_TIME, ReservationService.hhmm(close));
