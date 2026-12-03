@@ -25,7 +25,8 @@ class SearchRepositoryDbTest extends RealDbTest {
     void 이름_뒤에_번호_뒤_4자리를_붙이면_둘_다_맞는_아이만_찾는다() {
         long desk = staff("데스크");
         long g = guardian(desk, "OK"); // 번호 01000000000 → 뒤 4자리 0000
-        String name = "검색" + UUID.randomUUID().toString().substring(0, 6);
+        // 이름이 숫자로 끝나면 뒤 4자리와 붙어 숫자 5자리가 되어 (이름 + 4자리)로 읽히지 않는다 (SearchQuery.nameWithLast4): 글자로 끝낸다
+        String name = "검색" + UUID.randomUUID().toString().substring(0, 6) + "봄";
         jdbc.update("UPDATE guardian SET name = ? WHERE guardian_id = ?", name, g);
         long p = pet(g, "보리", desk);
 
