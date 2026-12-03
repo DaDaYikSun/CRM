@@ -31,6 +31,7 @@ export type ErrorCode =
   | "PET_RAINBOW"
   | "LOGIN_ID_TAKEN"
   | "OPTION_DUPLICATE"
+  | "IDEMPOTENCY_BODY_CHANGED"
   | "INTERNAL_ERROR";
 
 export interface FieldError {
