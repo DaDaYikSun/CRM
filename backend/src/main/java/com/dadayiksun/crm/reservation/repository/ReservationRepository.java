@@ -47,6 +47,9 @@ public interface ReservationRepository {
             LocalTime end, Long groomerStaffId, String status) {
     }
 
+    /** 잠그지 않고 예약의 아이만 읽는다 (아이는 바뀌지 않음). 아이 행을 예약 행보다 먼저 잠그려고 */
+    Optional<Long> petIdOf(long reservationId);
+
     Optional<Current> lockById(long reservationId);
 
     void updateTime(long reservationId, LocalDate reservedOn, LocalTime start, LocalTime end, Long groomerStaffId,
