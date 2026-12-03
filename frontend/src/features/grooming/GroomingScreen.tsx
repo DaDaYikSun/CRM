@@ -9,8 +9,11 @@ import { PageGuide } from "@/components/ui/PageGuide";
 import { TextField } from "@/components/ui/TextField";
 import { Toast } from "@/components/ui/Toast";
 import { loadFailure, type Failure } from "@/lib/api/failure";
+import { fetchMe } from "@/lib/api/auth";
 import { getGrooming, type GroomingLine, type GroomingTab } from "@/lib/api/grooming";
+import { getReservations, type ReservationLine } from "@/lib/api/reservation";
 import { todayKst } from "@/lib/utils/date";
+import { TODAY_RESERVATION_COPY, countMine, groomingTimes } from "@/features/reservation/todayReservations";
 import { ageLabel } from "@/features/search/age";
 import type { PageData, Role } from "@/types/common";
 import { GroomingPanel } from "./GroomingPanel";
@@ -52,6 +55,10 @@ export function GroomingScreen({ role }: { role: Role }) {
   const [toast, setToast] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const today = todayKst();
+  // 오늘 미용 예약 (#437, K26): 미용사 '오늘 내 예약 n건'과 줄 배지. 못 불러오면 숫자 · 배지만 빼고 목록은 그대로 둔다
+  const [reservations, setReservations] = useState<ReservationLine[] | null>(null);
+  const [myStaffId, setMyStaffId] = useState<number | null>(null);
+  const [reservationsFailed, setReservationsFailed] = useState(false);
 
   // 탭 · 쪽이 바뀌면 이전 줄과 선택을 비운다. 기록 뒤 다시 부를 때(reload)는 비우지 않아 목록이 깜빡이지 않는다
   useEffect(() => {
@@ -85,6 +92,26 @@ export function GroomingScreen({ role }: { role: Role }) {
     };
   }, [tab, page, reload, attempt]);
 
+  useEffect(() => {
+    let stale = false;
+    Promise.all([getReservations(today, today, "GROOMING"), role === "GROOMER" ? fetchMe() : Promise.resolve(null)])
+      .then(([lines, me]) => {
+        if (stale) return;
+        setReservations(lines);
+        setReservationsFailed(false);
+        setMyStaffId(me?.staffId ?? null);
+      })
+      .catch(() => {
+        if (stale) return;
+        setReservations(null);
+        setReservationsFailed(true);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [today, role, reload, attempt]);
+  const resTimes = reservations ? groomingTimes(reservations) : new Map<number, string>();
+
   const retry = () => {
     heading.current?.focus(); // [다시 시도]가 사라져도 포커스를 잃지 않게 (PR #213 리뷰)
     setAttempt((n) => n + 1);
@@ -108,6 +135,13 @@ export function GroomingScreen({ role }: { role: Role }) {
           {GROOMING_COPY.title}
         </h1>
         <PageGuide screen="S-11" />
+        {reservationsFailed && <ErrorState onRetry={retry} />}
+        {reservations && myStaffId !== null && (
+          <p className={styles.sortNote}>
+            <strong>{TODAY_RESERVATION_COPY.mine(countMine(reservations, myStaffId))}</strong>{" "}
+            <Link href="/reservations">{TODAY_RESERVATION_COPY.mineLink}</Link>
+          </p>
+        )}
         <nav className={styles.tabs} aria-label="미용 예정 탭">
           {TABS.map((t) => (
             <Link key={t.value} href={href(t.value)} className={styles.tab} aria-current={t.value === tab ? "page" : undefined}>
@@ -144,6 +178,7 @@ export function GroomingScreen({ role }: { role: Role }) {
                         </span>
                       </span>
                       {line.dueDate && <span className={styles.due}>{line.dueDate}</span>}
+                      {resTimes.has(line.petId) && <Badge tone="brand">{TODAY_RESERVATION_COPY.badge(resTimes.get(line.petId)!)}</Badge>}
                       {badge && <Badge tone={BADGE_TONE[badge]}>{GROOMING_COPY.badge[badge]}</Badge>}
                     </button>
                   </li>
