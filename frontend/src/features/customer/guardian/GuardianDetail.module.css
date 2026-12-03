@@ -207,3 +207,15 @@
 .petLink:hover {
   color: var(--text-link);
 }
+
+/* #445 같은 집 다음 예정 한 줄 · 응답 패턴 */
+.householdNext {
+  margin: 0;
+  font-size: var(--font-size-14);
+  color: var(--text-default);
+}
+
+.responsePattern {
+  margin: var(--spacing-8) 0 0;
+  font-size: var(--font-size-14);
+}

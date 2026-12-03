@@ -121,6 +121,12 @@ export interface GuardianDetailPet {
   nextSchedule: NextSchedule | null;
 }
 
+/** 전화 응답 패턴 (FR-CUS-011, 정책 2-5 [제안]). 센 전화 연락이 3번 미만이면 응답에서 null */
+export interface ResponsePattern {
+  called: number;
+  answered: number;
+}
+
 export interface GuardianDetail {
   guardian: {
     guardianId: number;
@@ -139,6 +145,7 @@ export interface GuardianDetail {
     createdByName: string | null;
   };
   pets: GuardianDetailPet[];
+  responsePattern: ResponsePattern | null;
 }
 
 /** 바꿀 칸만 보낸다. 칸을 빼면 그대로, null이면 비운다 (API 설계 3-3) */

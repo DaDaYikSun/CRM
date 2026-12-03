@@ -24,6 +24,9 @@ import { normalizePhone, PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 import {
   CONTACT_TIME_NOTE_MAX,
   GUARDIAN_COPY,
+  RESPONSE_PATTERN_NOTE,
+  householdNextLine,
+  responsePatternText,
   GUARDIAN_SAVED_TOAST,
   REVERTED_TOAST,
   TAG_LABELS,
@@ -164,6 +167,8 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   }
 
   const errors = form && showErrors ? guardianFormErrors(form) : {};
+  const nextLine = householdNextLine(detail.pets, todayKst());
+  const responseText = responsePatternText(detail.responsePattern);
 
   return (
     <div className={styles.page}>
@@ -243,12 +248,19 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
                 {g.contactTimeNote && <> {g.contactTimeNote}</>}
               </dd>
             </dl>
+            {responseText && (
+              <p className={styles.responsePattern}>
+                <strong>{responseText}</strong>
+                <span className={styles.hint}> {RESPONSE_PATTERN_NOTE}</span>
+              </p>
+            )}
           </>
         )}
       </section>
 
       <section className={styles.pets} aria-label="같은 집 아이">
         <h2 className={styles.sectionTitle}>같은 집 아이</h2>
+        {nextLine && <p className={styles.householdNext}>{nextLine}</p>}
         <div className={styles.petGrid}>
           {detail.pets.map((p) => (
             <PetCard key={p.petId} pet={p} isAdmin={isAdmin} onRevert={() => { setRevertError(null); setRevertTarget(p); }} />

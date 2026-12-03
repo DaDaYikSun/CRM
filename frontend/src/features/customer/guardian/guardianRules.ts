@@ -1,6 +1,7 @@
 // S-06 보호자 상세 · S-07 프로필 수정의 문구와 입력 규칙 (FR-CUS-008). 문구는 정책 정의서 4-2 · 4-4 그대로다.
 
-import type { GuardianPatch, GuardianTagCode } from "@/lib/api/customer";
+import { formatDueDate } from "@/features/admin/message-templates/messageTemplateForm";
+import type { GuardianDetailPet, GuardianPatch, GuardianTagCode, ResponsePattern } from "@/lib/api/customer";
 import { normalizePhone } from "@/lib/utils/phone";
 
 export const GUARDIAN_COPY = {
@@ -156,4 +157,20 @@ export function insuranceFromSelect(value: string): boolean | null {
 export function registrationNoChange(saved: string | null, input: string): string | null | undefined {
   const next = input.trim() || null;
   return next === saved ? undefined : next;
+}
+
+/** 정책 4-4 S-06 '응답 패턴' [제안, #445]의 아래 안내 */
+export const RESPONSE_PATTERN_NOTE = "문자 · 번호 오류 연락은 세지 않습니다. 참고용이며 연락을 막는 기준이 아닙니다.";
+
+/** 정책 4-4 S-06 '응답 패턴': 서버가 센 전화 연락이 3번 이상일 때만 값을 준다 (정책 2-5 [제안]) */
+export function responsePatternText(p: ResponsePattern | null): string | null {
+  return p ? `전화 ${p.called}번 중 ${p.answered}번 받음` : null;
+}
+
+/** 정책 4-4 S-06 '같은 집 다음 예정' [제안]: '체리 접종 12월 5일 · 똘이 미용 12월 9일'. 무지개다리 · 열린 예정이 없는 아이는 뺀다 */
+export function householdNextLine(pets: GuardianDetailPet[], today: string): string | null {
+  const parts = pets
+    .filter((p) => p.status === "ACTIVE" && p.nextSchedule)
+    .map((p) => `${p.name} ${p.nextSchedule!.serviceType === "VACCINE" ? "접종" : "미용"} ${formatDueDate(p.nextSchedule!.dueDate, today)}`);
+  return parts.length ? parts.join(" · ") : null;
 }

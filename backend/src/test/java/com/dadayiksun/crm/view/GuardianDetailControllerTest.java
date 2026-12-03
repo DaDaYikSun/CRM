@@ -51,7 +51,8 @@ class GuardianDetailControllerTest {
                 OffsetDateTime.parse("2023-05-20T10:00:00+09:00"), "데스크 직원");
         var p = new GuardianDetailAssembler.PetCard(12L, "보리", "ACTIVE", "말티즈", "장모", LocalDate.of(2023, 5, 2),
                 false, null, null);
-        return new GuardianDetailAssembler.Response(g, List.of(p));
+        return new GuardianDetailAssembler.Response(g, List.of(p),
+                new com.dadayiksun.crm.contact.service.ResponsePatternService.ResponsePattern(5, 1));
     }
 
     @Test
@@ -62,7 +63,9 @@ class GuardianDetailControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.guardian.phone").value("01000000000"))
                 .andExpect(jsonPath("$.data.pets[0].name").value("보리"))
-                .andExpect(jsonPath("$.data.pets[0].nextSchedule").doesNotExist());
+                .andExpect(jsonPath("$.data.pets[0].nextSchedule").doesNotExist())
+                .andExpect(jsonPath("$.data.responsePattern.called").value(5))
+                .andExpect(jsonPath("$.data.responsePattern.answered").value(1));
     }
 
     @Test
