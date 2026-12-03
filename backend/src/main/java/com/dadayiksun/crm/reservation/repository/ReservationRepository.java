@@ -50,6 +50,9 @@ public interface ReservationRepository {
     /** 같은 아이 · 서비스에 from 이후 '예약됨' 예약이 (exceptId 말고) 더 있는가 (노쇼 뒤 다시 올릴지, PR #461 리뷰) */
     boolean hasOtherBooked(long petId, String serviceType, LocalDate from, long exceptId);
 
+    /** 같은 아이의 from 이후 '예약됨' 접종 예약(exceptId 말고)이 가진 접종 종류 (노쇼 뒤 종류마다 다시 올릴지) */
+    java.util.Set<Long> bookedVaccineTypesFrom(long petId, LocalDate from, long exceptId);
+
     /** 잠그지 않고 예약의 아이만 읽는다 (아이는 바뀌지 않음). 아이 행을 예약 행보다 먼저 잠그려고 */
     Optional<Long> petIdOf(long reservationId);
 

@@ -35,7 +35,25 @@ class ContactNoShowListenerTest {
     void 같은_서비스로_다시_잡힌_예약이_있으면_다시_올리지_않는다() {
         query.noShowSchedules.add(101L);
         listener.onNoShow(new ReservationNoShowMarkedEvent(31L, 12L, "GROOMING", List.of(), LocalDate.of(2026, 12, 4),
-                true));
+                true, List.of()));
+        verifyNoInteractions(schedules);
+    }
+
+    @Test
+    void 접종은_다시_잡힌_종류만_빼고_다음_날로_올린다() {
+        // A(1) · B(4) 노쇼 뒤 B만 다른 예약에 있으면 A 주기만 올린다 (PR #461 · #465 · #466 리뷰)
+        query.noShowSchedules.add(101L);
+        listener.onNoShow(new ReservationNoShowMarkedEvent(31L, 12L, "VACCINE", List.of(1L, 4L), LocalDate.of(2026, 12, 4),
+                false, List.of(4L)));
+        org.assertj.core.api.Assertions.assertThat(query.askedNoShowTypes).containsExactly(1L);
+        verify(schedules).update(101L, "NONE", 0, LocalDate.of(2026, 12, 5));
+    }
+
+    @Test
+    void 접종_종류가_모두_다시_잡혔으면_아무것도_바꾸지_않는다() {
+        query.noShowSchedules.add(101L);
+        listener.onNoShow(new ReservationNoShowMarkedEvent(31L, 12L, "VACCINE", List.of(1L), LocalDate.of(2026, 12, 4),
+                false, List.of(1L)));
         verifyNoInteractions(schedules);
     }
 

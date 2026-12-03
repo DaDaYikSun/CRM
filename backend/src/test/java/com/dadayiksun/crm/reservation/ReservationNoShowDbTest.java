@@ -40,7 +40,7 @@ class ReservationNoShowDbTest extends RealDbTest {
         long r = insert("""
                 INSERT INTO reservation (pet_id, guardian_id, service_type, reserved_on, start_time, end_time, created_by)
                 VALUES (?, ?, 'GROOMING', ?, '10:00', '11:00', ?)
-                """, p, g, today, desk);
+                """, p, g, today.minusDays(1), desk); // 어제 예약: 시작 + 30분이 늘 지나 있다 (POL-RSV-010)
 
         LocalDate next = tx().execute(s -> service.markNoShow(r, desk));
 
