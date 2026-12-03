@@ -39,7 +39,6 @@ export function CustomerGroupSection() {
         <h2 id="customer-group-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
           {COPY.title}
         </h2>
-        <p className={styles.note}>{COPY.guide}</p>
       </div>
       {error ? (
         <ErrorState
@@ -70,7 +69,6 @@ export function CustomerGroupSection() {
           <div className={styles.panelHead}>
             <h3 className={styles.sectionTitle}>{COPY.riskTitle}</h3>
             <Badge tone={data.atRisk.total > 0 ? "danger" : "neutral"}>{data.atRisk.total}마리</Badge>
-            <p className={styles.note}>{COPY.riskGuide}</p>
           </div>
           {data.atRisk.total === 0 ? (
             <p className={styles.empty}>{COPY.empty}</p>
