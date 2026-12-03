@@ -71,6 +71,8 @@ export function ReservationScreen({ role }: { role: Role }) {
   );
   const nowHhmm = nowKstHhmm(now);
   const days = byDay(lines.data ?? []);
+  // 조회 중이거나 실패했을 때(data 없음)는 빈 목록이 아니다: 빈 칸 예약 버튼과 빈 상태 문구는 조회에 성공했을 때만 (PR #487 CodeRabbit 리뷰)
+  const loaded = lines.data !== null;
   // 빈 칸 버튼은 지금 예약할 수 있는 칸에만 (지난 시각 · 쉬는 날 · 2개월 넘음 빼고, 모달 시간 고르기와 같은 기준)
   const open = settings ? availableStarts(date, today, nowHhmm, settings, SLOT_MINUTES) : [];
   const step = view === "DAY" ? 1 : 7;
@@ -136,7 +138,7 @@ export function ReservationScreen({ role }: { role: Role }) {
                   <div className={styles.slotBlocks}>
                     {here.map(block)}
                     {/* 빈 칸을 누르면 그 날짜 · 시각으로 예약 만들기 (POL-RSV-002, PR #465 CodeRabbit 리뷰). 미용사는 보기만 */}
-                    {canWrite && here.length === 0 && open.includes(slot) && (
+                    {canWrite && loaded && here.length === 0 && open.includes(slot) && (
                       <button type="button" className={styles.emptySlot} aria-label={`${slot} 예약 만들기`}
                         onClick={() => setModal({ kind: "create", date, startTime: slot })} />
                     )}
@@ -157,7 +159,7 @@ export function ReservationScreen({ role }: { role: Role }) {
               </h2>
               <div className={styles.slotBlocks}>
                 {(days.get(d) ?? []).map(block)}
-                {(days.get(d) ?? []).length === 0 && <p className={styles.empty}>{EMPTY_DAY}</p>}
+                {loaded && (days.get(d) ?? []).length === 0 && <p className={styles.empty}>{EMPTY_DAY}</p>}
               </div>
             </div>
           ))}

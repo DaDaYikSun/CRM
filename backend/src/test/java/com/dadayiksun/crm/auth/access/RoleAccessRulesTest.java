@@ -31,7 +31,7 @@ class RoleAccessRulesTest {
             "GET,/api/dashboard/summary", "GET,/api/reports/1",
             "GET,/api/admin/staff", "POST,/api/admin/staff", "PUT,/api/admin/rules/1",
             "POST,/api/reservations", "PATCH,/api/reservations/3", "POST,/api/reservations/3/cancel",
-            "POST,/api/reservations/3/no-show"
+            "POST,/api/reservations/3/no-show", "PUT,/api/admin/reservation-settings"
     })
     void 미용사는_거부(String method, String path) {
         assertThat(allowed(Role.GROOMER, method, path)).as("%s %s", method, path).isFalse();
