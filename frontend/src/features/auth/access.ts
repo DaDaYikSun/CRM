@@ -24,6 +24,7 @@ const ROUTES: [prefix: string, roles: Role[]][] = [
   ["/search", ALL],
   ["/pets", ALL],
   ["/grooming", ALL],
+  ["/reservations", ALL], // 예약관리: 미용사도 보기 (POL-RSV-003, #433)
   ["/admin", ["ADMIN"]],
   ["/dashboard", STAFF_ONLY],
   ["/targets", STAFF_ONLY],
