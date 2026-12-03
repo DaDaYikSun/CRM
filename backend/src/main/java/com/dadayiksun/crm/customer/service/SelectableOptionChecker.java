@@ -16,8 +16,12 @@ public class SelectableOptionChecker {
         this.jdbc = jdbc;
     }
 
-    public boolean isSelectableBreed(long breedId) {
-        return exists("SELECT COUNT(*) FROM breed WHERE breed_id = ? AND is_active = 1", breedId);
+    /** 그 동물 종류의 품종인지도 본다: 고양이에게 강아지 품종을 붙이지 못하게 (#414) */
+    public boolean isSelectableBreed(long breedId, String species) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM breed WHERE breed_id = ? AND species = ? AND is_active = 1", Integer.class,
+                breedId, species);
+        return count != null && count > 0;
     }
 
     public boolean isSelectableCoatType(long coatTypeId) {

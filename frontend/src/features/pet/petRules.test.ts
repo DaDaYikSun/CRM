@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner, siblingTabLabel } from "./petRules";
+import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix } from "./petRules";
 
 describe("scheduleBadge", () => {
   it("저장된 누락이면 날짜와 상관없이 누락", () => {
@@ -79,5 +79,13 @@ describe("siblingTabLabel (S-07 같은 집 탭, #412)", () => {
   it("무지개다리면 지금 보는 탭 · 형제 탭 모두 '(무지개다리)'를 붙인다", () => {
     expect(siblingTabLabel("보리", "RAINBOW")).toBe("보리 (무지개다리)");
     expect(siblingTabLabel("보리", "ACTIVE")).toBe("보리");
+  });
+});
+
+describe("speciesPrefix (아이 상세 동물 종류, #414)", () => {
+  it("강아지는 붙이지 않고, 고양이 · 기타는 붙인다", () => {
+    expect(speciesPrefix("DOG", null)).toBeNull();
+    expect(speciesPrefix("CAT", null)).toBe("고양이");
+    expect(speciesPrefix("OTHER", "토끼")).toBe("기타(토끼)");
   });
 });
