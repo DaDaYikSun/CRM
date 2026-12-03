@@ -119,7 +119,14 @@ export default function DashboardPage() {
                   />
                 )}
               </div>
-              {reservationsFailed && <ErrorState onRetry={() => setReservationsAttempt((n) => n + 1)} />}
+              {reservationsFailed && (
+                <ErrorState
+                  onRetry={() => {
+                    heading.current?.focus(); // 누르면 이 버튼이 사라지므로 포커스를 제목으로 옮긴다
+                    setReservationsAttempt((n) => n + 1);
+                  }}
+                />
+              )}
               {summary === null && (
                 <p className={styles.status} role="status">
                   {LOADING}
