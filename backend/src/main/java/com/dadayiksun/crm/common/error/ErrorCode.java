@@ -36,6 +36,11 @@ public enum ErrorCode {
     RESERVATION_CONFLICT(HttpStatus.BAD_REQUEST, "입력한 값을 확인해 주세요."),
     /** '예약됨'이 아닌 예약을 고치기 · 취소 · 노쇼 표시 (POL-RSV-009 · 010) */
     RESERVATION_NOT_BOOKED(HttpStatus.CONFLICT, "입력한 값을 확인해 주세요."),
+    /**
+     * 같은 저장 키에 다른 본문 (#475, K15). 처음 저장은 이미 끝났다: 화면은 문구 대신 새로 불러와 저장된 내용을 보인다.
+     * [?] 정책 4-2에 문구가 없어 공통 입력 문구를 쓴다
+     */
+    IDEMPOTENCY_BODY_CHANGED(HttpStatus.CONFLICT, ErrorCode.VALIDATION_FALLBACK_MESSAGE),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, null);
 
     /**
