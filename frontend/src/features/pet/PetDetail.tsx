@@ -18,7 +18,7 @@ import { RainbowDialog } from "@/features/customer/rainbow/RainbowDialog";
 import { isHeld } from "@/features/customer/rainbow/rainbowRules";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
-import { PET_COPY, SEVERE_TAG, cardPhotoUrl, phoneBannerMessage, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix } from "./petRules";
+import { PET_COPY, SEVERE_TAG, cardPhotoUrl, phoneBannerMessage, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix, householdTabs } from "./petRules";
 import { Timeline } from "./Timeline";
 import { VisitRecordModal } from "@/features/visit/VisitRecordModal";
 import type { VisitServiceType } from "@/lib/api/visit";
@@ -75,12 +75,18 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
     <div className={styles.page}>
       {siblings.length > 0 && (
         <nav className={styles.tabs} aria-label="같은 집 아이">
-          <span className={`${styles.tab} ${styles.tabCurrent}`} aria-current="page">{siblingTabLabel(pet.name, pet.status)}</span>
-          {siblings.map((s) => (
-            <Link key={s.petId} href={`/pets/${s.petId}`} className={styles.tab}>
-              {siblingTabLabel(s.name, s.status)}
-            </Link>
-          ))}
+          {/* 같은 집 아이는 늘 등록 순(pet_id)으로 두고 지금 아이만 표시한다: 누를 때마다 순서가 바뀌지 않게 (QA) */}
+          {householdTabs(pet, siblings).map((s) =>
+            s.petId === pet.petId ? (
+              <span key={s.petId} className={`${styles.tab} ${styles.tabCurrent}`} aria-current="page">
+                {siblingTabLabel(s.name, s.status)}
+              </span>
+            ) : (
+              <Link key={s.petId} href={`/pets/${s.petId}`} className={styles.tab}>
+                {siblingTabLabel(s.name, s.status)}
+              </Link>
+            ),
+          )}
         </nav>
       )}
 
