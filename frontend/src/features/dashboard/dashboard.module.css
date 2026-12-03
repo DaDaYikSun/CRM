@@ -639,3 +639,13 @@
   font-size: var(--font-size-12);
   opacity: 0.8;
 }
+
+/* 고객 그룹 (#332): 그룹 세 개를 한 줄로 */
+.groupList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-24);
+  margin: 0 0 var(--spacing-16);
+  padding: 0;
+  list-style: none;
+}

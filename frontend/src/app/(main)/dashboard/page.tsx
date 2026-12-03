@@ -9,6 +9,7 @@ import { getReservations, type ReservationLine } from "@/lib/api/reservation";
 import { KST_TIME_ZONE, todayKst } from "@/lib/utils/date";
 import { TODAY_RESERVATION_COPY, todaySummary } from "@/features/reservation/todayReservations";
 import { MetricsSection } from "@/features/dashboard/MetricsSection";
+import { CustomerGroupSection } from "@/features/dashboard/CustomerGroupSection";
 import { WrongNumberSection } from "@/features/dashboard/WrongNumberSection";
 import { StatCard, type StatCardTone } from "@/features/dashboard/StatCard";
 import { CARD_LABEL, TODAY_CARD_TABS, targetsHref, todayCards } from "@/features/dashboard/todayCards";
@@ -140,6 +141,7 @@ export default function DashboardPage() {
           <MetricsSection />
         </div>
       </div>
+      <CustomerGroupSection />
       <WrongNumberSection />
     </section>
   );

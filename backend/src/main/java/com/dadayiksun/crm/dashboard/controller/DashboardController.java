@@ -8,9 +8,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.dadayiksun.crm.common.response.ApiResponse;
 import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.web.PageQuery;
+import com.dadayiksun.crm.dashboard.dto.CustomerGroupsResponse;
 import com.dadayiksun.crm.dashboard.dto.MetricsResponse;
 import com.dadayiksun.crm.dashboard.dto.TrendResponse;
 import com.dadayiksun.crm.dashboard.repository.WrongNumberQuery;
+import com.dadayiksun.crm.dashboard.service.CustomerGroupService;
 import com.dadayiksun.crm.dashboard.service.DashboardMetricsService;
 import com.dadayiksun.crm.dashboard.service.DashboardTrendService;
 import com.dadayiksun.crm.dashboard.service.WrongNumberService;
@@ -26,12 +28,14 @@ public class DashboardController {
     private final DashboardMetricsService metrics;
     private final DashboardTrendService trends;
     private final WrongNumberService wrongNumbers;
+    private final CustomerGroupService customerGroups;
 
     public DashboardController(DashboardMetricsService metrics, DashboardTrendService trends,
-                               WrongNumberService wrongNumbers) {
+                               WrongNumberService wrongNumbers, CustomerGroupService customerGroups) {
         this.metrics = metrics;
         this.trends = trends;
         this.wrongNumbers = wrongNumbers;
+        this.customerGroups = customerGroups;
     }
 
     @GetMapping("/metrics")
@@ -51,5 +55,11 @@ public class DashboardController {
     @GetMapping("/wrong-numbers")
     public ApiResponse<PageResponse<WrongNumberQuery.Row>> wrongNumbers(@RequestParam(required = false) String page) {
         return ApiResponse.of(wrongNumbers.list(PageQuery.parse(page)));
+    }
+
+    /** 고객 그룹(단골 · 일반 · 휴면) 보호자 수와 누락 위험 아이 (FR-DASH-006, 정책 2-9, #332) */
+    @GetMapping("/customer-groups")
+    public ApiResponse<CustomerGroupsResponse> customerGroups() {
+        return ApiResponse.of(customerGroups.get());
     }
 }
