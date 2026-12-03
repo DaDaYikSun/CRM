@@ -8,8 +8,8 @@ public final class OptionResponses {
     private OptionResponses() {
     }
 
-    /** 품종. defaultCoatTypeId가 있으면 화면이 털 유형을 미리 고른다 (DB 4-4). 없으면 null. */
-    public record BreedOption(Long breedId, String name, Long defaultCoatTypeId) {
+    /** 품종. defaultCoatTypeId가 있으면 화면이 털 유형을 미리 고른다 (DB 4-4). 없으면 null. species로 화면이 동물 종류별로 거른다 (#414) */
+    public record BreedOption(Long breedId, String name, Long defaultCoatTypeId, String species) {
     }
 
     public record CoatTypeOption(Long coatTypeId, String code, String name) {

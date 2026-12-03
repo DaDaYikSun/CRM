@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageGuide } from "@/components/ui/PageGuide";
+import { fetchSettings } from "@/lib/api/customer";
 import { getTargetSummary, getTargets, type TargetSummary, type TargetTab } from "@/lib/api/target";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
-import { pagerSummary, prevPage } from "@/features/target/lineInfo";
+import { missedGuide, pagerSummary, prevPage } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -53,6 +54,12 @@ function Targets() {
   // 탭 · 쪽이 바뀌면 이전 줄을 바로 숨긴다. 저장 뒤 다시 부를 때(reload)는 그대로 두어 목록이 깜빡이지 않는다
   const data = lines.data?.shown === shown ? lines.data.result : null;
   const summary = counts.data;
+  // 누락 탭 기준 안내용이라 누락 탭에서만 부른다. 저장 뒤 목록을 다시 부를 때(reload) 같이 다시 읽어 지금 설정값을 보인다.
+  // 실패하면 안내만 숨긴다 (#415, PR #419 리뷰)
+  const settings = useQueryWithRetry(
+    () => (tab === "missed" ? fetchSettings() : Promise.resolve(null)),
+    [tab, reload],
+  );
   const error = lines.failure;
   const heading = useRef<HTMLHeadingElement>(null);
   // [다시 시도]를 누르면 그 버튼이 사라지므로 포커스를 제목으로 옮겨 잃지 않게 한다 (PR #213 리뷰)
@@ -106,6 +113,25 @@ function Targets() {
           );
         })}
       </nav>
+      {tab === "missed" && settings.data && (
+        <p className={styles.sortNote}>{missedGuide(settings.data.missThresholdDays)}</p>
+      )}
+      {/* 설정만 못 읽었을 때: 목록은 그대로 두고 안내 자리에 공통 조회 실패 + [다시 시도] (POL-ERR-001, PR #419 리뷰) */}
+      {tab === "missed" && settings.failure && (
+        <ErrorState
+          message={settings.failure.message}
+          onRetry={
+            settings.failure.retry
+              ? () => {
+                  // [다시 시도]가 사라지므로 목록 재시도처럼 포커스를 제목으로 옮긴다 (PR #419 리뷰)
+                  heading.current?.focus();
+                  settings.retry();
+                }
+              : undefined
+          }
+          retrying={settings.loading}
+        />
+      )}
       {error && (
         <ErrorState message={error.message} onRetry={error.retry ? retry : undefined} />
       )}

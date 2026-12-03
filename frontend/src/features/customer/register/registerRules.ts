@@ -1,7 +1,7 @@
 // S-08 보호자 · 아이 등록 폼 규칙 (#145). 화면 그리기와 떼어 테스트한다.
 // 근거: FR-CUS-001 · 002, POL-REG-001~005 · 010, POL-ERR-003, 정책 4-2 · 4-4, API 설계 3-2 · 3-3.
 
-import type { BreedOption, PetInput, RegisterGuardianInput } from "@/lib/api/customer";
+import type { BreedOption, PetInput, RegisterGuardianInput, Species } from "@/lib/api/customer";
 import { todayKst } from "@/lib/utils/date";
 import { normalizePhone } from "@/lib/utils/phone";
 
@@ -32,13 +32,14 @@ export function requiredMessage(label: string): string {
 }
 
 /** 필수 6칸 (POL-REG-001, T9). 표시 순서는 화면 순서 */
-export type RequiredField = "phone" | "guardianName" | "petName" | "birth" | "breedId" | "coatTypeId";
+export type RequiredField = "phone" | "guardianName" | "petName" | "speciesOther" | "birth" | "breedId" | "coatTypeId";
 
 export const REQUIRED_LABELS: Record<RequiredField, string> = {
   phone: "보호자 전화번호",
   guardianName: "보호자 이름",
   petName: "아이 이름",
   birth: "생년월일",
+  speciesOther: "동물 이름",
   breedId: "품종",
   coatTypeId: "털 유형",
 };
@@ -56,8 +57,21 @@ export interface RegisterFormState {
   birthDate: string;
   approxValue: string;
   approxUnit: AgeUnit;
+  /** 동물 종류 (#414). 바꾸면 고른 품종을 비운다 (품종 목록이 종류별) */
+  species: Species;
+  /** 기타일 때만 받는 동물 이름 (20자) */
+  speciesOther: string;
   breedId: string;
   coatTypeId: string;
+}
+
+/** 정책 4-4 S-08 '동물 종류' 선택지 글자 (#414) */
+export const SPECIES_LABEL: Record<Species, string> = { DOG: "강아지", CAT: "고양이", OTHER: "기타" };
+export const SPECIES_OTHER_MAX = 20;
+
+/** 고른 동물 종류의 품종만 (#414) */
+export function breedsFor(breeds: BreedOption[], species: Species): BreedOption[] {
+  return breeds.filter((b) => b.species === species);
 }
 
 export const EMPTY_FORM: RegisterFormState = {
@@ -70,6 +84,8 @@ export const EMPTY_FORM: RegisterFormState = {
   birthDate: "",
   approxValue: "",
   approxUnit: "years",
+  species: "DOG",
+  speciesOther: "",
   breedId: "",
   coatTypeId: "",
 };
@@ -108,6 +124,8 @@ function isFilled(form: RegisterFormState, field: RequiredField): boolean {
       return form.guardianName.trim() !== "";
     case "petName":
       return form.petName.trim() !== "";
+    case "speciesOther":
+      return form.species !== "OTHER" || form.speciesOther.trim() !== "";
     case "birth":
       return form.birthUnknown ? approxNumber(form.approxValue) !== null : form.birthDate !== "";
     case "breedId":
@@ -151,6 +169,8 @@ export function toPetInput(form: RegisterFormState): PetInput {
     approxAge: approx === null ? null : form.approxUnit === "months" ? { months: approx } : { years: approx },
     breedId: Number(form.breedId),
     coatTypeId: Number(form.coatTypeId),
+    species: form.species,
+    speciesOther: form.species === "OTHER" ? form.speciesOther.trim() : null,
   };
 }
 
@@ -173,6 +193,8 @@ export function fieldFromServer(field: string): RequiredField | null {
     "guardian.phone": "phone",
     "guardian.name": "guardianName",
     "pet.name": "petName",
+    "pet.species": "speciesOther",
+    "pet.speciesOther": "speciesOther",
     "pet.birthDate": "birth",
     "pet.approxAge": "birth",
     "pet.breedId": "breedId",
