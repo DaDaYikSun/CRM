@@ -20,6 +20,7 @@ import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.reservation.domain.ReservationBookedEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationRules;
 import com.dadayiksun.crm.reservation.domain.ReservationSettings;
@@ -62,6 +63,17 @@ public class ReservationService implements ReservationCommands {
         this.events = events;
     }
 
+    /**
+     * 연락 저장이 예약을 만들기 전에 부른다: 주기 행을 잠그기 전에 설정 → 아이 행을 먼저 잡아, 방문 기록(아이 → 주기)과
+     * 같은 순서로 맞춘다 (PR #459 · #466 CodeRabbit 리뷰). 아이 id 순서로 잠가 연락 저장끼리도 같은 순서다
+     */
+    @Override
+    @Transactional
+    public void lockBeforeContact(java.util.Collection<Long> petIds) {
+        lockWrites();
+        petIds.stream().distinct().sorted().forEach(id -> lockSafe(() -> reservations.pet(id)));
+    }
+
     @Override
     @Transactional
     public Created create(Draft d, Long contactLogId, long staffId) {
@@ -87,14 +99,24 @@ public class ReservationService implements ReservationCommands {
         if ("VACCINE".equals(d.serviceType())) {
             reservations.replaceVaccineTypes(id, d.vaccineTypeIds());
         }
+        if (contactLogId == null) {
+            events.publishEvent(new ReservationBookedEvent(id, d.petId(), d.serviceType(),
+                    "VACCINE".equals(d.serviceType()) ? d.vaccineTypeIds() : List.of()));
+        }
         return new Created(id, end);
     }
 
     /** 날짜 · 시각 · 담당 미용사 · 메모 · 접종 종류를 고친다. 아이 · 서비스는 바꾸지 않는다 (API 설계 3-11) */
     @Transactional
     public LocalTime update(long reservationId, Draft d, long staffId) {
-        lockWrites(); // 예약 행보다 먼저: 만들기(설정 → 아이 → 날짜 행)와 같은 순서 (PR #459 · #462 CodeRabbit 리뷰)
-        ReservationRepository.Current cur = reservations.lockById(reservationId)
+        // 잠금 순서는 어디서나 설정 → 아이 → 예약 행 (만들기 · 방문 기록 · 노쇼와 같게). 예약 행을 아이보다 먼저 잡으면
+        // 같은 아이의 방문 기록(아이 → 예약)과 서로 기다려 교착한다 (PR #458 · #460 신아림 리뷰). 예약의 아이는 바뀌지 않아
+        // 잠그지 않고 먼저 읽는다
+        lockWrites();
+        long petId = reservations.petIdOf(reservationId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        ReservationRepository.PetInfo pet = lockSafe(() -> reservations.pet(petId))
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        ReservationRepository.Current cur = lockSafe(() -> reservations.lockById(reservationId))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if (!"BOOKED".equals(cur.status())) {
             throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
@@ -102,8 +124,6 @@ public class ReservationService implements ReservationCommands {
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         String memo = checkFields(d, cur.serviceType(), errors);
         throwIfAny(errors);
-        ReservationRepository.PetInfo pet = reservations.pet(cur.petId())
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if ("RAINBOW".equals(pet.status())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
@@ -147,19 +167,29 @@ public class ReservationService implements ReservationCommands {
      */
     @Transactional
     public LocalDate markNoShow(long reservationId, long staffId) {
-        ReservationRepository.Current cur = reservations.lockById(reservationId)
+        // 아이 → 예약 행 순서로 잠근다: 같은 아이의 방문 기록(아이 → 주기 → 예약)과 같은 순서 (PR #458 · #460 신아림 리뷰)
+        long petId = reservations.petIdOf(reservationId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        lockSafe(() -> reservations.pet(petId));
+        ReservationRepository.Current cur = lockSafe(() -> reservations.lockById(reservationId))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if (!"BOOKED".equals(cur.status())) {
             throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
         }
         LocalDateTime now = clock.now();
+        // 날짜가 아직 안 된 예약은 노쇼일 수 없다: 실수로 누르면 주기가 다음 날 오늘 탭에 올라오고 노쇼 지표도 섞인다
+        // (POL-RSV-010, PR #461 신아림 리뷰). 같은 날 시작 + 30분 전 표시는 막지 않는다 [제안]
+        if (cur.reservedOn().isAfter(now.toLocalDate())) {
+            throwIfAny(List.of(invalid("reservedOn")));
+        }
         reservations.markNoShow(reservationId, now, staffId);
         List<Long> types = "VACCINE".equals(cur.serviceType())
                 ? reservations.vaccineTypes(List.of(reservationId)).stream()
                         .map(ReservationRepository.VaccineTypeName::vaccineTypeId).toList()
                 : List.of();
+        boolean stillBooked = reservations.hasOtherBooked(cur.petId(), cur.serviceType(), now.toLocalDate(),
+                reservationId);
         events.publishEvent(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), types,
-                now.toLocalDate()));
+                now.toLocalDate(), stillBooked));
         return now.toLocalDate().plusDays(1);
     }
 

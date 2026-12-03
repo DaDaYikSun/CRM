@@ -50,7 +50,8 @@ public class JdbcTargetCandidateQuery implements TargetCandidateQuery {
               LEFT JOIN staff st ON st.staff_id = lc.created_by
              WHERE s.status = 'OPEN'
                AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL
-                    OR (s.contact_state IN ('NONE', 'NO_ANSWER') AND s.next_contact_date IS NOT NULL))  -- 노쇼 뒤 다시 연락 · 그 뒤 전화 안 받음 (#436)
+                    OR (s.contact_state IN ('NONE', 'NO_ANSWER') AND s.next_contact_date IS NOT NULL)  -- 노쇼 뒤 다시 연락 · 그 뒤 전화 안 받음 (#436)
+                    OR lc.contact_log_id IS NOT NULL)  -- 오늘 결과를 남긴 줄은 그날 남긴다 (POL-TGT-010, PR #461 신아림 리뷰)
             """;
 
     private final NamedParameterJdbcTemplate jdbc;

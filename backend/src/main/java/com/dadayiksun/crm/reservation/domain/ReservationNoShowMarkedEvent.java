@@ -9,7 +9,14 @@ import java.util.List;
  * 예약 행은 JDBC로 써서 이벤트 전 flush가 필요 없다 (CONTRIBUTING 8-2 7번은 JPA 쓰기일 때).
  *
  * @param markedOn 노쇼로 표시한 날 (한국 날짜). 다음 연락일 = markedOn + 1
+ * @param stillBooked 같은 아이 · 서비스에 오늘 이후 '예약됨' 예약이 따로 있음: 이미 다시 잡혔으니 다시 연락 대상으로 올리지 않는다
+ *                    (PR #461 신아림 리뷰)
  */
 public record ReservationNoShowMarkedEvent(long reservationId, long petId, String serviceType,
-        List<Long> vaccineTypeIds, LocalDate markedOn) {
+        List<Long> vaccineTypeIds, LocalDate markedOn, boolean stillBooked) {
+
+    public ReservationNoShowMarkedEvent(long reservationId, long petId, String serviceType, List<Long> vaccineTypeIds,
+            LocalDate markedOn) {
+        this(reservationId, petId, serviceType, vaccineTypeIds, markedOn, false);
+    }
 }

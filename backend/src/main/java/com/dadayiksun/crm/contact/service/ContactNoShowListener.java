@@ -33,6 +33,9 @@ public class ContactNoShowListener {
 
     @EventListener
     public void onNoShow(ReservationNoShowMarkedEvent event) {
+        if (event.stillBooked()) {
+            return; // 같은 서비스로 다시 잡힌 예약이 있다: 주기는 '예약함' 그대로 (PR #461 신아림 리뷰)
+        }
         for (Long scheduleId : query.openScheduleIdsOf(event.petId(), event.serviceType(), event.vaccineTypeIds())) {
             schedules.update(scheduleId, "NONE", 0, event.markedOn().plusDays(NEXT_CONTACT_DAYS));
         }
