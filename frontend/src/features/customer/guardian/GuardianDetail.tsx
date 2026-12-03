@@ -20,7 +20,7 @@ import {
   type GuardianDetail as Detail,
   type GuardianDetailPet,
 } from "@/lib/api/customer";
-import { normalizePhone } from "@/lib/utils/phone";
+import { normalizePhone, PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 import {
   CONTACT_TIME_NOTE_MAX,
   GUARDIAN_COPY,
@@ -187,8 +187,10 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
               <TextField label="보호자 이름" required value={form.name} maxLength={30} error={errors.name}
                 onChange={(name) => setForm({ ...form, name })} />
               <TextField label="전화번호" required type="tel" value={form.phone} error={errors.phone}
-                hint={GUARDIAN_COPY.phoneChangeNote} onChange={(phone) => setForm({ ...form, phone })} />
+                hint={GUARDIAN_COPY.phoneChangeNote} placeholder={PHONE_PLACEHOLDER}
+                onChange={(phone) => setForm({ ...form, phone })} />
               <TextField label="보조 연락처" type="tel" value={form.subPhone} error={errors.subPhone}
+                placeholder={PHONE_PLACEHOLDER}
                 onChange={(subPhone) => setForm({ ...form, subPhone })} />
               <SegmentedControl label="선호 연락 방법"
                 options={[{ value: "", label: "선택 안 함" }, { value: "PHONE", label: "전화" }, { value: "SMS", label: "문자" }]}

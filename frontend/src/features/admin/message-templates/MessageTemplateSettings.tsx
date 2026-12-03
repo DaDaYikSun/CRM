@@ -38,6 +38,7 @@ import {
 } from "./messageTemplateForm";
 import adminStyles from "../rules/AdminForm.module.css";
 import styles from "./MessageTemplateSettings.module.css";
+import { HOSPITAL_PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 
 // B-04 문자 문구 · 병원 정보 (#180, FR-ADM-008, POL-CNT-005, 정책 4-3, 화면 설계 SCR-B04-01 ~ 07). 관리자만 (admin/layout.tsx, 서버도 막는다 NFR-SEC-002).
 // 병원 이름 · 전화번호와 문구 2개를 고치고 [문구 저장]으로 바뀐 것만 저장한다. 예시 아이 '보리' 미리보기는 입력하는 대로 바뀐다.
@@ -208,6 +209,7 @@ export function MessageTemplateSettings() {
               value={hospital.phone}
               onChange={(phone) => updateHospital({ phone })}
               maxLength={HOSPITAL_VALUE_MAX}
+              placeholder={HOSPITAL_PHONE_PLACEHOLDER}
               disabled={busy}
               error={phoneMessage}
             />
