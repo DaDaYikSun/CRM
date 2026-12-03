@@ -58,6 +58,7 @@ export function GroomingScreen({ role }: { role: Role }) {
   // 오늘 미용 예약 (#437, K26): 미용사 '오늘 내 예약 n건'과 줄 배지. 못 불러오면 숫자 · 배지만 빼고 목록은 그대로 둔다
   const [reservations, setReservations] = useState<ReservationLine[] | null>(null);
   const [myStaffId, setMyStaffId] = useState<number | null>(null);
+  const [reservationsFailed, setReservationsFailed] = useState(false);
 
   // 탭 · 쪽이 바뀌면 이전 줄과 선택을 비운다. 기록 뒤 다시 부를 때(reload)는 비우지 않아 목록이 깜빡이지 않는다
   useEffect(() => {
@@ -97,13 +98,18 @@ export function GroomingScreen({ role }: { role: Role }) {
       .then(([lines, me]) => {
         if (stale) return;
         setReservations(lines);
+        setReservationsFailed(false);
         setMyStaffId(me?.staffId ?? null);
       })
-      .catch(() => !stale && setReservations(null));
+      .catch(() => {
+        if (stale) return;
+        setReservations(null);
+        setReservationsFailed(true);
+      });
     return () => {
       stale = true;
     };
-  }, [today, role, reload]);
+  }, [today, role, reload, attempt]);
   const resTimes = reservations ? groomingTimes(reservations) : new Map<number, string>();
 
   const retry = () => {
@@ -129,6 +135,7 @@ export function GroomingScreen({ role }: { role: Role }) {
           {GROOMING_COPY.title}
         </h1>
         <PageGuide screen="S-11" />
+        {reservationsFailed && <ErrorState onRetry={retry} />}
         {reservations && myStaffId !== null && (
           <p className={styles.sortNote}>
             <strong>{TODAY_RESERVATION_COPY.mine(countMine(reservations, myStaffId))}</strong>{" "}

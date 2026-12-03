@@ -32,5 +32,4 @@ export const TODAY_RESERVATION_COPY = {
   cardLabel: "오늘 예약",
   cardValue: (s: { booked: number; noShow: number }) => `${s.booked}건 · 노쇼 ${s.noShow}건`,
   cardLink: "예약관리 열기",
-  loadFailed: "불러오지 못했습니다",
 } as const;

@@ -33,6 +33,7 @@ export default function DashboardPage() {
   // 오늘 예약 카드 (#437): 따로 불러서 실패해도 다른 카드는 보인다
   const [reservations, setReservations] = useState<ReservationLine[] | null>(null);
   const [reservationsFailed, setReservationsFailed] = useState(false);
+  const [reservationsAttempt, setReservationsAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export default function DashboardPage() {
     return () => {
       stale = true;
     };
-  }, [attempt]);
+  }, [attempt, reservationsAttempt]);
 
   useEffect(() => {
     let stale = false;
@@ -118,11 +119,7 @@ export default function DashboardPage() {
                   />
                 )}
               </div>
-              {reservationsFailed && (
-                <p className={styles.status} role="status">
-                  {TODAY_RESERVATION_COPY.cardLabel}: {TODAY_RESERVATION_COPY.loadFailed}
-                </p>
-              )}
+              {reservationsFailed && <ErrorState onRetry={() => setReservationsAttempt((n) => n + 1)} />}
               {summary === null && (
                 <p className={styles.status} role="status">
                   {LOADING}
