@@ -121,6 +121,15 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public java.util.Set<Long> bookedVaccineTypesFrom(long petId, LocalDate from, long exceptId) {
+        return new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT rv.vaccine_type_id FROM reservation r"
+                + " JOIN reservation_vaccine_type rv ON rv.reservation_id = r.reservation_id"
+                + " WHERE r.pet_id = :petId AND r.service_type = 'VACCINE' AND r.status = 'BOOKED'"
+                + " AND r.reserved_on >= :from AND r.reservation_id <> :exceptId",
+                Map.of("petId", petId, "from", Date.valueOf(from), "exceptId", exceptId), Long.class));
+    }
+
+    @Override
     public Optional<Long> petIdOf(long reservationId) {
         return jdbc.query("SELECT pet_id FROM reservation WHERE reservation_id = :id", Map.of("id", reservationId),
                 (rs, i) -> rs.getLong(1)).stream().findFirst();
