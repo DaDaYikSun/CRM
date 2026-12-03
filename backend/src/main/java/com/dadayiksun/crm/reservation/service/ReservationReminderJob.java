@@ -58,6 +58,9 @@ public class ReservationReminderJob {
         String hospitalPhone = settings.getString(SettingKey.HOSPITAL_PHONE);
         int sent = 0;
         for (ReservationRepository.ReminderTarget t : targets) {
+            if (ReservationReminderMessage.isNight(clock.now().toLocalTime())) {
+                break; // 오래 걸려 야간(POL-CNT-007)에 들어섰으면 남은 문자는 보내지 않는다
+            }
             // 한 예약의 실패(잠금 대기 초과 등)가 다른 예약 발송을 막지 않게 예약별로 처리한다
             boolean marked = false;
             try {
