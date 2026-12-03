@@ -4,6 +4,14 @@ import { api } from "./client";
 import type { ContactResult } from "./contact";
 
 export type TargetTab = "today" | "week" | "missed";
+/** 목록에서만 쓰는 '처리됨' 탭까지 (FR-TGT-005, #440). 요약 · 대시보드 카드는 TargetTab 세 개만 */
+export type TargetListTab = TargetTab | "done";
+
+/** 목록 거르기 (#440). 탭 숫자는 거르지 않은 값 */
+export interface TargetFilter {
+  service?: "vaccine" | "grooming";
+  period?: "3m" | "6m"; // 누락 탭만
+}
 
 export interface TargetItem {
   scheduleId: number;
@@ -11,6 +19,7 @@ export interface TargetItem {
   vaccineTypeName: string | null;
   dueDate: string; // YYYY-MM-DD
   missed: boolean; // 저장된 누락 판정이 있는지
+  missedAt: string | null; // 누락 판정일 ('누락 n일째', #440)
 }
 
 export interface TargetPet {
@@ -38,10 +47,14 @@ export interface TargetSummary {
   today: { total: number; done: number };
   week: { total: number; done: number };
   missed: number;
+  todayHouseholds: { total: number; done: number }; // 오늘 탭 집(보호자) 수 · 모두 처리한 집 수 (#440)
 }
 
-export function getTargets(tab: TargetTab, page: number): Promise<PageData<TargetLine>> {
-  return api.get<PageData<TargetLine>>(`/api/targets?tab=${tab}&page=${page}`);
+export function getTargets(tab: TargetListTab, page: number, filter: TargetFilter = {}): Promise<PageData<TargetLine>> {
+  const q = new URLSearchParams({ tab, page: String(page) });
+  if (filter.service) q.set("service", filter.service);
+  if (filter.period) q.set("period", filter.period);
+  return api.get<PageData<TargetLine>>(`/api/targets?${q.toString()}`);
 }
 
 export function getTargetSummary(): Promise<TargetSummary> {
