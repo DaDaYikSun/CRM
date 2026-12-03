@@ -7,10 +7,12 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey, SAVE_FAILED_MESSAGE } from "@/lib/api/client";
-import { fetchVaccineTypes, type VaccineTypeOption } from "@/lib/api/customer";
+import { fetchGuardianDetail, fetchVaccineTypes, type VaccineTypeOption } from "@/lib/api/customer";
+import { fetchPetTimeline } from "@/lib/api/pet";
 import { recordVisit, type VisitServiceType } from "@/lib/api/visit";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { todayKst } from "@/lib/utils/date";
+import { formatHospitalPhone } from "@/lib/utils/phone";
 import {
   broughtByValue,
   canSave,
@@ -31,6 +33,7 @@ import { PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 export function VisitRecordModal({
   petId,
   petName,
+  guardianId,
   initialService,
   groomer,
   onSaved,
@@ -38,6 +41,8 @@ export function VisitRecordModal({
 }: {
   petId: number;
   petName: string;
+  /** 보조 연락처로 채우기에 쓴다 (#444). 미용사는 전체 번호를 못 보므로 버튼이 없다 (POL-ACC-011) */
+  guardianId?: number;
   initialService: VisitServiceType;
   groomer: boolean;
   onSaved: (message: string) => void;
@@ -55,6 +60,9 @@ export function VisitRecordModal({
   const [memo, setMemo] = useState("");
   // 데려온 사람 번호 (FR-VIS-004, POL-REG-006): 주 보호자와 다른 가족이 데려왔을 때만 적는다. 그날 방문 기록에만 남는다
   const [broughtBy, setBroughtBy] = useState("");
+  // 빠른 입력 버튼에 쓸 번호 (#444). 못 불러오면 버튼만 없다 (편의 기능이라 오류를 띄우지 않는다)
+  const [subPhone, setSubPhone] = useState<string | null>(null);
+  const [lastBroughtBy, setLastBroughtBy] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [typesFailed, setTypesFailed] = useState(false);
@@ -77,6 +85,20 @@ export function VisitRecordModal({
       .then(setTypes)
       .catch(() => setTypesFailed(true));
   }, [groomer, typesAttempt]);
+
+  // 미용사에게는 전체 번호를 주지 않는다 (POL-ACC-011): 데스크 · 관리자만 부른다
+  useEffect(() => {
+    if (groomer) return;
+    if (guardianId !== undefined) {
+      fetchGuardianDetail(guardianId)
+        .then((d) => setSubPhone(d.guardian.subPhone))
+        .catch(() => setSubPhone(null));
+    }
+    // shortcut: 타임라인 첫 쪽에서만 찾는다. 지난 데려온 번호가 첫 쪽 밖이면 버튼이 없다, 자주 놓치면 서버에 칸을 더한다
+    fetchPetTimeline(petId, 1)
+      .then((t) => setLastBroughtBy(t.items.find((l) => l.kind !== "CONTACT" && l.broughtByPhone)?.broughtByPhone ?? null))
+      .catch(() => setLastBroughtBy(null));
+  }, [groomer, guardianId, petId]);
 
   async function save() {
     const input = {
@@ -178,8 +200,23 @@ export function VisitRecordModal({
           placeholder={PHONE_PLACEHOLDER}
           autoComplete="off"
           error={isBroughtByValid(broughtBy) ? undefined : VISIT_COPY.valueCheck}
+          hint={VISIT_COPY.broughtByHint}
           onChange={setBroughtBy}
         />
+        {(subPhone || lastBroughtBy) && (
+          <div className={styles.quickFill}>
+            {subPhone && (
+              <Button size="sm" variant="secondary" onClick={() => setBroughtBy(formatHospitalPhone(subPhone))}>
+                {VISIT_COPY.fillSubPhone}
+              </Button>
+            )}
+            {lastBroughtBy && (
+              <Button size="sm" variant="secondary" onClick={() => setBroughtBy(formatHospitalPhone(lastBroughtBy))}>
+                {VISIT_COPY.fillLastBroughtBy} {formatHospitalPhone(lastBroughtBy)}
+              </Button>
+            )}
+          </div>
+        )}
         <label className={styles.memo}>
           <span>메모</span>
           <textarea value={memo} maxLength={MEMO_MAX} rows={3} onChange={(e) => setMemo(e.target.value)} />

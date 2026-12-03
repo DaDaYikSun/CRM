@@ -155,6 +155,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
         <VisitRecordModal
           petId={pet.petId}
           petName={pet.name}
+          guardianId={guardian.guardianId}
           initialService={visitModal}
           groomer={groomer}
           onClose={() => setVisitModal(null)}
