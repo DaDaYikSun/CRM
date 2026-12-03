@@ -218,6 +218,8 @@ export function StaffManagement() {
               {staff.map((item) => {
                 const isMe = item.staffId === myStaffId;
                 const busy = busyId === item.staffId;
+                // 다른 직원을 바꾸는 중에도 모든 줄의 변경을 막는다: 늦게 도착한 옛 요청이 나중에 한 비활성화를 되돌리지 않게 (PR #498 CodeRabbit 리뷰)
+                const locked = busyId !== null;
                 return (
                   <tr key={item.staffId} className={item.isActive ? undefined : styles.inactive}>
                     <td>{item.name}</td>
@@ -228,7 +230,7 @@ export function StaffManagement() {
                           className={styles.roleSelect}
                           aria-label={`${item.name} 역할`}
                           value={item.role}
-                          disabled={busy}
+                          disabled={locked}
                           onChange={(e) => void change(item, { role: e.target.value as Role })}
                         >
                           {ROLE_OPTIONS.map((o) => (
@@ -248,16 +250,31 @@ export function StaffManagement() {
                     <td>
                       {item.isActive && !isMe && (
                         <div className={styles.rowActions}>
-                          <Button variant="secondary" size="sm" disabled={busy} onClick={() => openReset(item)}>
+                          <Button variant="secondary" size="sm" disabled={locked} onClick={() => openReset(item)}>
                             비밀번호 초기화
                           </Button>
                           <Button
                             variant="danger"
                             size="sm"
                             loading={busy}
+                            disabled={locked}
                             onClick={() => void change(item, { isActive: false })}
                           >
                             비활성화
+                          </Button>
+                        </div>
+                      )}
+                      {/* 실수로 비활성화한 직원을 되돌린다 (FR-ADM-001, #497 · QA). 서버는 isActive: true로 다시 연다 */}
+                      {!item.isActive && !isMe && (
+                        <div className={styles.rowActions}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={busy}
+                            disabled={locked}
+                            onClick={() => void change(item, { isActive: true })}
+                          >
+                            다시 활성화
                           </Button>
                         </div>
                       )}

@@ -3,7 +3,7 @@
 동물병원 재방문 관리 CRM "돌아올개" (팀 다다익선). 병원 직원(데스크 · 미용사 · 원장)이 반려동물별 접종 · 미용 예정일을 목록으로 챙기고, 보호자 연락 결과를 기록해 재방문으로 이어졌는지 숫자로 보는 웹 서비스다. 보호자 화면은 없다 (v2).
 
 - 프론트엔드: TypeScript + Next.js (`frontend/`), 백엔드: Spring Boot + MySQL 8.0 (`backend/`)
-- 일정: 스프린트 1 마감 11/27, 배포 12/4, 시연 12/10
+- 일정: 스프린트 1 마감 11/27, 시연 12/10 (배포하지 않고 로컬 시연, K28)
 - 사람용 규칙: [CONTRIBUTING.md](CONTRIBUTING.md). 이 파일은 그 규칙을 Claude가 지키도록 요약한 것이다.
 
 ## 먼저 읽을 곳
@@ -20,7 +20,7 @@
 
 ## ID
 
-- 요구사항 `FR-업무-번호`, 비기능 `NFR-종류-번호`, 정책 `POL-영역-번호`, 직원 화면 `S-01`~`S-11`, 백오피스 화면 `B-01`~`B-06`.
+- 요구사항 `FR-업무-번호`, 비기능 `NFR-종류-번호`, 정책 `POL-영역-번호`, 직원 화면 `S-01`~`S-13` (S-12 예약관리 · S-13 예약 모달, K26), 백오피스 화면 `B-01`~`B-06`.
 - 업무 코드와 패키지 · 폴더가 1:1이다: AUTH→auth, CUS→customer, SRCH→search, VIS→visit, CYC→cycle, TGT→target, CNT→contact, RSV→reservation (K26), DASH→dashboard, RPT→report, ADM→admin, COM→common, DATA→(seed 데이터).
 - 이슈, 커밋, PR, 코드 주석에서 이 ID를 그대로 쓴다. 새 ID를 만들지 않는다.
 
