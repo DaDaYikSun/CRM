@@ -29,6 +29,13 @@ public enum ErrorCode {
     LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 쓰는 아이디입니다. 다른 아이디를 입력해 주세요."),
     /** 같은 이름의 품종 · 털 유형 선택지 (정책 4-2 '같은 선택지 (B-03)', FR-ADM-005, #182) */
     OPTION_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 선택지입니다. 다른 이름을 입력해 주세요."),
+    // 예약 오류 (API 설계 1-5, K26, #431). [?] 정책 4-2에 문구가 아직 없어 공통 문구를 쓴다 (#427). 정해지면 문구만 바꾼다
+    /** 영업시간 밖 · 쉬는 요일 · 지난 시간 · 2개월 넘음 · 30분 칸 시작이 아님 (POL-RSV-004 · 005 · 021) */
+    RESERVATION_OUT_OF_HOURS(HttpStatus.BAD_REQUEST, "입력한 값을 확인해 주세요."),
+    /** 같은 미용사의 미용 예약과 겹침, 접종 칸이 다 참, 같은 아이 · 같은 서비스 예약과 시간이 겹침, 잠금 시간 초과 (POL-RSV-007 · 008). #431 완료 조건대로 400 */
+    RESERVATION_CONFLICT(HttpStatus.BAD_REQUEST, "입력한 값을 확인해 주세요."),
+    /** '예약됨'이 아닌 예약을 고치기 · 취소 · 노쇼 표시 (POL-RSV-009 · 010) */
+    RESERVATION_NOT_BOOKED(HttpStatus.CONFLICT, "입력한 값을 확인해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, null);
 
     /**

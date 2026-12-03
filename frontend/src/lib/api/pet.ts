@@ -8,7 +8,9 @@ export interface PetDetailResponse {
   pet: {
     petId: number;
     name: string;
-    species: "DOG";
+    species: "DOG" | "CAT" | "OTHER";
+    /** 기타일 때 동물 이름 (#414) */
+    speciesOther: string | null;
     status: "ACTIVE" | "RAINBOW";
     breed: { id: number; name: string };
     coatType: { id: number; name: string };

@@ -12,7 +12,7 @@ import java.util.List;
  */
 public record PetDetail(PetBlock pet, GuardianBlock guardian, List<Sibling> siblings) {
 
-    public record PetBlock(Long petId, String name, String species, String status, Named breed, Named coatType,
+    public record PetBlock(Long petId, String name, String species, String speciesOther, String status, Named breed, Named coatType,
             LocalDate birthDate, boolean birthDateEstimated, String registrationNo, String photoUrl,
             Boolean hasPetInsurance, BigDecimal weightKg, LocalDate contactHoldUntil,
             GroomInterval groomInterval) {

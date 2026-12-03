@@ -41,6 +41,8 @@ export interface PetProfileValues {
   birthDate: string;
   breedId: number;
   coatTypeId: number;
+  /** 품종 선택지를 이 동물 종류로 거른다. 종류는 프로필 수정으로 바꾸지 않는다 (#414) */
+  species: string;
   weightKg: number | null;
   registrationNo: string | null;
   hasPetInsurance: boolean | null;
@@ -50,7 +52,7 @@ export interface PetProfileValues {
 /** 아이 상세 응답에서 폼이 쓰는 값만 뽑는다 (S-07 카드 · 응답 유실 뒤 다시 읽기가 같이 쓴다) */
 export function toProfileValues(pet: PetDetailResponse["pet"]): PetProfileValues {
   return { petId: pet.petId, name: pet.name, birthDate: pet.birthDate, breedId: pet.breed.id,
-    coatTypeId: pet.coatType.id, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
+    coatTypeId: pet.coatType.id, species: pet.species, weightKg: pet.weightKg, registrationNo: pet.registrationNo,
     hasPetInsurance: pet.hasPetInsurance, photoUrl: pet.photoUrl };
 }
 
@@ -243,10 +245,10 @@ export function PetProfileForm({
         error={showErrors ? errors.name : undefined} />
       <TextField label="생년월일" type="date" value={birthDate} onChange={(v) => { setBirthDate(v); setBirthTouched(true); }} />
       <Select label="품종" required value={breedId} onChange={setBreedId}
-        options={breeds.map((b) => ({ value: String(b.breedId), label: b.name }))} />
+        options={breeds.filter((b) => b.species === pet.species).map((b) => ({ value: String(b.breedId), label: b.name }))} />
       <Select label="털 유형" required value={coatTypeId} onChange={setCoatTypeId}
         options={coatTypes.map((c) => ({ value: String(c.coatTypeId), label: c.name }))} />
-      <TextField label="체중(kg)" value={weight} onChange={setWeight}
+      <TextField label="체중(kg)" value={weight} onChange={setWeight} placeholder="예) 4.5"
         error={showErrors ? errors.weight : undefined} />
       <TextField label="등록번호" value={registrationNo} maxLength={REGISTRATION_NO_MAX} onChange={setRegistrationNo} />
       <Select label="펫보험" value={insurance} onChange={setInsurance} placeholder={INSURANCE_UNKNOWN_LABEL}

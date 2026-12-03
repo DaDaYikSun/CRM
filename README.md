@@ -3,7 +3,7 @@
 동물병원 재방문 관리 CRM 프로젝트 저장소입니다. (팀 다다익선 · 프로젝트 돌아올개)
 
 - 기술: 프론트엔드 TypeScript + Next.js, 백엔드 Spring + MySQL 8.0
-- 일정: 스프린트 1 마감 11/27 · 배포 12/4 · 시연 12/11
+- 일정: 스프린트 1 마감 11/27 · 배포 12/4 · 시연 12/10
 - 작업 규칙: [CONTRIBUTING.md](CONTRIBUTING.md) (이슈 · 브랜치 · 커밋 · PR)
 - Claude Code 규칙: [CLAUDE.md](CLAUDE.md), [.claude/skills/](.claude/skills/)
 - CI: [![CI](https://github.com/DaDaYikSun/CRM/actions/workflows/ci.yml/badge.svg)](https://github.com/DaDaYikSun/CRM/actions/workflows/ci.yml) PR · main push마다 [.github/workflows/ci.yml](.github/workflows/ci.yml)이 프론트(lint · 타입 검사 · 테스트 · 빌드)와 백엔드(`./gradlew test`, 실제 MySQL DB 테스트 포함)를 돌린다
