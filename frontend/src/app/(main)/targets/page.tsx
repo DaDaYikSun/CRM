@@ -74,6 +74,11 @@ function tabCount(summary: TargetSummary | null, tab: Tab): number | null {
   return tab === "missed" ? summary.missed : summary[tab].total;
 }
 
+/** 다음 보호자 추천에 그 목록 조건 키를 붙인다. 조건이 바뀌면 키가 달라져 버튼이 사라진다 (PR #517 CodeRabbit 리뷰) */
+function withKey<T extends object>(g: T | null, key: string): (T & { key: string }) | null {
+  return g && { ...g, key };
+}
+
 function Targets() {
   const params = useSearchParams();
   const tab = parseTab(params.get("tab"));
@@ -117,7 +122,7 @@ function Targets() {
   };
   const [selected, setSelected] = useState<number | null>(null);
   // 저장 뒤 열 수 있는 다음 보호자 (#440). 자동으로 바꾸지 않는다: 패널의 저장 안내(다음 연락일 등)를 읽을 수 있게
-  const [next, setNext] = useState<{ guardianId: number; guardianName: string } | null>(null);
+  const [next, setNext] = useState<{ guardianId: number; guardianName: string; key: string } | null>(null);
   // 다음 보호자 조회의 세대: 보호자를 고르거나 목록 조건이 바뀌면 옛 응답을 버린다 (PR #517 CodeRabbit 리뷰)
   const nextTicket = useRef(0);
   const listKey = `${tab}|${page}|${service}|${period}`;
@@ -212,7 +217,7 @@ function Targets() {
           />
         </div>
       )}
-      {next && selected !== null && (
+      {next && next.key === listKey && selected !== null && (
         <div className={styles.nextGuardian}>
           <Button size="sm" variant="secondary" onClick={() => select(next.guardianId)}>
             {TARGET_LIST_COPY.openNext(next.guardianName)}
@@ -310,10 +315,10 @@ function Targets() {
             const here = r ? nextGuardian(r.items, selected) : null;
             const ticket = ++nextTicket.current;
             const key = listKey;
-            setNext(here);
+            setNext(withKey(here, key));
             if (r && !here && tab !== "all" && r.page * r.size < r.total) {
               getTargets(tab, page + 1, filter)
-                .then((more) => ticket === nextTicket.current && key === listKeyRef.current && setNext(nextGuardian(more.items, null)))
+                .then((more) => ticket === nextTicket.current && key === listKeyRef.current && setNext(withKey(nextGuardian(more.items, null), key)))
                 .catch(() => ticket === nextTicket.current && key === listKeyRef.current && setNext(null));
             }
           }}
