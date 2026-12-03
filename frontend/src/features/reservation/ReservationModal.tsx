@@ -76,7 +76,8 @@ export function ReservationModal({
   today: string;
   nowHhmm: string;
   onClose: () => void;
-  onChanged: () => void;
+  /** notice: 닫은 뒤 알릴 문구 (409 IDEMPOTENCY_BODY_CHANGED 때 서버 문구, 정책 4-2) */
+  onChanged: (notice?: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState(mode.kind === "create");
@@ -165,7 +166,7 @@ export function ReservationModal({
       onChanged();
     } catch (e) {
       if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
-        onChanged();
+        onChanged(e.message); // 정책 4-2 '같은 저장을 고쳐 다시 보냄' (#507)
         return;
       }
       setError(errorText(e));

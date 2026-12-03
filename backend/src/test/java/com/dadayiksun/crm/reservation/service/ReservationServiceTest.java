@@ -162,7 +162,9 @@ class ReservationServiceTest {
         when(repo.lockById(55L)).thenReturn(Optional.of(new ReservationRepository.Current(55L, 12L, "GROOMING",
                 LocalDate.of(2026, 12, 3), LocalTime.of(8, 40), LocalTime.of(9, 40), 5L, "BOOKED")));
         assertThatThrownBy(() -> service.markNoShow(55L, 3L))
-                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED))
+                // 정책 4-2 '노쇼를 너무 일찍 표시' 그대로 (#507)
+                .hasMessage("예약 시작 30분이 지나야 노쇼로 표시할 수 있습니다.");
     }
 
     @Test

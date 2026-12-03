@@ -8,7 +8,7 @@ import { availableStarts, BOOKING_MONTHS, plusMonths, SLOT_MINUTES } from "./res
 import styles from "../contact.module.css";
 
 // 연락 패널 '예약함' 아래 예약 칸 (#434, POL-RSV-011). 아이 × 서비스마다 하나.
-// 칸 이름만 쓴다: 안내 문장은 화면 설계 뒤 정책 4-4에 들어오면 더한다 (정책 2-10 머리).
+// 칸 아래 안내(정책 4-4 S-04 예약 칸 아래)는 예약 칸이 여러 개여도 한 번만 보이게 ContactPanel이 그린다 (#507).
 // 미용 걸리는 시간은 털 유형마다 달라(POL-RSV-006) 끝 시각 검사는 서버가 한다. 여기서는 한 칸(30분)이 들어가는 시각만 보인다.
 export function ReservationFields({
   group,

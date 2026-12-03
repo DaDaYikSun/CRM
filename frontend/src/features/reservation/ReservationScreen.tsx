@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { PageGuide } from "@/components/ui/PageGuide";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
+import { Toast } from "@/components/ui/Toast";
 import { fetchVaccineTypes, type VaccineTypeOption } from "@/lib/api/customer";
 import {
   fetchGroomers,
@@ -27,7 +29,7 @@ import styles from "./reservation.module.css";
 
 // 예약 탭 시간표 (#433, FR-RSV-001 · 002, POL-RSV-002 · 003 · 005 · 009 · 010 · 015). 일간 · 주간, 전체 · 접종 · 미용 · 접종 종류 필터.
 // 만들기 · 고치기 · 취소 · 노쇼는 데스크 · 관리자만 (서버도 403). 미용사는 보기만 하고 서버가 칸을 가린다 (#432).
-// 화면 이름 · 칸 이름만 쓰고, 안내 문장은 화면 설계 뒤 정책 4-4에 들어오면 더한다 (정책 2-10 머리).
+// 제목 아래 안내는 정책 4-4 S-12 (역할마다 다름, #507).
 type View = "DAY" | "WEEK";
 
 /** 일간 줄: 지금 설정의 30분 칸 + 그 밖에서 시작하는 그날 예약의 시각, 시간순 */
@@ -53,6 +55,8 @@ export function ReservationScreen({ role }: { role: Role }) {
   const [vaccineTypeId, setVaccineTypeId] = useState("");
   const [reload, setReload] = useState(0);
   const [modal, setModal] = useState<ModalMode | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const pendingNotice = useRef<{ text: string; reload: number } | null>(null);
   // 설정 · 미용사 · 접종 종류는 함께 불러오고, 실패하면 빈 선택지로 숨기지 않고 오류와 [다시 시도]를 보인다 (POL-ERR-001, PR #466 CodeRabbit 리뷰)
   const options = useQueryWithRetry(
     () => Promise.all([fetchReservationSettings(), fetchGroomers(), fetchVaccineTypes()]),
@@ -66,7 +70,22 @@ export function ReservationScreen({ role }: { role: Role }) {
   const service = filter === "ALL" ? undefined : filter;
   const typeId = filter === "VACCINE" && vaccineTypeId ? Number(vaccineTypeId) : undefined;
   const lines = useQueryWithRetry(
-    () => getReservations(range.start, range.end, service, typeId),
+    () =>
+      getReservations(range.start, range.end, service, typeId).then(
+        (result) => {
+          // 새로 불러오기에 성공한 뒤에 '화면을 새로 불러왔습니다' 안내를 보인다 (PR #508 CodeRabbit 리뷰)
+          // 이 재조회(reload 번호)가 기다리던 안내만 보인다: 앞서 시작된 늦은 조회가 대신 띄우거나 지우지 않게 (PR #508 CodeRabbit 리뷰)
+          if (pendingNotice.current?.reload === reload) {
+            setToast(pendingNotice.current.text);
+            pendingNotice.current = null;
+          }
+          return result;
+        },
+        (error: unknown) => {
+          if (pendingNotice.current?.reload === reload) pendingNotice.current = null;
+          throw error;
+        },
+      ),
     [range.start, range.end, service, typeId, reload],
   );
   const nowHhmm = nowKstHhmm(now);
@@ -101,6 +120,7 @@ export function ReservationScreen({ role }: { role: Role }) {
           <Button onClick={() => setModal({ kind: "create", date })}>예약 만들기</Button>
         )}
       </div>
+      <PageGuide screen={canWrite ? "S-12" : "S-12-GROOMER"} />
 
       <div className={styles.toolbar}>
         <div className={styles.dateNav}>
@@ -177,12 +197,14 @@ export function ReservationScreen({ role }: { role: Role }) {
           today={today}
           nowHhmm={nowHhmm}
           onClose={() => setModal(null)}
-          onChanged={() => {
+          onChanged={(notice) => {
             setModal(null);
-            setReload((n) => n + 1);
+            pendingNotice.current = notice ? { text: notice, reload: reload + 1 } : null;
+            setReload(reload + 1);
           }}
         />
       )}
+      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
     </div>
   );
 }

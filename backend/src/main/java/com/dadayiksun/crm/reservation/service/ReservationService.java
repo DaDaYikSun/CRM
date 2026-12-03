@@ -200,7 +200,7 @@ public class ReservationService implements ReservationCommands {
         // 시작 + 30분이 지나야 노쇼다 ('확인 필요'와 같은 경계, POL-RSV-010). 날짜가 안 된 예약도 여기서 막힌다
         // (PR #461 신아림 · CodeRabbit 리뷰)
         if (now.isBefore(cur.reservedOn().atTime(cur.start()).plusMinutes(ReservationRules.NO_SHOW_CHECK_MINUTES))) {
-            throwIfAny(List.of(invalid("startTime")));
+            throwIfAny(List.of(new ErrorResponse.FieldError("startTime", NO_SHOW_TOO_EARLY)));
         }
         reservations.markNoShow(reservationId, now, staffId);
         List<Long> types = "VACCINE".equals(cur.serviceType())
@@ -342,6 +342,10 @@ public class ReservationService implements ReservationCommands {
     private static Long groomerOf(Draft d) {
         return "GROOMING".equals(d.serviceType()) ? d.groomerStaffId() : null;
     }
+
+    /** 정책 4-2 '노쇼를 너무 일찍 표시' (POL-RSV-010, #493 · #507). 30분은 고정값 상수에서 */
+    static final String NO_SHOW_TOO_EARLY =
+            "예약 시작 " + ReservationRules.NO_SHOW_CHECK_MINUTES + "분이 지나야 노쇼로 표시할 수 있습니다.";
 
     private static ErrorResponse.FieldError invalid(String field) {
         return new ErrorResponse.FieldError(field, ErrorCode.VALIDATION_FALLBACK_MESSAGE);
