@@ -21,7 +21,7 @@ import {
   type Species,
 } from "@/lib/api/customer";
 import { todayKst } from "@/lib/utils/date";
-import { normalizePhone } from "@/lib/utils/phone";
+import { normalizePhone, PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 import {
   EMPTY_FORM,
   PHONE_CHECK_FAILED,
@@ -237,6 +237,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
               hint={mode.kind === "new" && phoneCheckFailed ? PHONE_CHECK_FAILED : undefined}
               autoComplete="off"
               maxLength={13}
+              placeholder={PHONE_PLACEHOLDER}
               disabled={mode.kind === "existing"}
             />
             <TextField
