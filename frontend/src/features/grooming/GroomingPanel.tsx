@@ -156,6 +156,7 @@ export function GroomingPanel({ petId, role, onSaved }: { petId: number; role: R
         <VisitRecordModal
           petId={pet.petId}
           petName={pet.name}
+          guardianId={guardian.guardianId}
           initialService="GROOMING"
           groomer={groomer}
           onClose={() => setRecording(false)}
