@@ -40,6 +40,18 @@ class SearchTest {
     }
 
     @Test
+    void 이름_뒤에_번호_뒤_4자리가_붙으면_둘을_함께_맞춘다() {
+        // 정책 4-2 '검색 결과 많음' 안내대로 (PR #481 CodeRabbit 리뷰)
+        SearchQuery q = SearchQuery.parse("김민수 1234");
+        assertThat(q.nameWithLast4()).isTrue();
+        assertThat(q.namePart()).isEqualTo("김민수");
+        assertThat(q.last4()).isEqualTo("1234");
+        assertThat(SearchQuery.parse("1234").nameWithLast4()).isFalse(); // 숫자만은 전화번호
+        assertThat(SearchQuery.parse("보리2").nameWithLast4()).isFalse(); // 4자리가 아니면 이름
+        assertThat(SearchQuery.parse("보리").last4()).isNull();
+    }
+
+    @Test
     void 숫자만_남으면_전화번호_아니면_이름() {
         assertThat(SearchQuery.parse("0000").phone()).isTrue();
         assertThat(SearchQuery.parse("보 리").phone()).isFalse();
