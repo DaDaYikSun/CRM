@@ -17,6 +17,8 @@ export interface TextFieldProps {
   disabled?: boolean;
   min?: number | string;
   max?: number | string;
+  /** 칸이 비었을 때 회색 예시 (#415). 문구는 정책 4-4 */
+  placeholder?: string;
 }
 
 export function TextField({
@@ -33,6 +35,7 @@ export function TextField({
   disabled,
   min,
   max,
+  placeholder,
 }: TextFieldProps) {
   const id = useId();
   const messageId = `${id}-message`;
@@ -54,6 +57,7 @@ export function TextField({
         disabled={disabled}
         min={min}
         max={max}
+        placeholder={placeholder}
         aria-required={required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? messageId : undefined}

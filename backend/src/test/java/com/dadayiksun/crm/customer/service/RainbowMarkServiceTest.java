@@ -60,7 +60,7 @@ class RainbowMarkServiceTest {
     }
 
     private Pet pet(long id) {
-        Pet p = Pet.register(7L, "아이" + id, 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), true));
+        Pet p = Pet.register(7L, "아이" + id, "DOG", null, 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), true));
         ReflectionTestUtils.setField(p, "petId", id);
         pets.put(id, p);
         return p;

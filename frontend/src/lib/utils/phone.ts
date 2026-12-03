@@ -1,5 +1,9 @@
 // 전화번호는 숫자만 남겨 저장 · 비교한다 (DB 설계 1장, API 설계 1-4, FR-SRCH-001).
 
+/** 번호 칸 회색 예시 (정책 4-4 '입력칸 예시', #415) */
+export const PHONE_PLACEHOLDER = "예) 010-0000-0000";
+export const HOSPITAL_PHONE_PLACEHOLDER = "예) 02-000-0000";
+
 /** 하이픈 · 띄어쓰기 등을 지우고 숫자만 남긴다 */
 export function normalizePhone(input: string): string {
   return input.replace(/\D/g, "");

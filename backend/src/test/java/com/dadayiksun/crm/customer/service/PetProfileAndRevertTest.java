@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -68,7 +69,7 @@ class PetProfileAndRevertTest {
         profile = new PetProfileService(repo, options, jdbc, clock, events::add);
         revert = new RainbowRevertService(repo, log, clock, events::add);
         pets = new java.util.LinkedHashMap<>();
-        when(options.isSelectableBreed(anyLong())).thenReturn(true);
+        when(options.isSelectableBreed(anyLong(), anyString())).thenReturn(true);
         when(options.isSelectableCoatType(anyLong())).thenReturn(true);
         when(repo.findById(anyLong())).thenAnswer(i -> Optional.ofNullable(pets.get(i.<Long>getArgument(0))));
         when(repo.findGuardianId(anyLong()))
@@ -77,7 +78,7 @@ class PetProfileAndRevertTest {
     }
 
     private Pet pet(long id, boolean rainbow, LocalDate holdUntil, Long holdBy) {
-        Pet p = Pet.register(7L, "아이" + id, 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), true));
+        Pet p = Pet.register(7L, "아이" + id, "DOG", null, 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), true));
         ReflectionTestUtils.setField(p, "petId", id);
         if (rainbow) {
             ReflectionTestUtils.setField(p, "status", PetStatus.RAINBOW);

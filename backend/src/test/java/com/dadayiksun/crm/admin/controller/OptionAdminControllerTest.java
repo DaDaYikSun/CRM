@@ -65,8 +65,8 @@ class OptionAdminControllerTest {
 
     @Test
     void 품종_목록은_숨긴_것도_준다() throws Exception {
-        when(options.breeds()).thenReturn(List.of(new BreedItem(1L, "말티즈", 3L, 1, true),
-                new BreedItem(2L, "옛 품종", null, 2, false)));
+        when(options.breeds()).thenReturn(List.of(new BreedItem(1L, "말티즈", 3L, 1, true, "DOG"),
+                new BreedItem(2L, "옛 품종", null, 2, false, "DOG")));
         mvc.perform(get("/api/admin/breeds").session(AuthTestSupport.session(Role.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[1].isActive").value(false))
