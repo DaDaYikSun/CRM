@@ -28,6 +28,8 @@ import {
   defaultNextContactDate,
   formatPhone,
   historyPager,
+  lastContactLine,
+  panelShortcut,
   householdResult,
   isContactDirty,
   isNightKst,
@@ -95,6 +97,8 @@ export function ContactPanel({
   const [history, setHistory] = useState<PageData<ContactHistoryItem> | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyError, setHistoryError] = useState(false);
+  // 지난 연락 1쪽 첫 줄(최근 순). 쪽을 넘겨도 위 요약 한 줄은 그대로 (#441)
+  const [latest, setLatest] = useState<ContactHistoryItem | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
@@ -153,7 +157,11 @@ export function ContactPanel({
     let stale = false;
     setHistoryError(false);
     getContactHistory(guardianId, historyPage)
-      .then((h) => !stale && setHistory(h))
+      .then((h) => {
+        if (stale) return;
+        setHistory(h);
+        if (historyPage === 1) setLatest(h.items[0]);
+      })
       .catch(() => {
         if (stale) return;
         setHistory(null);
@@ -311,6 +319,7 @@ export function ContactPanel({
   }
 
   const g = panel?.guardian;
+  const lastLine = g ? lastContactLine(latest, g.preferredContact) : null;
   const secondDay = g ? secondDayCopy(g.smsAgreed) : null;
   const hasSecondDay = items.some((i) => isSecondDayItem(i, today));
 
@@ -359,6 +368,7 @@ export function ContactPanel({
               </p>
             )}
 
+            {lastLine && <p className={styles.hint}>{lastLine}</p>}
             {panel.todayContact && (
               <Notice tone="info">{todayContactMessage(panel.todayContact.staffName, panel.todayContact.time)}</Notice>
             )}
@@ -376,8 +386,25 @@ export function ContactPanel({
                 e.preventDefault();
                 void requestSave();
               }}
+              onKeyDown={(e) => {
+                if (saving) return;
+                const el = e.target as HTMLElement;
+                const action = panelShortcut(
+                  e.key,
+                  { tag: el.tagName, resultButton: el.hasAttribute("aria-pressed") },
+                  e.ctrlKey || e.altKey || e.metaKey,
+                );
+                if (!action) return;
+                e.preventDefault();
+                if (action === "save") {
+                  // [저장]이 꺼져 있으면(결과 · 예약 칸 빔 등) 누르지 않는다. 버튼 조건을 그대로 따른다
+                  const submit = e.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
+                  if (submit && !submit.disabled) submit.click();
+                } else chooseAll(action.result);
+              }}
             >
               <ResultButtons label="모든 항목에 같은 결과" value={undefined} onChange={chooseAll} disabled={saving} />
+              <p className={styles.hint}>{COPY.shortcutHint}</p>
               <ul className={styles.items}>
                 {panel.pets.map((pet) =>
                   pet.items.map((i) => (
