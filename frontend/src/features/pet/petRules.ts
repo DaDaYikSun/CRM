@@ -86,3 +86,31 @@ export function showsPhoneBanner(role: Role): boolean {
 export function householdTabs<T extends { petId: number }>(current: T, siblings: T[]): T[] {
   return [current, ...siblings.filter((s) => s.petId !== current.petId)].sort((a, b) => a.petId - b.petId);
 }
+
+/** 남은 날 막대가 차기 시작하는 날 수: 예정일 30일 전부터 (#443, 요구사항 근거 없음(설계 결정)) */
+export const DUE_BAR_DAYS = 30;
+
+/**
+ * 접종 진행 한 줄 (FR-CUS-009, #443, 정책 4-4 S-07 [제안]).
+ * 기초가 남았으면 '기초 5회 중 2회 ●●○○○', 아니면 '올해 3회'. 진행이 없으면 null
+ */
+export function progressLabel(p: { primaryTotal: number | null; primaryDone: number | null; thisYear: number } | undefined): string | null {
+  if (!p) return null;
+  if (p.primaryTotal !== null && p.primaryDone !== null) {
+    const dots = "●".repeat(p.primaryDone) + "○".repeat(Math.max(0, p.primaryTotal - p.primaryDone));
+    return `기초 ${p.primaryTotal}회 중 ${p.primaryDone}회 ${dots}`;
+  }
+  return `올해 ${p.thisYear}회`;
+}
+
+/**
+ * 다음 예정까지 남은 날 (#443). days는 예정일 - 오늘. 막대 fill은 0~1(30일 전부터 차서 예정일에 가득), 지나면 over.
+ * 글자는 '{n}일 남음' · '오늘' · '{n}일 지남'
+ */
+export function dueBar(dueDate: string, today: string): { days: number; fill: number; over: boolean; label: string } {
+  const utc = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  const days = Math.round((utc(dueDate) - utc(today)) / 86_400_000);
+  const fill = Math.min(1, Math.max(0, (DUE_BAR_DAYS - days) / DUE_BAR_DAYS));
+  const label = days > 0 ? `${days}일 남음` : days === 0 ? "오늘" : `${-days}일 지남`;
+  return { days, fill, over: days < 0, label };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PET_COPY, cardPhotoUrl, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix, householdTabs } from "./petRules";
+import { PET_COPY, cardPhotoUrl, dueBar, progressLabel, lastPage, phoneBannerMessage, recordedTime, scheduleBadge, showsPhoneBanner, siblingTabLabel, speciesPrefix, householdTabs } from "./petRules";
 
 describe("scheduleBadge", () => {
   it("저장된 누락이면 날짜와 상관없이 누락", () => {
@@ -97,5 +97,20 @@ describe("householdTabs (같은 집 아이 탭 순서, QA)", () => {
     const mungchi = { petId: 3, name: "뭉치" };
     expect(householdTabs(maru, [koko, mungchi]).map((p) => p.name)).toEqual(["코코", "마루", "뭉치"]);
     expect(householdTabs(koko, [maru, mungchi]).map((p) => p.name)).toEqual(["코코", "마루", "뭉치"]);
+  });
+});
+
+describe("접종 진행 · 남은 날 (#443)", () => {
+  it("기초가 남으면 점으로, 아니면 올해 횟수", () => {
+    expect(progressLabel({ primaryTotal: 3, primaryDone: 2, thisYear: 2 })).toBe("기초 3회 중 2회 ●●○");
+    expect(progressLabel({ primaryTotal: null, primaryDone: null, thisYear: 8 })).toBe("올해 8회");
+    expect(progressLabel(undefined)).toBeNull();
+  });
+
+  it("30일 전부터 차고, 예정일에 가득, 지나면 빨강", () => {
+    expect(dueBar("2026-12-31", "2026-12-01")).toEqual({ days: 30, fill: 0, over: false, label: "30일 남음" });
+    expect(dueBar("2026-12-16", "2026-12-01")).toMatchObject({ fill: 0.5, label: "15일 남음" });
+    expect(dueBar("2026-12-01", "2026-12-01")).toMatchObject({ fill: 1, over: false, label: "오늘" });
+    expect(dueBar("2026-11-28", "2026-12-01")).toMatchObject({ fill: 1, over: true, label: "3일 지남" });
   });
 });
