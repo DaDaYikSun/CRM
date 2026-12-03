@@ -198,6 +198,36 @@ public class JdbcReservationRepository implements ReservationRepository {
                 Map.of(), (rs, i) -> new Groomer(rs.getLong("staff_id"), rs.getString("name")));
     }
 
+    @Override
+    public Optional<VisitInfo> visit(long visitId) {
+        return jdbc.query("SELECT pet_id, service_type, vaccine_type_id, visit_date FROM visit WHERE visit_id = :id",
+                Map.of("id", visitId), (rs, i) -> new VisitInfo(rs.getLong("pet_id"), rs.getString("service_type"),
+                        nullableLong(rs, "vaccine_type_id"), rs.getDate("visit_date").toLocalDate()))
+                .stream().findFirst();
+    }
+
+    @Override
+    public Optional<Long> lockBookedForVisit(long petId, String serviceType, Long vaccineTypeId, LocalDate date) {
+        return jdbc.query("""
+                SELECT r.reservation_id FROM reservation r
+                 WHERE r.pet_id = :petId AND r.service_type = :service AND r.reserved_on = :date AND r.status = 'BOOKED'
+                   AND (:typeId IS NULL OR EXISTS (SELECT 1 FROM reservation_vaccine_type rv
+                                                    WHERE rv.reservation_id = r.reservation_id
+                                                      AND rv.vaccine_type_id = :typeId))
+                 ORDER BY r.start_time, r.reservation_id
+                 LIMIT 1
+                 FOR UPDATE
+                """, new MapSqlParameterSource("petId", petId).addValue("service", serviceType)
+                .addValue("date", Date.valueOf(date)).addValue("typeId", vaccineTypeId, Types.BIGINT),
+                (rs, i) -> rs.getLong("reservation_id")).stream().findFirst();
+    }
+
+    @Override
+    public void markVisited(long reservationId, long visitId) {
+        jdbc.update("UPDATE reservation SET status = 'VISITED', visit_id = :visitId WHERE reservation_id = :id",
+                Map.of("id", reservationId, "visitId", visitId));
+    }
+
     private static Long nullableLong(ResultSet rs, String column) throws SQLException {
         long v = rs.getLong(column);
         return rs.wasNull() ? null : v;

@@ -13,6 +13,7 @@ import com.dadayiksun.crm.common.audit.RuleChangeLogWriter;
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
+import com.dadayiksun.crm.customer.domain.Species;
 import com.dadayiksun.crm.customer.dto.OptionAdminDtos.BreedInput;
 import com.dadayiksun.crm.customer.dto.OptionAdminDtos.BreedItem;
 import com.dadayiksun.crm.customer.dto.OptionAdminDtos.CoatTypeInput;
@@ -50,27 +51,31 @@ public class OptionAdminService {
 
     @Transactional(readOnly = true)
     public List<BreedItem> breeds() {
-        return jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active FROM breed"
+        return jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active, species FROM breed"
                 + " ORDER BY sort_order, breed_id", (rs, i) -> new BreedItem(rs.getLong("breed_id"), rs.getString("name"),
-                rs.getObject("default_coat_type_id", Long.class), rs.getInt("sort_order"), rs.getBoolean("is_active")));
+                rs.getObject("default_coat_type_id", Long.class), rs.getInt("sort_order"), rs.getBoolean("is_active"), rs.getString("species")));
     }
 
     public BreedItem createBreed(BreedInput in) {
         String name = name(in.name(), BREED_NAME_MAX);
+        String species = in.species() == null || in.species().isBlank() ? Species.DOG : in.species();
+        if (!Species.ALL.contains(species)) {
+            throw fieldError("species", ErrorCode.VALIDATION_FALLBACK_MESSAGE);
+        }
         Long coat = Boolean.TRUE.equals(in.clearDefaultCoatType()) ? null : coatTypeIdOrNull(in.defaultCoatTypeId());
-        requireUniqueBreed(name, null);
+        requireUniqueBreed(species, name, null);
         int sort = in.sortOrder() != null ? sortOrder(in.sortOrder())
                 : jdbc.queryForObject("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM breed", Integer.class);
         boolean active = in.isActive() == null || in.isActive();
         long staffId = changeLog.currentStaffId();
         try {
-            jdbc.update("INSERT INTO breed (name, default_coat_type_id, sort_order, is_active, created_by, updated_by)"
-                    + " VALUES (?, ?, ?, ?, ?, ?)", name, coat, sort, active, staffId, staffId);
+            jdbc.update("INSERT INTO breed (species, name, default_coat_type_id, sort_order, is_active, created_by, updated_by)"
+                    + " VALUES (?, ?, ?, ?, ?, ?, ?)", species, name, coat, sort, active, staffId, staffId);
         } catch (DuplicateKeyException e) {
             throw new ApiException(ErrorCode.OPTION_DUPLICATE); // 같은 이름을 동시에 넣은 경우 (uk_breed_species_name)
         }
         long id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-        BreedItem created = new BreedItem(id, name, coat, sort, active);
+        BreedItem created = new BreedItem(id, name, coat, sort, active, species);
         changeLog.log("BREED", String.valueOf(id), values((BreedItem) null), values(created));
         return created;
     }
@@ -80,18 +85,18 @@ public class OptionAdminService {
         // 털 유형을 품종보다 먼저 잠근다: 털 유형 숨기기(털 유형 → 품종 순서)와 잠금 순서를 맞춰 교착을 피한다
         Long newCoat = clearCoat || in.defaultCoatTypeId() == null ? null : coatTypeIdOrNull(in.defaultCoatTypeId());
         // FOR UPDATE: 같은 행의 동시 PATCH가 서로의 저장을 덮어쓰지 않게, 읽기 · 이력 · UPDATE를 한 잠금 안에 둔다 (PR #256 리뷰)
-        BreedItem before = jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active FROM breed"
+        BreedItem before = jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active, species FROM breed"
                 + " WHERE breed_id = ? FOR UPDATE", (rs, i) -> new BreedItem(rs.getLong("breed_id"), rs.getString("name"),
-                rs.getObject("default_coat_type_id", Long.class), rs.getInt("sort_order"), rs.getBoolean("is_active")), breedId)
+                rs.getObject("default_coat_type_id", Long.class), rs.getInt("sort_order"), rs.getBoolean("is_active"), rs.getString("species")), breedId)
                 .stream().findFirst().orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         String name = in.name() == null ? before.name() : name(in.name(), BREED_NAME_MAX);
         Long coat = clearCoat ? null : in.defaultCoatTypeId() == null ? before.defaultCoatTypeId() : newCoat;
         int sort = in.sortOrder() == null ? before.sortOrder() : sortOrder(in.sortOrder());
         boolean active = in.isActive() == null ? before.isActive() : in.isActive();
         if (!name.equals(before.name())) {
-            requireUniqueBreed(name, breedId);
+            requireUniqueBreed(before.species(), name, breedId);
         }
-        BreedItem after = new BreedItem(breedId, name, coat, sort, active);
+        BreedItem after = new BreedItem(breedId, name, coat, sort, active, before.species());
         if (changeLog.log("BREED", String.valueOf(breedId), values(before), values(after))) {
             try {
                 jdbc.update("UPDATE breed SET name = ?, default_coat_type_id = ?, sort_order = ?, is_active = ?,"
@@ -146,13 +151,13 @@ public class OptionAdminService {
 
     /** 숨긴 털 유형을 기본값으로 쓰던 품종의 기본값을 비운다. 품종마다 이력을 남긴다 (FR-ADM-006) */
     private void clearDefaultCoatType(long coatTypeId) {
-        List<BreedItem> using = jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active FROM breed"
+        List<BreedItem> using = jdbc.query("SELECT breed_id, name, default_coat_type_id, sort_order, is_active, species FROM breed"
                 + " WHERE default_coat_type_id = ? ORDER BY breed_id FOR UPDATE", (rs, i) -> new BreedItem(rs.getLong("breed_id"),
                 rs.getString("name"), rs.getObject("default_coat_type_id", Long.class), rs.getInt("sort_order"),
-                rs.getBoolean("is_active")), coatTypeId);
+                rs.getBoolean("is_active"), rs.getString("species")), coatTypeId);
         for (BreedItem b : using) {
             changeLog.log("BREED", String.valueOf(b.breedId()), values(b),
-                    values(new BreedItem(b.breedId(), b.name(), null, b.sortOrder(), b.isActive())));
+                    values(new BreedItem(b.breedId(), b.name(), null, b.sortOrder(), b.isActive(), b.species())));
             jdbc.update("UPDATE breed SET default_coat_type_id = NULL, updated_by = ? WHERE breed_id = ?",
                     changeLog.currentStaffId(), b.breedId());
         }
@@ -192,10 +197,10 @@ public class OptionAdminService {
         return id;
     }
 
-    /** 숨긴 것과도 겹치면 막는다 (UK가 숨김 여부를 가리지 않는다, uk_breed_species_name) */
-    private void requireUniqueBreed(String name, Long exceptId) {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM breed WHERE species = 'DOG' AND name = ? AND breed_id <> ?",
-                Integer.class, name, exceptId == null ? -1L : exceptId);
+    /** 같은 동물 종류 안에서 숨긴 것과도 겹치면 막는다 (UK가 숨김 여부를 가리지 않는다, uk_breed_species_name, #414) */
+    private void requireUniqueBreed(String species, String name, Long exceptId) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM breed WHERE species = ? AND name = ? AND breed_id <> ?",
+                Integer.class, species, name, exceptId == null ? -1L : exceptId);
         if (n != null && n > 0) {
             throw new ApiException(ErrorCode.OPTION_DUPLICATE);
         }
@@ -221,6 +226,7 @@ public class OptionAdminService {
     /** 이력에 남길 칸. null이면 새로 만든 것이라 '바꾸기 전'이 모두 비어 있다 */
     private static Map<String, Object> values(BreedItem b) {
         Map<String, Object> m = new LinkedHashMap<>();
+        m.put("species", b == null ? null : b.species());
         m.put("name", b == null ? null : b.name());
         m.put("defaultCoatTypeId", b == null ? null : b.defaultCoatTypeId());
         m.put("sortOrder", b == null ? null : b.sortOrder());

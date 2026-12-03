@@ -10,6 +10,8 @@ import {
   sectionError,
   titleError,
   toInput,
+  careLines,
+  careNoteError,
 } from "./reportTemplateForm";
 
 const base: ReportTemplate = {
@@ -17,6 +19,7 @@ const base: ReportTemplate = {
   sections: { petInfo: true, nextSchedules: true, history: true, contactSummary: true },
   historyMonths: 12,
   footerNote: "아래 안내",
+  careNote: null,
 };
 
 describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
@@ -52,11 +55,37 @@ describe("reportTemplateForm (B-05, FR-ADM-009, POL-RPT-001)", () => {
     expect(previewReport({ ...base, historyMonths: 24 }).sections.history).toHaveLength(2);
     expect(previewReport({ ...base, historyMonths: null }).sections.history).toHaveLength(3);
     expect(previewReport({ ...base, footerNote: "" }).footerNote).toBeNull();
+    // 병원 공통 진료 · 상담 · 홈케어 안내 (#413): 앞뒤 공백 지움, 비면 null
+    expect(previewReport({ ...base, careNote: " 산책 뒤 발 닦기 " }).careNote).toBe("산책 뒤 발 닦기");
+    expect(toInput({ ...base, careNote: "   " }).careNote).toBeNull();
   });
 
   it("병원 정보는 B-04에서 정한 값을 쓰고, 없으면 예시 값 (POL-RPT-001, #180)", () => {
     const hospital = { name: "다다익선 동물병원", phone: "0200000000" };
     expect(previewReport(base, hospital).hospital).toEqual(hospital);
     expect(previewReport(base).hospital.name).toBe("우리동물병원");
+  });
+});
+
+describe("careNoteError (병원 공통 안내 500자 · 5줄까지, PR #420 리뷰)", () => {
+  it("5줄까지는 통과, 6줄이면 값 형식 오류", () => {
+    expect(careNoteError({ ...base, careNote: Array(5).fill("가").join("\n") })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: Array(6).fill("가").join("\n") })).toBe("입력한 값을 확인해 주세요.");
+  });
+  it("감기는 줄도 센다: 50자마다 한 줄, 합쳐 5줄까지 (PR #420 리뷰)", () => {
+    expect(careLines("가".repeat(250))).toBe(5);
+    expect(careNoteError({ ...base, careNote: "가".repeat(250) })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: "가".repeat(251) })).toBe("입력한 값을 확인해 주세요.");
+    // 100자 줄 5개 = 10줄 → 오류 (줄바꿈 5줄이어도)
+    expect(careNoteError({ ...base, careNote: Array(5).fill("가".repeat(100)).join("\n") })).toBe("입력한 값을 확인해 주세요.");
+  });
+  it("줄바꿈은 서버 \\R과 같게 U+2028 · CRLF도 센다", () => {
+    expect(careLines(Array(6).fill("가").join("\u2028"))).toBe(6);
+    expect(careLines(Array(5).fill("가").join("\r\n"))).toBe(5);
+  });
+  it("글자는 서버처럼 코드 포인트로 센다: 이모지 포함 250자(5줄)는 통과, 251자는 오류", () => {
+    expect(careNoteError({ ...base, careNote: "가".repeat(249) + "🐶" })).toBeUndefined();
+    expect(careNoteError({ ...base, careNote: "가".repeat(250) + "🐶" })).toBe("입력한 값을 확인해 주세요.");
+    expect(careNoteError({ ...base, careNote: null })).toBeUndefined();
   });
 });

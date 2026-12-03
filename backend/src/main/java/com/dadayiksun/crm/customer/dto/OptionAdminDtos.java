@@ -9,12 +9,17 @@ public final class OptionAdminDtos {
     private OptionAdminDtos() {
     }
 
-    public record BreedItem(long breedId, String name, Long defaultCoatTypeId, int sortOrder, boolean isActive) {
+    /** species: 동물 종류 DOG · CAT · OTHER (#414). 만든 뒤에는 바꾸지 않는다 */
+    public record BreedItem(long breedId, String name, Long defaultCoatTypeId, int sortOrder, boolean isActive,
+                            String species) {
     }
 
-    /** POST · PATCH 입력. PATCH는 보낸 칸만 바꾼다. defaultCoatTypeId를 비우려면 clearDefaultCoatType = true */
+    /**
+     * POST · PATCH 입력. PATCH는 보낸 칸만 바꾼다. defaultCoatTypeId를 비우려면 clearDefaultCoatType = true.
+     * species는 POST에서만 읽는다 (비면 DOG, #414). PATCH에서는 무시한다
+     */
     public record BreedInput(String name, Long defaultCoatTypeId, Boolean clearDefaultCoatType, Integer sortOrder,
-                             Boolean isActive) {
+                             Boolean isActive, String species) {
     }
 
     public record CoatTypeItem(long coatTypeId, String code, String name, int defaultGroomWeeks, int sortOrder,

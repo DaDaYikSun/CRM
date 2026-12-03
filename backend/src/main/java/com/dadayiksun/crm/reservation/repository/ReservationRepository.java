@@ -74,6 +74,20 @@ public interface ReservationRepository {
     record Groomer(long staffId, String name) {
     }
 
+    /** 방문 → 방문함 (#435): 방문 값 (visit은 읽기만, K17 ②) */
+    record VisitInfo(long petId, String serviceType, Long vaccineTypeId, LocalDate visitDate) {
+    }
+
+    Optional<VisitInfo> visit(long visitId);
+
+    /**
+     * 그 방문으로 끝낼 '예약됨' 예약 (잠가 읽음): 같은 아이 · 같은 서비스 · 같은 날. 접종이면 그 종류를 예약한 것만 (POL-RSV-012 · 016).
+     * 여럿이면 시작이 이른 것
+     */
+    Optional<Long> lockBookedForVisit(long petId, String serviceType, Long vaccineTypeId, LocalDate date);
+
+    void markVisited(long reservationId, long visitId);
+
     /** 활성 미용사, 이름순 */
     List<Groomer> activeGroomers();
 }
