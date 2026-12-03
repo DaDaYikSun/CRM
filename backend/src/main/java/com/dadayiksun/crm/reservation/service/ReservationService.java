@@ -11,14 +11,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.reservation.domain.ReservationBookedEvent;
+import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationRules;
 import com.dadayiksun.crm.reservation.domain.ReservationSettings;
 import com.dadayiksun.crm.reservation.dto.ReservationDtos.Groomer;
@@ -50,12 +54,14 @@ public class ReservationService implements ReservationCommands {
     private final ReservationRepository reservations;
     private final ReservationSettingsReader settingsReader;
     private final KstClock clock;
+    private final ApplicationEventPublisher events;
 
     public ReservationService(ReservationRepository reservations, ReservationSettingsReader settingsReader,
-            KstClock clock) {
+            KstClock clock, ApplicationEventPublisher events) {
         this.reservations = reservations;
         this.settingsReader = settingsReader;
         this.clock = clock;
+        this.events = events;
     }
 
     /**
@@ -63,15 +69,19 @@ public class ReservationService implements ReservationCommands {
      * 같은 순서로 맞춘다 (PR #459 · #466 CodeRabbit 리뷰). 아이 id 순서로 잠가 연락 저장끼리도 같은 순서다
      */
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void lockBeforeContact(java.util.Collection<Long> petIds) {
         lockWrites();
         petIds.stream().distinct().sorted().forEach(id -> lockSafe(() -> reservations.pet(id)));
     }
 
     @Override
-    @Transactional
+    // READ COMMITTED: 잠금을 얻은 뒤의 읽기(설정 · 같은 날 예약)가 커밋된 최신 값을 본다. REPEATABLE READ면 잠금 전 첫 조회가
+    // 스냅샷을 정해 관리자가 막 바꾼 정원 · 영업시간을 못 볼 수 있다 (PR #487 CodeRabbit 리뷰, ContactEditService #326와 같은 이유).
+    // 겹침은 설정 행 잠금으로 줄을 세워 막으므로 간격 잠금에 기대지 않는다 (DB 설계 4-16 아래)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Created create(Draft d, Long contactLogId, long staffId) {
+        lockWrites(); // 다른 어떤 조회 · 잠금보다 먼저 (설정 → 아이 → 날짜 행)
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         if (d.serviceType() == null || d.serviceType().isBlank()) {
             errors.add(new ErrorResponse.FieldError("serviceType", ErrorCode.required("구분")));
@@ -81,8 +91,8 @@ public class ReservationService implements ReservationCommands {
         String memo = checkFields(d, d.serviceType(), errors);
         throwIfAny(errors);
 
-        lockWrites();
-        ReservationRepository.PetInfo pet = reservations.pet(d.petId())
+        // 아이 행 잠금 시간 초과도 500이 아니라 겹침으로 (PR #481 CodeRabbit 리뷰)
+        ReservationRepository.PetInfo pet = lockSafe(() -> reservations.pet(d.petId()))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if ("RAINBOW".equals(pet.status())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
@@ -94,11 +104,15 @@ public class ReservationService implements ReservationCommands {
         if ("VACCINE".equals(d.serviceType())) {
             reservations.replaceVaccineTypes(id, d.vaccineTypeIds());
         }
+        if (contactLogId == null) {
+            events.publishEvent(new ReservationBookedEvent(id, d.petId(), d.serviceType(),
+                    "VACCINE".equals(d.serviceType()) ? d.vaccineTypeIds() : List.of()));
+        }
         return new Created(id, end);
     }
 
     /** 날짜 · 시각 · 담당 미용사 · 메모 · 접종 종류를 고친다. 아이 · 서비스는 바꾸지 않는다 (API 설계 3-11) */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public LocalTime update(long reservationId, Draft d, long staffId) {
         // 잠금 순서는 어디서나 설정 → 아이 → 예약 행 (만들기 · 방문 기록 · 노쇼와 같게). 예약 행을 아이보다 먼저 잡으면
         // 같은 아이의 방문 기록(아이 → 예약)과 서로 기다려 교착한다 (PR #458 · #460 신아림 리뷰). 예약의 아이는 바뀌지 않아
@@ -133,7 +147,15 @@ public class ReservationService implements ReservationCommands {
             return null;
         });
         if ("VACCINE".equals(cur.serviceType())) {
+            List<Long> before = reservations.vaccineTypes(List.of(reservationId)).stream()
+                    .map(ReservationRepository.VaccineTypeName::vaccineTypeId).toList();
             reservations.replaceVaccineTypes(reservationId, d.vaccineTypeIds());
+            // 새로 더한 종류의 주기도 '예약함'으로 (예약 탭 예약과 같게, PR #481 CodeRabbit 리뷰). 뺀 종류의 주기는 그대로 둔다:
+            // 다른 예약 · 연락 결과로 '예약함'일 수 있어 되돌리면 안 된다. 그 주기는 누락 기준이 지나면 누락 탭으로 다시 온다
+            List<Long> added = d.vaccineTypeIds().stream().filter(t -> !before.contains(t)).distinct().toList();
+            if (!added.isEmpty()) {
+                events.publishEvent(new ReservationBookedEvent(reservationId, cur.petId(), "VACCINE", added));
+            }
         }
         return end;
     }
@@ -150,6 +172,47 @@ public class ReservationService implements ReservationCommands {
         String status = cur.reservedOn().equals(now.toLocalDate()) ? "CANCELED_SAME_DAY" : "CANCELED";
         reservations.cancel(reservationId, status, now, staffId);
         return status;
+    }
+
+    /**
+     * 노쇼 표시 (POL-RSV-010, FR-RSV-004, #436). '예약됨'이고 시작 + 30분이 지난 예약만('확인 필요'와 같은 경계, PR #461 리뷰).
+     * '노쇼 표시됨'을 내면 contact가 열린 주기를 다음 날 연락 대상으로 돌린다. 실제로 다시 올리는 주기가 있을 때만 다음 연락일을,
+     * 같은 서비스(접종이면 같은 종류)로 이미 다시 잡혀 아무것도 올리지 않으면 null을 돌려준다 (PR #461 · #481 리뷰).
+     * READ COMMITTED: 아이 잠금을 기다린 뒤 다른 예약 · 접종 종류를 커밋된 최신 값으로 읽는다 (PR #461 · #465 · #466 리뷰)
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public LocalDate markNoShow(long reservationId, long staffId) {
+        // 아이 → 예약 행 순서로 잠근다: 같은 아이의 방문 기록(아이 → 주기 → 예약)과 같은 순서 (PR #458 · #460 신아림 리뷰)
+        long petId = reservations.petIdOf(reservationId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        lockSafe(() -> reservations.pet(petId));
+        ReservationRepository.Current cur = lockSafe(() -> reservations.lockById(reservationId))
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (!"BOOKED".equals(cur.status())) {
+            throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
+        }
+        LocalDateTime now = clock.now();
+        // 시작 + 30분이 지나야 노쇼다 ('확인 필요'와 같은 경계, POL-RSV-010). 날짜가 안 된 예약도 여기서 막힌다
+        // (PR #461 신아림 · CodeRabbit 리뷰)
+        if (now.isBefore(cur.reservedOn().atTime(cur.start()).plusMinutes(ReservationRules.NO_SHOW_CHECK_MINUTES))) {
+            throwIfAny(List.of(invalid("startTime")));
+        }
+        reservations.markNoShow(reservationId, now, staffId);
+        List<Long> types = "VACCINE".equals(cur.serviceType())
+                ? reservations.vaccineTypes(List.of(reservationId)).stream()
+                        .map(ReservationRepository.VaccineTypeName::vaccineTypeId).toList()
+                : List.of();
+        LocalDate today = now.toLocalDate();
+        // 접종 주기는 종류마다 따로라, 다시 잡혔는지도 종류마다 본다: A · B 노쇼 뒤 B만 다시 잡혔으면 A는 다음 날 올린다 (PR #461 · #465 · #466 리뷰)
+        List<Long> rebooked = "VACCINE".equals(cur.serviceType())
+                ? reservations.bookedVaccineTypesFrom(cur.petId(), today, reservationId).stream()
+                        .filter(types::contains).toList()
+                : List.of();
+        boolean stillBooked = "GROOMING".equals(cur.serviceType())
+                && reservations.hasOtherBooked(cur.petId(), cur.serviceType(), today, reservationId);
+        events.publishEvent(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), types,
+                today, stillBooked, rebooked));
+        boolean requeues = "GROOMING".equals(cur.serviceType()) ? !stillBooked : rebooked.size() < types.size();
+        return requeues ? today.plusDays(1) : null;
     }
 
     /** 예약표 (취소 · 노쇼 포함, 날짜 · 시작 순). from ~ to는 7일까지 */

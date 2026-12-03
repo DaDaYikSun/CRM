@@ -47,6 +47,12 @@ public interface ReservationRepository {
             LocalTime end, Long groomerStaffId, String status) {
     }
 
+    /** 같은 아이 · 서비스에 from 이후 '예약됨' 예약이 (exceptId 말고) 더 있는가 (노쇼 뒤 다시 올릴지, PR #461 리뷰) */
+    boolean hasOtherBooked(long petId, String serviceType, LocalDate from, long exceptId);
+
+    /** 같은 아이의 from 이후 '예약됨' 접종 예약(exceptId 말고)이 가진 접종 종류 (노쇼 뒤 종류마다 다시 올릴지) */
+    java.util.Set<Long> bookedVaccineTypesFrom(long petId, LocalDate from, long exceptId);
+
     /** 잠그지 않고 예약의 아이만 읽는다 (아이는 바뀌지 않음). 아이 행을 예약 행보다 먼저 잠그려고 */
     Optional<Long> petIdOf(long reservationId);
 
@@ -56,6 +62,9 @@ public interface ReservationRepository {
             String memo, long staffId);
 
     void cancel(long reservationId, String status, LocalDateTime at, long staffId);
+
+    /** 노쇼 표시 (POL-RSV-010, #436). 데스크가 직접 하고 자동으로 바꾸지 않는다 */
+    void markNoShow(long reservationId, LocalDateTime at, long staffId);
 
     /** 예약표 한 줄 (API 설계 3-11) */
     record Line(long reservationId, long petId, String petName, String guardianName, String phoneLast4,

@@ -112,6 +112,24 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public boolean hasOtherBooked(long petId, String serviceType, LocalDate from, long exceptId) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM reservation WHERE pet_id = :petId AND service_type = :service"
+                + " AND status = 'BOOKED' AND reserved_on >= :from AND reservation_id <> :exceptId",
+                Map.of("petId", petId, "service", serviceType, "from", Date.valueOf(from), "exceptId", exceptId),
+                Integer.class);
+        return n != null && n > 0;
+    }
+
+    @Override
+    public java.util.Set<Long> bookedVaccineTypesFrom(long petId, LocalDate from, long exceptId) {
+        return new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT rv.vaccine_type_id FROM reservation r"
+                + " JOIN reservation_vaccine_type rv ON rv.reservation_id = r.reservation_id"
+                + " WHERE r.pet_id = :petId AND r.service_type = 'VACCINE' AND r.status = 'BOOKED'"
+                + " AND r.reserved_on >= :from AND r.reservation_id <> :exceptId",
+                Map.of("petId", petId, "from", Date.valueOf(from), "exceptId", exceptId), Long.class));
+    }
+
+    @Override
     public Optional<Long> petIdOf(long reservationId) {
         return jdbc.query("SELECT pet_id FROM reservation WHERE reservation_id = :id", Map.of("id", reservationId),
                 (rs, i) -> rs.getLong(1)).stream().findFirst();
@@ -149,6 +167,16 @@ public class JdbcReservationRepository implements ReservationRepository {
                  WHERE reservation_id = :id
                 """, new MapSqlParameterSource("id", reservationId).addValue("status", status)
                 .addValue("at", Timestamp.valueOf(at)).addValue("staff", staffId));
+    }
+
+    @Override
+    public void markNoShow(long reservationId, LocalDateTime at, long staffId) {
+        jdbc.update("""
+                UPDATE reservation SET status = 'NO_SHOW', no_show_marked_at = :at, no_show_marked_by = :staff,
+                       updated_by = :staff
+                 WHERE reservation_id = :id
+                """, new MapSqlParameterSource("id", reservationId).addValue("at", Timestamp.valueOf(at))
+                .addValue("staff", staffId));
     }
 
     @Override
