@@ -19,6 +19,7 @@ import com.dadayiksun.crm.customer.domain.PetRegisteredEvent;
 import com.dadayiksun.crm.customer.domain.PhoneNumber;
 import com.dadayiksun.crm.customer.dto.AddPetResponse;
 import com.dadayiksun.crm.customer.dto.GuardianInput;
+import com.dadayiksun.crm.customer.domain.Species;
 import com.dadayiksun.crm.customer.dto.PetInput;
 import com.dadayiksun.crm.customer.dto.RegisterGuardianRequest;
 import com.dadayiksun.crm.customer.dto.RegisterGuardianResponse;
@@ -92,8 +93,19 @@ public class PetRegistrationService {
     /** 생년월일 · 선택지 검사 (POL-REG-001 · 002 · 004). 필수 칸 비었는지는 Controller의 @Valid가 먼저 본다. */
     private Optional<BirthDate> checkPet(PetInput pet, List<ErrorResponse.FieldError> errors) {
         Optional<BirthDate> birth = birthDateResolver.resolve(pet, errors);
-        if (!optionChecker.isSelectableBreed(pet.breedId())) {
+        String species = pet.speciesOrDog();
+        if (!Species.ALL.contains(species)) {
+            errors.add(new ErrorResponse.FieldError("pet.species", ErrorCode.VALIDATION_FALLBACK_MESSAGE));
+        } else if (!optionChecker.isSelectableBreed(pet.breedId(), species)) {
             errors.add(new ErrorResponse.FieldError("pet.breedId", ErrorCode.VALIDATION_FALLBACK_MESSAGE));
+        }
+        // 기타면 동물 이름 1~20자, 기타가 아니면 받지 않는다 (#414)
+        String other = otherName(pet);
+        if (Species.OTHER.equals(species) && other == null) {
+            errors.add(new ErrorResponse.FieldError("pet.speciesOther", ErrorCode.required("동물 이름")));
+        } else if (Species.OTHER.equals(species) && other.codePointCount(0, other.length()) > Species.OTHER_NAME_MAX) {
+            // 기타가 아니면 동물 이름은 저장하지 않으므로 길이도 보지 않는다 (PR #447 리뷰)
+            errors.add(new ErrorResponse.FieldError("pet.speciesOther", ErrorCode.VALIDATION_FALLBACK_MESSAGE));
         }
         if (!optionChecker.isSelectableCoatType(pet.coatTypeId())) {
             errors.add(new ErrorResponse.FieldError("pet.coatTypeId", ErrorCode.VALIDATION_FALLBACK_MESSAGE));
@@ -102,10 +114,15 @@ public class PetRegistrationService {
     }
 
     private Pet savePet(Long guardianId, PetInput input, BirthDate birth) {
-        Pet pet = petRepository.save(Pet.register(guardianId, input.name().trim(), input.breedId(),
-                input.coatTypeId(), birth));
+        String species = input.speciesOrDog();
+        Pet pet = petRepository.save(Pet.register(guardianId, input.name().trim(), species,
+                Species.OTHER.equals(species) ? otherName(input) : null, input.breedId(), input.coatTypeId(), birth));
         events.publishEvent(new PetRegisteredEvent(pet.getPetId()));
         return pet;
+    }
+
+    private static String otherName(PetInput pet) {
+        return pet.speciesOther() == null || pet.speciesOther().isBlank() ? null : pet.speciesOther().strip();
     }
 
     private static void throwIfAny(List<ErrorResponse.FieldError> errors) {

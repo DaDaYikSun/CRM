@@ -15,6 +15,7 @@ import {
   shouldCheckPhone,
   toPetInput,
   toRegisterInput,
+  breedsFor,
   type RegisterFormState,
   type RegisterMode,
   type RequiredField,
@@ -37,6 +38,7 @@ const CLEARED: Record<RequiredField, Partial<RegisterFormState>> = {
   phone: { phone: " - " },
   guardianName: { guardianName: "  " },
   petName: { petName: "" },
+  speciesOther: { species: "OTHER", speciesOther: "  " },
   birth: { birthDate: "" },
   breedId: { breedId: "" },
   coatTypeId: { coatTypeId: "" },
@@ -64,6 +66,7 @@ describe("필수 6칸 (POL-REG-001, T9)", () => {
       "보호자 이름",
       "아이 이름",
       "생년월일",
+      "동물 이름",
       "품종",
       "털 유형",
     ]);
@@ -106,7 +109,7 @@ describe("보내는 값 (API 설계 3-3)", () => {
     const input = toRegisterInput({ ...FILLED, phone: "010 0000-0000", smsAgreed: true });
     expect(input).toEqual({
       guardian: { name: "김보호", phone: "01000000000", privacyAgreed: false, smsAgreed: true },
-      pet: { name: "보리", birthDate: "2023-05-02", approxAge: null, breedId: 1, coatTypeId: 3 },
+      pet: { name: "보리", birthDate: "2023-05-02", approxAge: null, breedId: 1, coatTypeId: 3, species: "DOG", speciesOther: null },
     });
   });
 
@@ -137,9 +140,14 @@ describe("같은 번호 (POL-REG-005, 정책 4-2)", () => {
 
 describe("품종을 고르면 기본 털 유형 (DB 4-4, API 설계 3-2)", () => {
   const breeds = [
-    { breedId: 1, name: "말티즈", defaultCoatTypeId: 3 },
-    { breedId: 2, name: "푸들", defaultCoatTypeId: null },
+    { breedId: 1, name: "말티즈", defaultCoatTypeId: 3, species: "DOG" as const },
+    { breedId: 2, name: "푸들", defaultCoatTypeId: null, species: "DOG" as const },
+    { breedId: 3, name: "코리안 쇼트헤어", defaultCoatTypeId: 1, species: "CAT" as const },
   ];
+  it("고른 동물 종류의 품종만 보인다 (#414)", () => {
+    expect(breedsFor(breeds, "CAT").map((b) => b.name)).toEqual(["코리안 쇼트헤어"]);
+    expect(breedsFor(breeds, "OTHER")).toEqual([]);
+  });
   it("기본 털 유형이 있으면 그 값", () => {
     expect(defaultCoatTypeFor(breeds, "1")).toBe("3");
   });
@@ -170,5 +178,12 @@ describe("정책 4-4 S-08 문구 다섯 줄 · 4-2 등록 안내 (글자 그대�
     expect(REGISTER_COPY.afterSave).toBe("첫 접종·미용을 기록하면 예정일이 다시 계산됩니다.");
     expect(REGISTERED_TOAST).toBe("보호자와 아이를 등록했습니다.");
     expect(PHONE_CHECK_FAILED).toBe("같은 번호로 등록된 보호자가 있는지 확인하지 못했습니다. 저장하기 전에 통합 검색으로 확인해 주세요.");
+  });
+});
+
+describe("동물 종류 (#414)", () => {
+  it("기타는 동물 이름을 보내고, 기타가 아니면 동물 이름을 보내지 않는다", () => {
+    expect(toPetInput({ ...FILLED, species: "OTHER", speciesOther: " 토끼 " })).toMatchObject({ species: "OTHER", speciesOther: "토끼" });
+    expect(toPetInput({ ...FILLED, species: "CAT", speciesOther: "토끼" })).toMatchObject({ species: "CAT", speciesOther: null });
   });
 });
