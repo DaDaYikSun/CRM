@@ -81,7 +81,9 @@ export function ReservationModal({
   const [editing, setEditing] = useState(mode.kind === "create");
   const [value, setValue] = useState<FormValue>(
     mode.kind === "create"
-      ? { pet: null, serviceType: "VACCINE", vaccineTypeIds: [], reservedOn: mode.date, startTime: mode.startTime ?? "", groomerStaffId: "", memo: "" }
+      ? { pet: null, serviceType: "VACCINE", vaccineTypeIds: [], reservedOn: mode.date,
+          // 빈 칸에서 연 시각도 기본 구분(접종)의 걸리는 시간으로 다시 본다: 안 맞으면 비워 고르게 한다 (PR #465 · #466 CodeRabbit 리뷰)
+          startTime: mode.startTime && availableStarts(mode.date, today, nowHhmm, settings, settings.vaccineMinutes).includes(mode.startTime) ? mode.startTime : "", groomerStaffId: "", memo: "" }
       : fromLine(mode.line),
   );
   const [query, setQuery] = useState("");
@@ -226,9 +228,12 @@ export function ReservationModal({
                   <Button variant="secondary" size="sm" loading={busy} onClick={() => void run(() => cancelReservation(line.reservationId))}>
                     예약 취소
                   </Button>
-                  <Button variant="danger" size="sm" loading={busy} onClick={() => void run(() => markNoShow(line.reservationId))}>
-                    노쇼
-                  </Button>
+                  {/* 날짜가 아직 안 된 예약은 노쇼일 수 없다 (서버도 400, PR #461 신아림 리뷰) */}
+                  {line.reservedOn <= today && (
+                    <Button variant="danger" size="sm" loading={busy} onClick={() => void run(() => markNoShow(line.reservationId))}>
+                      노쇼
+                    </Button>
+                  )}
                 </>
               )}
               <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>닫기</Button>
