@@ -12,6 +12,10 @@ export const VISIT_COPY = {
   memoGuide: "진료 내용·민감한 정보·감정 표현은 적지 않습니다. (200자까지)", // 정책 4-2
   broughtByLabel: "데려온 사람 번호", // 화면 설계 SCR-S09-02 칸 이름 (FR-VIS-004)
   valueCheck: "입력한 값을 확인해 주세요.", // 정책 4-2 입력 값 오류
+  // 데려온 사람 번호 빠른 입력 · 칸 안내 (FR-VIS-005, #444, 정책 4-4 S-09 [제안])
+  broughtByHint: "주 보호자가 아닌 가족이 데려왔을 때만 적습니다. 보호자 정보는 바뀌지 않습니다.",
+  fillSubPhone: "보조 연락처로 채우기",
+  fillLastBroughtBy: "지난번 데려온 사람 번호",
 } as const;
 
 const SERVICE_LABEL: Record<VisitServiceType, string> = { VACCINE: "접종", GROOMING: "미용" };
