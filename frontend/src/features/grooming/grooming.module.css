@@ -324,7 +324,9 @@
 
   .record {
     position: sticky;
-    top: var(--spacing-20);
+    top: var(--topbar-height);
+    max-height: calc(100vh - var(--topbar-height));
+    overflow-y: auto;
   }
 }
 
