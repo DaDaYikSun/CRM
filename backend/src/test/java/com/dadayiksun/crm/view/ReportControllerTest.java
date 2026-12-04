@@ -184,6 +184,20 @@ class ReportControllerTest {
     }
 
     @Test
+    void 병원에서_드린_안내는_전화_안_받음_모의_발송_낱말만_뺀다() throws Exception {
+        // #540 안 A: 줄은 남기고 결과 낱말만 뺀다. 다른 결과는 그대로
+        when(contacts.lines(12L)).thenReturn(List.of(
+                line(Kind.CONTACT, 1, TODAY.minusDays(1).toString(), "종합백신 · 전화 · 전화 안 받음"),
+                line(Kind.CONTACT, 2, TODAY.minusDays(2).toString(), "미용 · 문자 · 모의 발송"),
+                line(Kind.CONTACT, 3, TODAY.minusDays(3).toString(), "종합백신 · 전화 · 본인 · 예약함")));
+
+        mvc.perform(get("/api/reports/12").session(AuthTestSupport.session(Role.DESK)))
+                .andExpect(jsonPath("$.data.sections.contactSummary[0].summary").value("종합백신 · 전화"))
+                .andExpect(jsonPath("$.data.sections.contactSummary[1].summary").value("미용 · 문자"))
+                .andExpect(jsonPath("$.data.sections.contactSummary[2].summary").value("종합백신 · 전화 · 본인 · 예약함"));
+    }
+
+    @Test
     void 기록_0건이면_빈_목록() throws Exception {
         when(schedules.openSchedules(12L)).thenReturn(List.of());
         doReturn(List.of()).when(visits).lines(anyLong(), any());

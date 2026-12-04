@@ -12,6 +12,7 @@ import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.setting.SettingKey;
 import com.dadayiksun.crm.common.setting.SettingService;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.contact.domain.ContactResult;
 import com.dadayiksun.crm.customer.dto.PetDetail;
 import com.dadayiksun.crm.customer.service.PetDetailReader;
 import com.dadayiksun.crm.report.domain.ReportTemplate;
@@ -31,6 +32,8 @@ public class ReportAssembler {
     // A4 한 장을 넘지 않게 최근 줄만 남긴다. 관리자가 바꾸지 않는 고정값이라 양식(report_template)에 두지 않는다 (POL-RPT-003, C1, #277)
     static final int HISTORY_MAX_LINES = 12;
     static final int CONTACT_MAX_LINES = 5;
+    // 보호자에게 의미 없는 내부 결과 낱말. 줄 끝 칸(결과)이 이것이면 낱말만 떼고 줄은 남긴다 (#540 안 A). '모의 발송'은 contact 요약 줄의 낱말 그대로
+    static final List<String> HIDDEN_RESULTS = List.of(ContactResult.NO_ANSWER.label(), "모의 발송");
 
     private final PetDetailReader customer;
     private final PetScheduleReader schedules;
@@ -73,7 +76,7 @@ public class ReportAssembler {
                 : contacts.lines(petId).stream()
                         .sorted(RECENT_FIRST)
                         .limit(CONTACT_MAX_LINES)
-                        .map(l -> new ContactLine(l.date(), l.summary()))
+                        .map(l -> new ContactLine(l.date(), forGuardian(l.summary())))
                         .toList();
 
         return new Response(t.titleFor(pet.name()),
@@ -121,7 +124,17 @@ public class ReportAssembler {
     public record HistoryLine(LocalDate date, String serviceType, String summary) {
     }
 
-    /** summary는 contact가 만든 줄 그대로 ("종합백신 · 전화 · 본인 · 전화 안 받음"). 메모는 담지 않는다 */
+    /** "종합백신 · 전화 · 본인 · 전화 안 받음" → "종합백신 · 전화 · 본인" (#540). 결과는 contact가 만든 줄의 끝 칸이다 */
+    static String forGuardian(String summary) {
+        for (String hidden : HIDDEN_RESULTS) {
+            if (summary.endsWith(" · " + hidden)) {
+                return summary.substring(0, summary.length() - hidden.length() - 3);
+            }
+        }
+        return summary;
+    }
+
+    /** summary는 contact가 만든 줄에서 내부 결과 낱말만 뗀 것 ({@link #forGuardian}). 메모는 담지 않는다 */
     public record ContactLine(LocalDate date, String summary) {
     }
 }
