@@ -33,6 +33,18 @@ public class SettingService {
         return Integer.parseInt(getString(key).trim());
     }
 
+    /**
+     * 행을 잠그고 커밋된 최신 값을 읽는다 (잠금 읽기라 트랜잭션 스냅샷이 아니다). 이전 값을 이력에 남기는 저장이 쓴다 (#570, PR #571 리뷰)
+     */
+    public int getIntForUpdate(String key) {
+        List<String> values = jdbc.queryForList(
+                "SELECT setting_value FROM setting WHERE setting_key = ? FOR UPDATE", String.class, key);
+        if (values.isEmpty()) {
+            throw new IllegalStateException("setting 값이 없습니다: " + key);
+        }
+        return Integer.parseInt(values.get(0).trim());
+    }
+
     public LocalDate getDate(String key) {
         return LocalDate.parse(getString(key).trim());
     }

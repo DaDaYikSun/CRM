@@ -41,7 +41,7 @@ class GuardianPhoneConfirmServiceTest {
     void 번호_오류_보호자도_확인함이면_확인일은_한국_날짜_오늘_상태는_OK() {
         Guardian g = Guardian.register("송보호", "01000000000", true, false, LocalDate.of(2025, 3, 2), null);
         g.markPhoneWrong();
-        when(repo.findById(9L)).thenReturn(Optional.of(g));
+        when(repo.findLockedById(9L)).thenReturn(Optional.of(g));
 
         LocalDate confirmed = service.confirm(9L);
 
@@ -54,7 +54,7 @@ class GuardianPhoneConfirmServiceTest {
 
     @Test
     void 없는_보호자는_404() {
-        when(repo.findById(99L)).thenReturn(Optional.empty());
+        when(repo.findLockedById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.confirm(99L))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));

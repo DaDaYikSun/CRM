@@ -46,7 +46,7 @@ class GuardianUpdateServiceTest {
         service = new GuardianUpdateService(repo, log, clock);
         g = Guardian.register("김보호", "01000000000", true, true, LocalDate.of(2025, 1, 1), null);
         ReflectionTestUtils.setField(g, "phoneStatus", "WRONG");
-        when(repo.findById(7L)).thenReturn(Optional.of(g));
+        when(repo.findLockedById(7L)).thenReturn(Optional.of(g));
     }
 
     private JsonNode body(String s) throws Exception {
