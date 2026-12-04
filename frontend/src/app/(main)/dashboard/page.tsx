@@ -13,7 +13,6 @@ import { CustomerGroupSection } from "@/features/dashboard/CustomerGroupSection"
 import { WrongNumberSection } from "@/features/dashboard/WrongNumberSection";
 import { StatCard, type StatCardTone } from "@/features/dashboard/StatCard";
 import { CARD_LABEL, TODAY_CARD_TABS, targetsHref, todayCards } from "@/features/dashboard/todayCards";
-import type { TargetTab } from "@/lib/api/target";
 import styles from "@/features/dashboard/dashboard.module.css";
 
 // S-02 대시보드 (FR-DASH-001, 화면 설계 SCR-S02). 관리자 · 데스크의 로그인 뒤 첫 화면 (POL-ACC-007).
@@ -23,7 +22,7 @@ import styles from "@/features/dashboard/dashboard.module.css";
 const LOADING = "숫자를 불러오는 중입니다."; // 정책 4-2 '숫자 불러오는 중 (S-02)'
 
 // 카드 색 (디자인 캔버스 Main, #394): 오늘은 파란 강조, 누락은 붉은 바탕
-const CARD_TONE: Record<TargetTab, StatCardTone> = { today: "primary", week: "default", missed: "danger" };
+const CARD_TONE: Record<(typeof TODAY_CARD_TABS)[number], StatCardTone> = { today: "primary", missed: "danger" };
 
 const todayLabel = new Intl.DateTimeFormat("ko-KR", { timeZone: KST_TIME_ZONE, dateStyle: "full" });
 
@@ -79,7 +78,8 @@ export default function DashboardPage() {
         <p className={styles.date}>{todayLabel.format(new Date())}</p>
       </div>
 
-      {/* 캔버스 배치 (#398): 넓은 화면은 왼쪽 지표 · 추이, 오른쪽 오늘 할 일 카드 세로 열. 읽는 순서는 오늘 할 일이 먼저 (8-1 5번) */}
+      {/* 오늘 할 일 카드 3개(오늘 연락 대상 · 누락 · 오늘 예약)를 재방문 지표 위에 가로 한 줄로 (#595, 예전 #398은 오른쪽 세로 열).
+          읽는 순서는 오늘 할 일이 먼저 (8-1 5번) */}
       <div className={styles.layout}>
         <div className={styles.layoutToday}>
           {error ? (
@@ -106,19 +106,21 @@ export default function DashboardPage() {
                         value={c.value}
                         href={targetsHref(c.tab)}
                         linkLabel={c.linkLabel}
-                        tone={CARD_TONE[c.tab]}
+                        tone={CARD_TONE[c.tab as keyof typeof CARD_TONE]}
                         progress={c.progress}
-                        note={c.note}
                       />
                     ))
                   : TODAY_CARD_TABS.map((tab) => <StatCard key={tab} label={CARD_LABEL[tab]} loading />)}
-                {reservations && (
+                {/* 불러오는 동안에도 세 번째 칸 자리를 지킨다. 실패하면 아래 [다시 시도] */}
+                {reservations ? (
                   <StatCard
                     label={TODAY_RESERVATION_COPY.cardLabel}
                     value={TODAY_RESERVATION_COPY.cardValue(todaySummary(reservations))}
                     href="/reservations"
                     linkLabel={TODAY_RESERVATION_COPY.cardLink}
                   />
+                ) : (
+                  !reservationsFailed && <StatCard label={TODAY_RESERVATION_COPY.cardLabel} loading />
                 )}
               </div>
               {reservationsFailed && (
