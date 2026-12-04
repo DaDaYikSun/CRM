@@ -66,7 +66,7 @@ import styles from "./contact.module.css";
 const RESERVATION_TIME_PASSED =
   "예약할 수 없는 시간이라 저장하지 못했습니다. 영업시간 안에서, 지금보다 뒤이고 2개월 안인 시간을 30분 칸의 시작 시각(예: 10:00, 10:30)으로 골라 주세요.";
 
-// CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
+// CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 누른 줄 바로 아래에 연다 (#535).
 // 입력 칸은 결과와 상관없이 늘 보인다 (#153 결정). 후속 처리 결과 안내는 #154, [문자 보내기]는 #174, 같은 집 일괄 적용은 #179.
 const TAG_LABEL: Record<string, string> = {
   NO_CONTACT: "연락 원치 않음",

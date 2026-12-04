@@ -27,6 +27,8 @@ const BADGE_TONE: Record<NonNullable<GroomingBadge>, "brand" | "warning" | "dang
   done: "success",
 };
 
+const PANEL_ID = "grooming-panel";
+
 /** 1 이상 정수만. 1.5 · abc · 0이면 1쪽 (서버는 400, PR #237 리뷰) */
 function parsePage(raw: string | null): number {
   const n = Number(raw);
@@ -39,7 +41,8 @@ function parseTab(raw: string | null): GroomingTab {
 
 // S-11 미용 (FR-VIS-002, 화면 설계 SCR-S11, #155). 미용사의 로그인 뒤 첫 화면이고 데스크 · 관리자도 연다 (POL-ACC-007 · 011).
 // 오늘 · 이번 주 기준과 정렬은 서버가 한국 시간으로 정한다 (연락 대상과 같음). 오늘 미용한 아이는 '미용 완료'로 목록 아래에 남는다.
-// 줄을 누르면 오른쪽에 선택한 아이. 처음에는 첫 아이를 고른다 (SCR-S11-03). 기록하면 목록 · 탭 숫자를 다시 부른다.
+// 줄을 누르면 그 줄 바로 아래에 선택한 아이가 펼쳐진다 (#535). 펼친 줄을 다시 누르면 닫는다.
+// 처음에는 첫 아이를 고른다 (SCR-S11-03). 기록하면 목록 · 탭 숫자를 다시 부른다.
 // '아이 찾기'는 지금 보이는 쪽 안에서 아이 이름 · 보호자 이름 · 번호 뒤 4자리로 거른다. 병원 전체 검색은 위쪽 검색창(S-05).
 export function GroomingScreen({ role }: { role: Role }) {
   const params = useSearchParams();
@@ -127,9 +130,15 @@ export function GroomingScreen({ role }: { role: Role }) {
   const rows = data ? filterLines(data.items, query) : [];
   const from = hasRows ? (data.page - 1) * data.size + 1 : 0;
   const to = hasRows ? from + data.items.length - 1 : 0;
+  // key: 아이가 바뀌면 새로 만들어 이전 아이의 값 · 늦게 끝난 조회가 섞이지 않게 한다
+  const panel = selected !== null && (
+    <div id={PANEL_ID} className={styles.expand}>
+      <GroomingPanel key={selected} petId={selected} role={role} onSaved={onSaved} />
+    </div>
+  );
 
   return (
-    <div className={selected !== null ? styles.split : undefined}>
+    <div>
       <section className={styles.listCol} aria-label={GROOMING_COPY.listTitle}>
         <h1 ref={heading} tabIndex={-1}>
           {GROOMING_COPY.title}
@@ -159,16 +168,20 @@ export function GroomingScreen({ role }: { role: Role }) {
                 hint="아이 이름 · 보호자 이름 · 번호 뒤 4자리" />
             </div>
             <p className={styles.sortNote}>예정일이 오래 지난 순 · 오늘 미용한 아이는 아래</p>
+            {/* 고른 아이가 찾기로 걸러져 줄이 없을 때는 목록 위에 펼친다 */}
+            {selected !== null && !rows.some((l) => l.petId === selected) && panel}
             <ul className={styles.list}>
               {rows.map((line) => {
                 const badge = groomingBadge(line, today);
+                const open = selected === line.petId;
                 return (
-                  <li key={line.petId}>
+                  <li key={line.petId} className={open ? styles.open : undefined}>
                     <button
                       type="button"
                       className={`${styles.row} ${line.groomedToday ? styles.done : ""}`}
-                      aria-pressed={selected === line.petId}
-                      onClick={() => setSelected(line.petId)}
+                      aria-expanded={open}
+                      aria-controls={open ? PANEL_ID : undefined}
+                      onClick={() => setSelected(open ? null : line.petId)}
                     >
                       <span className={styles.avatar} aria-hidden="true" />
                       <span className={styles.rowMain}>
@@ -181,6 +194,7 @@ export function GroomingScreen({ role }: { role: Role }) {
                       {resTimes.has(line.petId) && <Badge tone="brand">{TODAY_RESERVATION_COPY.badge(resTimes.get(line.petId)!)}</Badge>}
                       {badge && <Badge tone={BADGE_TONE[badge]}>{GROOMING_COPY.badge[badge]}</Badge>}
                     </button>
+                    {open && panel}
                   </li>
                 );
               })}
@@ -199,8 +213,6 @@ export function GroomingScreen({ role }: { role: Role }) {
           </nav>
         )}
       </section>
-      {/* key: 아이가 바뀌면 새로 만들어 이전 아이의 값 · 늦게 끝난 조회가 섞이지 않게 한다 */}
-      {selected !== null && <GroomingPanel key={selected} petId={selected} role={role} onSaved={onSaved} />}
       {toast && <Toast message={toast} onClose={closeToast} />}
     </div>
   );
