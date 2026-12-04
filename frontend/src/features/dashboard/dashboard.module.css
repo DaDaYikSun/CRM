@@ -23,10 +23,11 @@
 .layout {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  /* #399: 가운데 카드 3개(분포 · 결과별 · 방법별)는 캔버스처럼 오른쪽 칸 아래까지 전체 폭으로 나란히 */
+  /* 오늘 할 일 카드 줄(#595)을 맨 위에 전체 폭으로, 그 아래 기간 · 재방문 지표 큰 카드도 전체 폭. 가운데 카드 3개(분포 · 결과별 · 방법별, #399)는 나란히 */
   grid-template-areas:
-    "period period today"
-    "main main today"
+    "today today today"
+    "period period period"
+    "main main main"
     "distribution result method"
     "reservation reservation reservation";
   gap: var(--spacing-16);
@@ -34,7 +35,7 @@
 }
 
 .layoutToday {
-  grid-area: today; /* 넓은 화면에서는 두 줄(기간 줄 · 큰 카드)에 걸친다 */
+  grid-area: today; /* 맨 위 한 줄 전체 폭 (#595) */
   min-width: 0;
 }
 
