@@ -17,9 +17,10 @@ export function ReportSheet({ data, preview = false }: { data: ReportResponse; p
 
   return (
     <article className={styles.sheet}>
-      {/* 워터마크: 돌아올개 마크 그림 (#568, 정책 4-4). 꾸밈이라 읽는 순서에서는 빼고, 인쇄에도 나오게 바로 불러온다 */}
+      {/* 워터마크: 돌아올개 마크 그림 (#568, 정책 4-4). 꾸밈이라 읽는 순서에서는 빼고, 인쇄에도 나오게 바로 불러온다.
+          사이드바용 dolaolgae-mark.png는 선이 흰색이라 흰 종이에서 안 보여 청록 선 그림을 쓴다 (#593) */}
       <div className={styles.watermark} aria-hidden="true">
-        <Image src="/brand/dolaolgae-mark.png" alt="" width={256} height={256} loading="eager" unoptimized />
+        <Image src="/brand/dolaolgae-mark-color.png" alt="" width={600} height={600} loading="eager" unoptimized />
       </div>
       <header className={styles.header}>
         <div>
