@@ -84,12 +84,15 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
           )}
           <span id={chipsId} className={styles.pets}>
             {line.pets.map((pet) => (
-              <span key={pet.petId} className={styles.pet}>
+              <span key={pet.petId} className={`${styles.pet} ${styles.petWithItems}`}>
                 <Link href={`/pets/${pet.petId}`} className={`${styles.petName} ${styles.nameLink}`}>{pet.name}</Link>
-                {pet.items.map((it) => (
-                  <ScheduleChip key={it.scheduleId} item={it} today={today} />
-                ))}
-                {open && pet.moreItems.map((it) => <ScheduleChip key={it.scheduleId} item={it} today={today} />)}
+                {/* 칩은 이름 옆 칸 안에서만 줄바꿈해, 펼친 칩도 이름 아래로 가지 않고 첫 칩과 왼쪽을 맞춘다 (#590) */}
+                <span className={styles.petItems}>
+                  {pet.items.map((it) => (
+                    <ScheduleChip key={it.scheduleId} item={it} today={today} />
+                  ))}
+                  {open && pet.moreItems.map((it) => <ScheduleChip key={it.scheduleId} item={it} today={today} />)}
+                </span>
               </span>
             ))}
           </span>

@@ -182,7 +182,29 @@
   gap: var(--spacing-6);
 }
 
+/* 연락 대상 줄의 한 아이 (#590): 이름은 왼쪽 칸에 두고, 칩은 오른쪽 칸 안에서만 줄바꿈한다 */
+.petWithItems {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.petWithItems .petName {
+  display: flex;
+  align-items: center;
+  min-height: 33px; /* 칩 한 줄 높이. 이름을 첫 칩 줄 가운데에 둔다 */
+}
+
+.petItems {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-6);
+  min-width: 0;
+}
+
 .petName {
+  flex: none;
   min-width: 72px;
   font-size: var(--font-size-13);
   font-weight: var(--font-semibold);
@@ -325,4 +347,15 @@
 .nextGuardian {
   padding: var(--spacing-10) var(--spacing-16);
   border-bottom: 1px solid var(--bg-subtle);
+}
+
+/* 좁은 화면은 칩 칸이 너무 좁아지므로 예전처럼 이름 아래에 칩을 넓게 둔다 (#590) */
+@media (max-width: 1023px) {
+  .petWithItems {
+    flex-wrap: wrap;
+  }
+
+  .petWithItems .petItems {
+    flex-basis: 100%;
+  }
 }
