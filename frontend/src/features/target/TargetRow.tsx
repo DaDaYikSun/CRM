@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { CautionTag } from "@/components/ui/CautionTag";
@@ -42,27 +43,36 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
   const [open, setOpen] = useState(false);
   const more = line.pets.reduce((n, p) => n + p.moreItems.length, 0);
   const chipsId = `target-row-${line.guardianId}-items`;
+  const metaId = `target-row-${line.guardianId}-meta`;
+  const bodyId = `target-row-${line.guardianId}-body`;
   const processed = line.processedToday;
   const detail = processed ? processedDetail(processed) : "";
   // 줄 선택 버튼과 펼치기 버튼을 형제로 둔다 (버튼 안에 버튼을 넣지 않음, PR #196 CodeRabbit 리뷰).
-  // 버튼 안에는 phrasing 요소만 둘 수 있어 보호자 · 아이 칸은 span으로 쓴다.
+  // 버튼 안에 링크를 넣을 수 없어 줄 선택 버튼은 줄 전체를 덮는 투명 버튼으로 두고,
+  // 보호자 · 아이 이름 링크(S-06 · S-07)만 그 위에서 눌리게 한다 (#564).
   return (
     <div className={`${styles.row} ${processed ? styles.processed : ""} ${selected ? styles.selected : ""}`}>
       <button
         type="button"
-        className={styles.rowMain}
+        className={styles.rowHit}
+        aria-label={`${line.guardianName} ${line.phoneLast4}`}
+        // 버튼 밖으로 나온 선호 연락 · 처리됨 · 태그 · 예정 · 다음 연락 예정일을 예전처럼 함께 읽힌다 (PR #565 리뷰)
+        aria-describedby={line.preferredContact ? `${metaId} ${bodyId}` : bodyId}
         aria-expanded={selected}
         aria-controls={selected ? panelId : undefined}
         onClick={onClick}
-      >
+      />
+      <div className={`${styles.rowMain} ${styles.passThrough}`}>
         <span className={styles.guardian}>
-          <strong>{line.guardianName}</strong>
+          <Link href={`/guardians/${line.guardianId}`} className={styles.nameLink}>
+            <strong>{line.guardianName}</strong>
+          </Link>
           <span className={styles.phone}>{line.phoneLast4}</span>
           {line.preferredContact && (
-            <span className={styles.meta}>선호 연락 {METHOD_LABEL[line.preferredContact]}</span>
+            <span id={metaId} className={styles.meta}>선호 연락 {METHOD_LABEL[line.preferredContact]}</span>
           )}
         </span>
-        <span className={styles.body}>
+        <span id={bodyId} className={styles.body}>
           {(processed || line.tags.length > 0) && (
             <span className={styles.lineTags}>
               {processed && <Badge tone="success">처리됨</Badge>}
@@ -75,7 +85,7 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
           <span id={chipsId} className={styles.pets}>
             {line.pets.map((pet) => (
               <span key={pet.petId} className={styles.pet}>
-                <span className={styles.petName}>{pet.name}</span>
+                <Link href={`/pets/${pet.petId}`} className={`${styles.petName} ${styles.nameLink}`}>{pet.name}</Link>
                 {pet.items.map((it) => (
                   <ScheduleChip key={it.scheduleId} item={it} today={today} />
                 ))}
@@ -87,7 +97,7 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
             <span className={styles.meta}>다음 연락 예정일 {line.nextContactDate}</span>
           )}
         </span>
-      </button>
+      </div>
       {more > 0 && (
         <button
           type="button"
