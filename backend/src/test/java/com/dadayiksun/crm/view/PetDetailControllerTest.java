@@ -81,12 +81,15 @@ class PetDetailControllerTest {
         var schedule = new PetScheduleReader.ScheduleItem(101L, "VACCINE",
                 new PetScheduleReader.VaccineTypeItem(1L, "종합백신", true), LocalDate.of(2026, 11, 14), true);
         when(detail.assemble(12L)).thenReturn(new PetDetailAssembler.Response(pet, guardian,
-                List.of(new PetDetail.Sibling(13L, "콩이", "ACTIVE")), List.of(schedule)));
+                List.of(new PetDetail.Sibling(13L, "콩이", "ACTIVE")), List.of(schedule),
+                List.of(new PetScheduleReader.VaccineProgressItem(1L, 5, 2, 2))));
 
         for (Role role : Role.values()) {
             mvc.perform(get("/api/pets/12").session(AuthTestSupport.session(role)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.guardian.phoneLast4").value("0000"))
+                    // 접종 진행은 횟수만이라 미용사도 본다 (#443)
+                    .andExpect(jsonPath("$.data.vaccineProgress[0].primaryDone").value(2))
                     .andExpect(jsonPath("$.data.guardian.phone").doesNotExist())
                     .andExpect(jsonPath("$.data.guardian.phoneStatus").value("WRONG"))
                     .andExpect(jsonPath("$.data.guardian.phoneCheckedAt").value("2025-10-02"))

@@ -14,6 +14,13 @@ public interface PetScheduleReader {
     /** 예정일 순. */
     List<ScheduleItem> openSchedules(long petId);
 
+    /** 진행 중 접종 주기의 종류별 진행 (아이 상세 카드만, FR-CUS-009, #443). 여러 아이 목록에서는 부르지 않는다 */
+    List<VaccineProgressItem> vaccineProgress(long petId);
+
+    /** primaryTotal · primaryDone: 기초가 남았을 때만. 끝났거나 없으면 null이고 화면은 thisYear('올해 n회')를 보인다 */
+    record VaccineProgressItem(Long vaccineTypeId, Integer primaryTotal, Integer primaryDone, int thisYear) {
+    }
+
     record ScheduleItem(Long scheduleId, String serviceType, VaccineTypeItem vaccineType, LocalDate dueDate,
             boolean missed) {
     }

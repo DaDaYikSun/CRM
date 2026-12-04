@@ -1,11 +1,4 @@
-/* S-11 미용 (#155). 모양은 디자인 캔버스 Grooming (#394): 왼쪽 목록 줄, 오른쪽 선택한 아이 카드 */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 480px);
-  gap: var(--spacing-16);
-  align-items: start;
-}
-
+/* S-11 미용 (#155). 모양은 디자인 캔버스 Grooming (#394). 선택한 아이는 목록 오른쪽에 누른 줄 높이에서 펼친다. 좁은 화면은 줄 아래 (#535) */
 .listCol {
   min-width: 0;
 }
@@ -87,7 +80,7 @@
   border-color: var(--peri-200);
 }
 
-.row:not([aria-pressed="true"]):hover {
+.row:not([aria-expanded="true"]):hover {
   background: var(--bg-subtle);
 }
 
@@ -96,8 +89,8 @@
   outline-offset: 2px;
 }
 
-/* 고른 줄: 옅은 바탕 + 2px 테두리. 두꺼워진 1px만큼 안쪽 여백을 줄여 글자가 움직이지 않게 */
-.row[aria-pressed="true"] {
+/* 펼친 줄: 옅은 바탕 + 2px 테두리(선택한 아이 칸과 같은 색). 두꺼워진 1px만큼 안쪽 여백을 줄여 글자가 움직이지 않게 */
+.row[aria-expanded="true"] {
   padding: calc(var(--spacing-12) - 1px) calc(var(--spacing-16) - 1px);
   border: 2px solid var(--peri-200);
   background: var(--bg-subtle);
@@ -118,7 +111,7 @@
   background: var(--bg-subtle);
 }
 
-.row[aria-pressed="true"] .avatar {
+.row[aria-expanded="true"] .avatar {
   background: var(--bg-surface);
 }
 
@@ -171,19 +164,69 @@
   font-size: var(--font-size-13);
 }
 
-/* 선택한 아이 카드 (캔버스: 흰 카드 · 모서리 18) */
+/* 줄 + 선택한 아이 판 (#535). 기본(좁은 화면)은 한 줄로 쌓고 order로 선택한 아이를 고른 줄 바로 아래 · 목록 위에 둔다 */
+.list > li {
+  min-width: 0;
+}
+
+/* 넓은 화면 · 고른 줄이 목록에 있을 때: 목록 | 선택한 아이 두 칸. 선택한 아이는 고른 줄의 grid 줄부터 끝까지 걸친다.
+   마지막 1fr 줄이 남는 높이를 받아 위 줄들은 늘어나지 않는다 */
+@media (min-width: 1025px) {
+  .attached {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 480px);
+    grid-template-rows: repeat(var(--rows), auto) 1fr;
+    column-gap: var(--spacing-12);
+  }
+
+  .attached > li {
+    grid-column: 1;
+  }
+
+  .attached > .slot {
+    grid-column: 2;
+    align-self: start;
+  }
+}
+
+/* 좁은 화면: 고른 줄과 바로 아래 선택한 아이를 한 상자처럼 붙인다 */
+@media (max-width: 1024px) {
+  .attached .row[aria-expanded="true"] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .attached > .slot {
+    margin-top: calc(-1 * var(--spacing-8));
+  }
+
+  .attached .expand {
+    border-top: 0;
+    border-radius: 0 0 var(--radius-12) var(--radius-12);
+  }
+}
+
+/* 선택한 아이 칸: 고른 줄과 같은 2px 테두리 */
+.expand {
+  border: 2px solid var(--peri-200);
+  border-radius: var(--radius-12);
+  background: var(--bg-surface);
+}
+
+/* 선택한 아이 (캔버스 선택한 아이 카드의 칸). 그림자 · 둥근 모서리 없이 줄 아래에 이어 붙인다 */
 .panel {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-14);
   padding: var(--spacing-20);
-  background: var(--bg-surface);
-  border-radius: var(--radius-18);
-  box-shadow: var(--shadow-card);
-  position: sticky;
-  top: var(--spacing-16);
-  max-height: calc(100vh - var(--topbar-height) - var(--spacing-32));
-  overflow-y: auto;
+}
+
+/* 다음 미용 예정 · 접종 상태 · 미용 이력: 목록 너비에 맞춰 나란히, 좁으면 아래로 */
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--spacing-14) var(--spacing-24);
+  align-items: start;
 }
 
 .panelHead {
@@ -257,22 +300,4 @@
 .missedDate {
   color: var(--status-danger-text);
   font-weight: var(--font-semibold);
-}
-
-@media (max-width: 1024px) {
-  .split {
-    grid-template-columns: 1fr;
-  }
-
-  .panel {
-    position: static;
-    max-height: none;
-  }
-}
-
-/* 이번 주 탭 요일 제목 (#446) */
-.dayHead {
-  margin: var(--spacing-12) 0 var(--spacing-6);
-  color: var(--text-muted);
-  font-size: var(--font-size-13);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GroomingLine } from "@/lib/api/grooming";
-import { filterLines, groomingBadge, groupByWeekday, intervalBasisLabel, mondayOf } from "./groomingRules";
+import { filterLines, groomingBadge, intervalBasisLabel } from "./groomingRules";
 
 const TODAY = "2026-11-25";
 
@@ -47,28 +47,5 @@ describe("intervalBasisLabel (POL-CYC-002 · 003)", () => {
   it("중앙값 / 기본 간격", () => {
     expect(intervalBasisLabel("MEDIAN")).toBe("최근 미용 간격의 중앙값");
     expect(intervalBasisLabel("DEFAULT")).toBe("털 유형 기본 간격");
-  });
-});
-
-describe("이번 주 요일 묶기 (#446)", () => {
-  const l = (dueDate: string | null, groomedToday = false) => ({ dueDate, groomedToday });
-
-  it("월요일은 한국 날짜로 그 주 월요일, 일요일이면 6일 앞", () => {
-    expect(mondayOf("2026-12-03")).toBe("2026-11-30");
-    expect(mondayOf("2026-11-30")).toBe("2026-11-30");
-    expect(mondayOf("2026-12-06")).toBe("2026-11-30");
-  });
-
-  it("지난 예정 · 요일 · 오늘 미용 완료로 이어진 줄끼리 묶는다", () => {
-    const groups = groupByWeekday(
-      [l("2026-11-20"), l(null), l("2026-12-01"), l("2026-12-01"), l("2026-12-04"), l("2026-12-03", true)],
-      "2026-12-03",
-    );
-    expect(groups.map((g) => [g.label, g.lines.length])).toEqual([
-      ["지난 예정", 2],
-      ["화 12/1", 2],
-      ["금 12/4", 1],
-      ["오늘 미용 완료", 1],
-    ]);
   });
 });
