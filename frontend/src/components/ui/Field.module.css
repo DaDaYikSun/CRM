@@ -69,7 +69,7 @@
   min-height: var(--control-height-sm);
   padding: 0 var(--spacing-14);
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-6); /* 묶음 모서리 10 안쪽이라 6 (#610) */
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
