@@ -41,7 +41,7 @@ function daySlots(slots: string[], dayLines: ReservationLine[]): string[] {
 const EMPTY_DAY = "아직 기록이 없습니다.";
 
 /**
- * 미용 모드 (S-11, #573 [제안]): 미용 예약만 보이고(서비스 필터 없음), 예약을 만들거나 바꾸지 않는다.
+ * 미용 모드 (S-11, #573): 미용 예약만 보이고(서비스 필터 없음), 예약을 만들거나 바꾸지 않는다.
  * 예약 칸을 누르면 onPick으로 넘겨 미용 화면이 미용 기록을 연다. reloadKey가 바뀌면 시간표를 다시 부른다 (기록 뒤).
  */
 export interface GroomingMode {

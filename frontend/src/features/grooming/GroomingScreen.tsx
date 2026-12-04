@@ -9,7 +9,7 @@ import type { Role } from "@/types/common";
 import { GroomingPanel } from "./GroomingPanel";
 import styles from "./grooming.module.css";
 
-// S-11 미용 (FR-VIS-002, #573 [제안, 류다연 결정 2026-12-04]). 모든 역할이 같은 화면이고, 미용사의 로그인 뒤 첫 화면이다 (POL-ACC-007 · 011).
+// S-11 미용 (FR-VIS-002, #573, 류다연 결정 2026-12-04). 모든 역할이 같은 화면이고, 미용사의 로그인 뒤 첫 화면이다 (POL-ACC-007 · 011).
 // 아이 목록 · 아이 찾기 · 오늘/이번 주 탭 대신 예약관리(S-12) 시간표를 미용 모드로 보인다: 날짜 · 어제/오늘/내일 · 일간/주간, 미용 예약만.
 // 미용 예약을 누르면 그 아이의 미용 정보와 [미용 기록](S-09)이 열린다. 기록하면 시간표를 다시 부른다. 예약은 여기서 만들지 않는다 (S-12).
 export function GroomingScreen({ role }: { role: Role }) {
