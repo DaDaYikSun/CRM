@@ -287,6 +287,8 @@ export function PetProfileForm({
               return;
             }
             setPhoto(file);
+            // 새 사진을 고르면 바꾸기가 먼저: 지우기 체크를 푼다 (PR #531 리뷰)
+            if (file) setRemovePhoto(false);
             setPhotoError(null);
           }} />
         {pet.photoUrl && !removePhoto && <p className={fieldStyles.hint}>{PHOTO_COPY.replaceHint}</p>}
