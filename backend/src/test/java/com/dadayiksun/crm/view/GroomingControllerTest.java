@@ -54,7 +54,7 @@ class GroomingControllerTest {
                 .andExpect(jsonPath("$.data.items[0].groomInterval.basis").value("MEDIAN"))
                 .andExpect(jsonPath("$.data.items[0].groomedToday").value(false))
                 .andExpect(jsonPath("$.data.page").value(1))
-                .andExpect(jsonPath("$.data.size").value(20))
+                .andExpect(jsonPath("$.data.size").value(10))
                 .andExpect(jsonPath("$.data.total").value(1));
     }
 

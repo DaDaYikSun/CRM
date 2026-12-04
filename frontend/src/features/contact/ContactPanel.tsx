@@ -66,7 +66,7 @@ import styles from "./contact.module.css";
 const RESERVATION_TIME_PASSED =
   "예약할 수 없는 시간이라 저장하지 못했습니다. 영업시간 안에서, 지금보다 뒤이고 2개월 안인 시간을 30분 칸의 시작 시각(예: 10:00, 10:30)으로 골라 주세요.";
 
-// CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 오른쪽에 연다.
+// CMP ContactPanel (S-04, FR-CNT-001 · 002 · 006, 화면 설계 SCR-S04). 목록은 그대로 두고 목록 오른쪽에 누른 줄 높이에서 연다. 좁은 화면은 줄 아래 (#535).
 // 입력 칸은 결과와 상관없이 늘 보인다 (#153 결정). 후속 처리 결과 안내는 #154, [문자 보내기]는 #174, 같은 집 일괄 적용은 #179.
 const TAG_LABEL: Record<string, string> = {
   NO_CONTACT: "연락 원치 않음",
@@ -85,12 +85,15 @@ export function ContactPanel({
   onSaved,
   onClose,
   onDirtyChange,
+  onBusyChange,
 }: {
   guardianId: number;
   onSaved: () => void;
   onClose: () => void;
   /** 저장하지 않은 입력이 생기거나 없어질 때 알린다. 다른 보호자 줄 · [닫기]의 나가기 경고는 부르는 쪽이 한다 (#243) */
   onDirtyChange?: (dirty: boolean) => void;
+  /** 결과 저장 · 문자 보내기가 진행 중인지 알린다. 그동안 부르는 쪽은 줄 다시 누르기로 패널을 닫지 않는다 (PR #536 리뷰) */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const today = todayKst();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -210,6 +213,10 @@ export function ContactPanel({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  const busy = saving || smsSending;
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   function choose(next: Results) {
     setResults(next);

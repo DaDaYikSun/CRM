@@ -82,9 +82,9 @@ class GroomingListAssemblerTest {
     }
 
     @Test
-    void 아이_20개씩_나눠_보여주고_마지막보다_큰_페이지는_빈_목록과_total() {
+    void 아이_10개씩_나눠_보여주고_마지막보다_큰_페이지는_빈_목록과_total() {
         List<GroomingRow> rows = new ArrayList<>();
-        for (int i = 1; i <= 21; i++) {
+        for (int i = 1; i <= 11; i++) {
             rows.add(due(i, "2026-11-25"));
         }
         GroomingListAssembler a = new GroomingListAssembler((dueUntil, today) -> rows, CLOCK);
@@ -93,9 +93,9 @@ class GroomingListAssemblerTest {
         PageResponse<GroomingListAssembler.Line> p2 = a.assemble(GroomingTab.TODAY, PageQuery.parse("2"));
         PageResponse<GroomingListAssembler.Line> p3 = a.assemble(GroomingTab.TODAY, PageQuery.parse("3"));
 
-        assertThat(p1.items()).hasSize(20);
+        assertThat(p1.items()).hasSize(10);
         assertThat(p2.items()).hasSize(1);
         assertThat(p3.items()).isEmpty();
-        assertThat(p3.total()).isEqualTo(21);
+        assertThat(p3.total()).isEqualTo(11);
     }
 }

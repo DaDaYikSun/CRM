@@ -16,6 +16,8 @@ export type StatCardProps =
       tone?: StatCardTone;
       /** 0~1. 있으면 숫자 아래 진행 막대를 그린다 (글자 없이 모양만, 화면 읽기에서 숨김) */
       progress?: number | null;
+      /** 막대 아래 작은 한 줄 (이번 주 집 단위 진행, #446) */
+      note?: string | null;
       loading?: false;
     };
 
@@ -76,6 +78,7 @@ export function StatCard(props: StatCardProps) {
           />
         </span>
       )}
+      {props.note && <span className={styles.note}>{props.note}</span>}
       <span className={styles.more}>
         {props.linkLabel}
         <span aria-hidden="true"> →</span>

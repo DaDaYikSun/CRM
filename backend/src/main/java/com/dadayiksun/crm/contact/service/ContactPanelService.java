@@ -54,7 +54,7 @@ public class ContactPanelService {
         return new ContactPanelResponse(guardian, query.todayContact(guardianId, today).orElse(null), pets);
     }
 
-    /** 최근 순, 20개씩. 마지막보다 큰 페이지는 빈 목록과 total (K16 ⑥) */
+    /** 최근 순, 10개씩. 마지막보다 큰 페이지는 빈 목록과 total (K16 ⑥) */
     public PageResponse<ContactHistoryItem> history(long guardianId, PageQuery page, long staffId) {
         long total = query.countHistory(guardianId);
         LocalDate today = clock.today();

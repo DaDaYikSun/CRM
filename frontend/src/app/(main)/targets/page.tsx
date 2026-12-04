@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { PageGuide } from "@/components/ui/PageGuide";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
@@ -22,7 +23,7 @@ import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
 import { GuardianRow } from "@/features/target/GuardianRow";
-import { TARGET_LIST_COPY, missedGuide, nextGuardian, pagerSummary, prevPage } from "@/features/target/lineInfo";
+import { TARGET_LIST_COPY, missedGuide, nextGuardian, pagerSummary } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -31,7 +32,9 @@ import contactStyles from "@/features/contact/contact.module.css";
 // '전체'는 보호자 단위 이름순 10명씩이고 줄을 누르면 보호자 상세로 간다. 목록은 한 쪽에 10개 (서버가 정함).
 // 아래는 연락 대상 탭 설명 (FR-TGT-001 ~ 003). 문구는 정책 4-2 · 4-4, 배치는 화면 설계 SCR-S03.
 // 오늘 · 이번 주는 서버가 한국 시간으로 판단한다 (POL-TGT-001). ?tab= 으로 탭을 연다 (대시보드 카드 #156).
-// 줄을 누르면 목록을 그대로 두고 오른쪽에 연락 패널(S-04, #153)이 열린다. 저장하면 목록 · 탭 숫자를 다시 부른다.
+// 줄을 누르면 같은 카드 안 오른쪽에 그 줄 높이부터 연락 패널(S-04, #153)이 펼쳐진다 (#535). 좁은 화면은 줄 바로 아래.
+// 한 번에 하나, 펼친 줄을 다시 누르면 닫는다.
+// 저장하면 목록 · 탭 숫자를 다시 부른다.
 // 패널에 저장하지 않은 입력이 있으면 다른 보호자 줄 · [닫기] · 링크에 나가기 경고 (FR-COM-003, #243).
 // 줄 클릭은 링크가 아니라 훅이 자동으로 못 잡으므로 confirmLeave로 감싼다.
 // 처리됨 탭 · 서비스 · 누락 기간 거르기 · 오늘 진행 · 저장 뒤 다음 보호자는 FR-TGT-005 (#440). 거르기는 ?service= · ?period= 로 남긴다.
@@ -49,6 +52,7 @@ const EMPTY: Record<Tab, string> = {
   done: TARGET_LIST_COPY.emptyDone,
   all: "아직 기록이 없습니다.", // 정책 4장에 없는 빈 상태라 POL-ERR-008 공통 문구
 };
+const PANEL_ID = "contact-panel";
 const TABS: { value: Tab; label: string }[] = [
   { value: "today", label: "오늘" },
   { value: "week", label: "이번 주(월~일)" },
@@ -129,12 +133,14 @@ function Targets() {
   const listKeyRef = useRef(listKey);
   listKeyRef.current = listKey;
   const [panelDirty, setPanelDirty] = useState(false);
+  const [panelBusy, setPanelBusy] = useState(false);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(panelDirty);
   const today = todayKst();
   // 패널이 바뀌거나 닫히면 이전 입력은 사라지므로 dirty도 바로 내린다 (새 패널이 다시 알려 준다)
   const select = (guardianId: number | null) =>
     confirmLeave(() => {
       setPanelDirty(false);
+      setPanelBusy(false);
       setNext(null);
       nextTicket.current++;
       setSelected(guardianId);
@@ -151,7 +157,35 @@ function Targets() {
   // 마지막보다 큰 페이지는 items가 비고 total만 온다 (K16 ⑥). 그때도 전체 수와 [이전]은 남긴다 (#326)
   const hasRows = !!data && data.items.length > 0;
   // 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 [이전]은 남긴다. 전체 수는 data가 있을 때만 (#326)
-  const prev = prevPage(page, data);
+
+  const rows = loaded?.kind === "targets" && hasRows ? loaded.result.items : [];
+  const selIdx = rows.findIndex((l) => l.guardianId === selected);
+  // key: 보호자가 바뀌면 패널을 새로 만들어 이전 보호자의 정보 · 입력 · 늦게 끝난 저장이 섞이지 않게 한다
+  const panel = selected !== null && (
+    <div id={PANEL_ID} className={contactStyles.expand}>
+      <ContactPanel
+        key={selected}
+        guardianId={selected}
+        onSaved={() => {
+          setReload((n) => n + 1);
+          // 저장한 보호자 다음의 아직 처리 안 한 줄 (#440). 이 쪽에 없고 다음 쪽이 있으면 다음 쪽 맨 앞부터 (PR #517 CodeRabbit 리뷰)
+          const r = loaded?.kind === "targets" ? loaded.result : null;
+          const here = r ? nextGuardian(r.items, selected) : null;
+          const ticket = ++nextTicket.current;
+          const key = listKey;
+          setNext(withKey(here, key));
+          if (r && !here && tab !== "all" && r.page * r.size < r.total) {
+            getTargets(tab, page + 1, filter)
+              .then((more) => ticket === nextTicket.current && key === listKeyRef.current && setNext(withKey(nextGuardian(more.items, null), key)))
+              .catch(() => ticket === nextTicket.current && key === listKeyRef.current && setNext(null));
+          }
+        }}
+        onClose={() => select(null)}
+        onDirtyChange={setPanelDirty}
+        onBusyChange={setPanelBusy}
+      />
+    </div>
+  );
 
   // 제목 · 안내는 목록 카드 위에 두고, 탭 · 줄 · 쪽 넘김은 한 카드에 담는다 (디자인 캔버스, #394)
   const title = (
@@ -247,6 +281,40 @@ function Targets() {
         <ErrorState message={error.message} onRetry={error.retry ? retry : undefined} />
       )}
       {data && !hasRows && data.total === 0 && <p className={styles.empty}>{EMPTY[tab]}</p>}
+      {rows.length > 0 && <p className={styles.sortNote}>예정일이 오래 지난 순</p>}
+      {/* 줄과 연락 패널을 한 판에 그린다. 패널은 늘 이 판의 마지막 자식이라 자리(오른쪽 · 줄 아래 · 목록 위)가 바뀌어도
+          새로 만들어지지 않아 입력이 남는다 (PR #536 리뷰). 자리는 CSS(grid 줄 번호 · flex order)로만 옮긴다.
+          넓은 화면: 오른쪽 칸에서 고른 줄 높이부터. 좁은 화면: 고른 줄 바로 아래. 목록에 없으면(다른 탭 · 다음 쪽 · 재조회 실패) 맨 위 */}
+      {(rows.length > 0 || panel) && (
+        <div
+          className={`${styles.list} ${contactStyles.board} ${selIdx >= 0 ? contactStyles.attached : ""}`}
+          style={{ "--rows": rows.length } as CSSProperties}
+        >
+          {rows.map((line, i) => (
+            <div key={line.guardianId} style={{ gridRow: i + 1, order: i * 2 }}>
+              <TargetRow
+                line={line}
+                today={today}
+                selected={selected === line.guardianId}
+                panelId={PANEL_ID}
+                onClick={() =>
+                  line.guardianId === selected
+                    ? !panelBusy && select(null) // 저장 · 문자 보내기 중에는 줄 다시 누르기로 닫지 않는다 (결과 안내 · 재시도 키를 지킴, PR #536 리뷰)
+                    : select(line.guardianId)
+                }
+              />
+            </div>
+          ))}
+          {panel && (
+            <div
+              className={contactStyles.slot}
+              style={selIdx >= 0 ? { gridRow: "1 / -1", order: selIdx * 2 + 1 } : { order: -1 }}
+            >
+              {panel}
+            </div>
+          )}
+        </div>
+      )}
       {loaded?.kind === "all" && hasRows && (
         <>
           <p className={styles.sortNote}>이름순</p>
@@ -257,76 +325,23 @@ function Targets() {
           </div>
         </>
       )}
-      {loaded?.kind === "targets" && hasRows && (
-        <>
-          <p className={styles.sortNote}>예정일이 오래 지난 순</p>
-          <div className={styles.list}>
-            {loaded.result.items.map((line) => (
-              <TargetRow
-                key={line.guardianId}
-                line={line}
-                today={today}
-                selected={selected === line.guardianId}
-                onClick={() => line.guardianId !== selected && select(line.guardianId)}
-              />
-            ))}
-          </div>
-        </>
-      )}
-      {/* 범위 밖 쪽 · 조회 실패 · 전체 0건이어도 2쪽 이상이면 [이전]을 남긴다 (#326) */}
-      {(prev !== null || (data !== null && data.total > 0)) && (
-        <nav className={styles.pager} aria-label="페이지">
-          {data && data.total > 0 && <span className={styles.pagerSummary}>{pagerSummary(data)}</span>}
-          {prev !== null && (
-            <Link href={href(tab, prev)} className={styles.pageLink}>
-              이전
-            </Link>
-          )}
-          {data && hasRows && data.page * data.size < data.total && (
-            <Link href={href(tab, data.page + 1)} className={styles.pageLink}>
-              다음
-            </Link>
-          )}
-        </nav>
-      )}
+      {/* 범위 밖 쪽 · 조회 실패여도 2쪽 이상이면 [이전]을 남긴다 (#326). 쪽은 주소 ?page=에 남긴다 (#549) */}
+      <Pagination
+        page={data?.page ?? page}
+        total={data ? data.total : null}
+        size={data?.size ?? 1}
+        href={(p) => href(tab, p)}
+        summary={data && data.total > 0 ? pagerSummary(data) : undefined}
+        label="페이지"
+      />
     </section>
   );
 
-  if (selected === null)
-    return (
-      <div className={styles.page}>
-        {title}
-        {list}
-      </div>
-    );
   return (
     <div className={styles.page}>
       {title}
-      <div className={contactStyles.split}>
-        {list}
-        {/* key: 보호자가 바뀌면 패널을 새로 만들어 이전 보호자의 정보 · 입력 · 늦게 끝난 저장이 섞이지 않게 한다 */}
-        <ContactPanel
-          key={selected}
-          guardianId={selected}
-          onSaved={() => {
-            setReload((n) => n + 1);
-            // 저장한 보호자 다음의 아직 처리 안 한 줄 (#440). 이 쪽에 없고 다음 쪽이 있으면 다음 쪽 맨 앞부터 (PR #517 CodeRabbit 리뷰)
-            const r = loaded?.kind === "targets" ? loaded.result : null;
-            const here = r ? nextGuardian(r.items, selected) : null;
-            const ticket = ++nextTicket.current;
-            const key = listKey;
-            setNext(withKey(here, key));
-            if (r && !here && tab !== "all" && r.page * r.size < r.total) {
-              getTargets(tab, page + 1, filter)
-                .then((more) => ticket === nextTicket.current && key === listKeyRef.current && setNext(withKey(nextGuardian(more.items, null), key)))
-                .catch(() => ticket === nextTicket.current && key === listKeyRef.current && setNext(null));
-            }
-          }}
-          onClose={() => select(null)}
-          onDirtyChange={setPanelDirty}
-        />
-        {leaveDialog}
-      </div>
+      {list}
+      {leaveDialog}
     </div>
   );
 }

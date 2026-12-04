@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageGuide } from "@/components/ui/PageGuide";
+import { Pagination } from "@/components/ui/Pagination";
 import { getRuleHistory, listCoatTypes } from "@/lib/api/admin";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { HISTORY_COPY, historyChanges, historyTarget, historyTime } from "./historyFormat";
@@ -19,7 +19,6 @@ export function RuleHistory() {
   // 품종의 기본 털 유형을 이름으로 보이려고. 못 불러와도 이력은 숫자로 보인다
   const coats = useQueryWithRetry(listCoatTypes, []).data;
   const coatNames = new Map((coats ?? []).map((c) => [c.coatTypeId, c.name]));
-  const last = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
 
   return (
     <section className={styles.page}>
@@ -61,18 +60,8 @@ export function RuleHistory() {
         </div>
       )}
 
-      {data && data.total > data.size && (
-        <div className={styles.footer}>
-          <Button variant="ghost" size="sm" disabled={loading || shown <= 1} onClick={() => setPage(shown - 1)}>
-            이전
-          </Button>
-          <span className={styles.guide}>
-            {shown} / {last}
-          </span>
-          <Button variant="ghost" size="sm" disabled={loading || shown >= last} onClick={() => setPage(shown + 1)}>
-            다음
-          </Button>
-        </div>
+      {data && (
+        <Pagination page={shown} total={data.total} size={data.size} onChange={setPage} disabled={loading} label="변경 이력 쪽" />
       )}
     </section>
   );
