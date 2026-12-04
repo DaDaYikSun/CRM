@@ -2,6 +2,7 @@ package com.dadayiksun.crm.customer.controller;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,6 +38,13 @@ public class PetPhotoController {
     public ApiResponse<PhotoResponse> upload(@PathVariable("petId") Long petId,
             @RequestParam(name = "file", required = false) MultipartFile file) {
         return ApiResponse.of(new PhotoResponse(photos.upload(petId, file)));
+    }
+
+    /** 사진만 지우기 (#333). 미용사는 사진 API 전체가 403 (POL-ACC-011). 지운 뒤 photoUrl은 null */
+    @DeleteMapping("/{petId}/photo")
+    public ApiResponse<PhotoResponse> delete(@PathVariable("petId") Long petId) {
+        photos.delete(petId);
+        return ApiResponse.of(new PhotoResponse(null));
     }
 
     @GetMapping("/{petId}/photo")
