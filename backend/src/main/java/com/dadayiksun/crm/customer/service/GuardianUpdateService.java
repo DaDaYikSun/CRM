@@ -45,7 +45,7 @@ public class GuardianUpdateService {
 
     @Transactional
     public void update(Long guardianId, JsonNode patch) {
-        Guardian g = guardians.findById(guardianId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        Guardian g = guardians.findLockedById(guardianId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
 
         String name = null;

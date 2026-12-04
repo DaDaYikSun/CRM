@@ -15,6 +15,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 /**
  * 보호자 (DB 설계 4-2). 묶음 대표 (DB 설계 머리말 애그리거트, K16 ④).
  *
@@ -23,6 +25,8 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "guardian")
+// 바뀐 칸만 UPDATE한다: 보호자 수정과 연락 결과 '번호 오류'가 겹쳐도 서로의 칸을 옛 값으로 덮지 않게 (#570, Pet과 같음)
+@DynamicUpdate
 public class Guardian extends AuditEntity {
 
     @Id
