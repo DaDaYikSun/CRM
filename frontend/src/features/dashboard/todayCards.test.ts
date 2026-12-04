@@ -14,7 +14,7 @@ describe("todayCards", () => {
   it("오늘 연락 대상 · 누락 두 장만, summary 값을 다시 세지 않고 그대로 보여 준다 (이번 주 카드는 #595에서 뺌)", () => {
     const cards = todayCards(summary());
     expect(cards.map((c) => [c.tab, c.value])).toEqual([
-      ["today", "12마리 중 5마리 처리"],
+      ["today", "12마리 중 5마리 완료"],
       ["missed", "3마리"],
     ]);
     expect(TODAY_CARD_TABS).toEqual(["today", "missed"]);
@@ -22,7 +22,7 @@ describe("todayCards", () => {
 
   it("대상이 0이어도 숫자로 보인다", () => {
     const cards = todayCards(summary({ today: { total: 0, done: 0 }, missed: 0 }));
-    expect(cards.map((c) => c.value)).toEqual(["0마리 중 0마리 처리", "0마리"]);
+    expect(cards.map((c) => c.value)).toEqual(["0마리 중 0마리 완료", "0마리"]);
   });
 
   it("진행 막대는 보인 숫자(처리 / 대상)로만 길이를 낸다. 누락 카드는 막대가 없다", () => {
