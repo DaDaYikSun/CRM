@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { PageGuide } from "@/components/ui/PageGuide";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
@@ -22,7 +23,7 @@ import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
 import { GuardianRow } from "@/features/target/GuardianRow";
-import { TARGET_LIST_COPY, missedGuide, nextGuardian, pagerSummary, prevPage } from "@/features/target/lineInfo";
+import { TARGET_LIST_COPY, missedGuide, nextGuardian, pagerSummary } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -156,7 +157,6 @@ function Targets() {
   // 마지막보다 큰 페이지는 items가 비고 total만 온다 (K16 ⑥). 그때도 전체 수와 [이전]은 남긴다 (#326)
   const hasRows = !!data && data.items.length > 0;
   // 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 [이전]은 남긴다. 전체 수는 data가 있을 때만 (#326)
-  const prev = prevPage(page, data);
 
   const rows = loaded?.kind === "targets" && hasRows ? loaded.result.items : [];
   const selIdx = rows.findIndex((l) => l.guardianId === selected);
@@ -325,22 +325,15 @@ function Targets() {
           </div>
         </>
       )}
-      {/* 범위 밖 쪽 · 조회 실패 · 전체 0건이어도 2쪽 이상이면 [이전]을 남긴다 (#326) */}
-      {(prev !== null || (data !== null && data.total > 0)) && (
-        <nav className={styles.pager} aria-label="페이지">
-          {data && data.total > 0 && <span className={styles.pagerSummary}>{pagerSummary(data)}</span>}
-          {prev !== null && (
-            <Link href={href(tab, prev)} className={styles.pageLink}>
-              이전
-            </Link>
-          )}
-          {data && hasRows && data.page * data.size < data.total && (
-            <Link href={href(tab, data.page + 1)} className={styles.pageLink}>
-              다음
-            </Link>
-          )}
-        </nav>
-      )}
+      {/* 범위 밖 쪽 · 조회 실패여도 2쪽 이상이면 [이전]을 남긴다 (#326). 쪽은 주소 ?page=에 남긴다 (#549) */}
+      <Pagination
+        page={data?.page ?? page}
+        total={data ? data.total : null}
+        size={data?.size ?? 1}
+        href={(p) => href(tab, p)}
+        summary={data && data.total > 0 ? pagerSummary(data) : undefined}
+        label="페이지"
+      />
     </section>
   );
 

@@ -20,7 +20,7 @@ import com.dadayiksun.crm.customer.service.PetDetailReader;
 import com.dadayiksun.crm.view.TimelineLine.Kind;
 
 /**
- * 통합 타임라인 조립 (API 설계 3-5 · 4-1, FR-VIS-003): visit과 contact 줄을 합쳐 날짜 최근 순으로 20개씩 준다.
+ * 통합 타임라인 조립 (API 설계 3-5 · 4-1, FR-VIS-003): visit과 contact 줄을 합쳐 날짜 최근 순으로 10개씩 준다.
  * visit이 contact를 읽으면 방향이 거꾸로라 이 자리에서 두 Reader를 합친다 (K13).
  *
  * <p>미용사(POL-ACC-011, NFR-SEC-002): 역할 규칙은 {@code type=VACCINE|CONTACT}만 막고 ALL · 없음은 열어 둔다.
