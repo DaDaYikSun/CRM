@@ -50,8 +50,13 @@ class PetPhotoServiceTest {
         PetRepository repo = mock(PetRepository.class);
         when(repo.existsById(anyLong())).thenAnswer(i -> pets.containsKey(i.<Long>getArgument(0)));
         when(repo.findById(anyLong())).thenAnswer(i -> Optional.ofNullable(pets.get(i.<Long>getArgument(0))));
+        when(repo.findLockedById(anyLong())).thenAnswer(i -> Optional.ofNullable(pets.get(i.<Long>getArgument(0))));
         TransactionTemplate tx = mock(TransactionTemplate.class);
         when(tx.execute(any())).thenAnswer(i -> i.<TransactionCallback<Object>>getArgument(0).doInTransaction(null));
+        org.mockito.Mockito.doAnswer(i -> {
+            i.<java.util.function.Consumer<org.springframework.transaction.TransactionStatus>>getArgument(0).accept(null);
+            return null;
+        }).when(tx).executeWithoutResult(any());
         service = new PetPhotoService(repo, tx, dir.resolve("photos").toString(), DataSize.ofKilobytes(100));
         Pet p = Pet.register(7L, "보리", "DOG", null, 1L, 3L, new BirthDate(LocalDate.of(2023, 5, 2), false));
         ReflectionTestUtils.setField(p, "petId", 12L);
@@ -101,6 +106,32 @@ class PetPhotoServiceTest {
         assertThat(Files.exists(photos().resolve(first))).isFalse();
         assertThat(Files.exists(photos().resolve(second))).isTrue();
         assertThat(service.read(12L).contentType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    void 사진만_지우면_DB_칸과_파일이_비고_다시_지워도_그대로다() throws IOException {
+        service.upload(12L, file("a.png", "image/png", image("png")));
+        String stored = pets.get(12L).getPhotoUrl();
+
+        service.delete(12L);
+
+        assertThat(pets.get(12L).getPhotoUrl()).isNull();
+        assertThat(Files.exists(photos().resolve(stored))).isFalse();
+        service.delete(12L);
+        assertThat(pets.get(12L).getPhotoUrl()).isNull();
+        assertThatThrownBy(() -> service.delete(99L)).isInstanceOfSatisfying(ApiException.class, code(ErrorCode.NOT_FOUND));
+    }
+
+    @Test
+    void 파일을_못_지우면_예외로_DB_이름을_남겨_다시_지울_수_있다() throws IOException {
+        service.upload(12L, file("a.png", "image/png", image("png")));
+        String stored = pets.get(12L).getPhotoUrl();
+        // 같은 이름의 비지 않은 폴더로 바꿔 deleteIfExists가 실패하게 한다
+        Files.delete(photos().resolve(stored));
+        Files.createDirectories(photos().resolve(stored).resolve("x"));
+
+        assertThatThrownBy(() -> service.delete(12L)).isInstanceOf(java.io.UncheckedIOException.class);
+        assertThat(pets.get(12L).getPhotoUrl()).isEqualTo(stored);
     }
 
     @Test

@@ -112,6 +112,12 @@ export const PHOTO_FORMAT_MESSAGE = "JPG 또는 PNG 사진만 올릴 수 있습�
 export const PHOTO_SIZE_MESSAGE = "사진은 50MB까지 올릴 수 있습니다.";
 /** 정책 4-2 '사진 올리기 실패 (프로필은 저장했을 때, S-07)'. 네트워크 · 서버 오류일 때만 (#347) */
 export const PHOTO_UPLOAD_FAILED = "아이 정보는 저장했습니다. 사진은 올리지 못했습니다. 사진을 다시 골라 저장해 주세요.";
+/** 사진 바꾸기 · 지우기 (FR-CUS-012, #333, 정책 4-4 S-07 [제안]) */
+export const PHOTO_COPY = {
+  replaceHint: "새 사진을 고르고 저장하면 지금 사진이 바뀝니다.",
+  deleteLabel: "사진 지우기",
+  deleteHint: "저장하면 사진 파일도 지웁니다. 되돌릴 수 없습니다.",
+} as const;
 
 /**
  * 올리기 전에 화면이 먼저 막는다 (#322 · #405): 받을 수 없으면 사진 칸 아래에 보일 이유별 문구, 괜찮으면 null.

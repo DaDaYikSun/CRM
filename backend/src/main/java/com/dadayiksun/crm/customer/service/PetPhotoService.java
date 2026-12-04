@@ -106,7 +106,7 @@ public class PetPhotoService {
         String old;
         try {
             old = tx.execute(s -> {
-                Pet pet = pets.findById(petId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+                Pet pet = pets.findLockedById(petId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
                 String before = pet.getPhotoUrl();
                 pet.changePhoto(name);
                 return before;
@@ -115,11 +115,36 @@ public class PetPhotoService {
             deleteQuietly(name);
             throw e;
         }
-        // shortcut: 같은 아이에 동시에 두 장을 올리면 진 쪽 파일이 남을 수 있다. 정리 작업이 필요해지면 그때 더한다
+        // 아이 행을 잠그고 바꾸므로 겹친 올리기 · 지우기도 커밋된 옛 이름을 차례로 받는다 (PR #531 리뷰)
         if (old != null && !old.equals(name)) {
             deleteQuietly(old);
         }
         return urlOf(petId, name);
+    }
+
+    /**
+     * 사진만 지운다 (POL-REG-007 [제안], FR-CUS-012, #333): DB 칸을 비우고 파일도 지운다. 되돌릴 수 없다.
+     * 사진이 없으면 아무것도 하지 않는다 (두 번 눌러도 같은 결과). 없는 아이는 404.
+     * 아이 행을 잠근 채 파일을 먼저 지운다 (PR #531 리뷰): 파일을 못 지우면 예외로 DB도 되돌려 이름이 남고 다시 지울 수 있다.
+     * 파일을 지운 뒤 커밋이 실패하면 DB에 이름만 남는데, 받기는 404이고 다시 지우면 끝난다.
+     */
+    public void delete(Long petId) {
+        tx.executeWithoutResult(s -> {
+            Pet pet = pets.findLockedById(petId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+            String old = pet.getPhotoUrl();
+            if (old == null) {
+                return;
+            }
+            Path file = resolve(old);
+            if (file != null) {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+            pet.changePhoto(null);
+        });
     }
 
     public record Photo(byte[] bytes, String contentType) {
