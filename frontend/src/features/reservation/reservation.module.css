@@ -126,6 +126,11 @@
   cursor: pointer;
 }
 
+/* 미용 화면에서 막은 취소 · 노쇼 칸은 누를 수 없으니 손가락 모양을 두지 않는다 (#585, PR #586 리뷰) */
+.block:disabled {
+  cursor: default;
+}
+
 .vaccine {
   border-left-color: var(--action-primary);
 }

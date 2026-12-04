@@ -109,7 +109,7 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
   function block(r: ReservationLine) {
     const inactive = r.status !== "BOOKED" && r.status !== "VISITED";
     return (
-      <button key={r.reservationId} type="button" onClick={() => (grooming ? grooming.onPick(r) : setModal({ kind: "view", line: r }))}
+      <button key={r.reservationId} type="button" disabled={!!grooming && inactive} onClick={() => (grooming ? grooming.onPick(r) : setModal({ kind: "view", line: r }))}
         className={`${styles.block} ${r.serviceType === "GROOMING" ? styles.grooming : styles.vaccine} ${inactive ? styles.inactive : ""}`}>
         <span className={styles.blockTime}>{r.startTime}~{r.endTime}</span>
         <span>{blockLabel(r)}</span>
