@@ -37,21 +37,22 @@ export function canOpen(role: Role, pathname: string): boolean {
   return (found ? found[1] : STAFF_ONLY).includes(role);
 }
 
+// 메뉴 이모티콘 (#543, 2026-12-04 류다연 결정). 꾸밈이라 화면 읽기는 이름만 읽는다
 const MENU: (SidebarItem & { roles: Role[] })[] = [
-  { href: "/dashboard", label: "대시보드", roles: STAFF_ONLY },
-  { href: "/targets", label: "고객관리", roles: STAFF_ONLY }, // 예전 '연락 대상' (#463)
-  { href: "/reservations", label: "예약관리", roles: ALL }, // 검색 자리 (#464)
-  { href: "/register", label: "새로 등록", roles: STAFF_ONLY },
-  { href: "/grooming", label: "미용", roles: ALL },
+  { href: "/dashboard", label: "대시보드", icon: "📊", roles: STAFF_ONLY },
+  { href: "/targets", label: "고객관리", icon: "📞", roles: STAFF_ONLY }, // 예전 '연락 대상' (#463)
+  { href: "/reservations", label: "예약관리", icon: "📅", roles: ALL }, // 검색 자리 (#464)
+  { href: "/register", label: "새로 등록", icon: "🐶", roles: STAFF_ONLY },
+  { href: "/grooming", label: "미용", icon: "✂️", roles: ALL },
   // 관리자 구역 B-01~B-06 (팀 결정 T8)
-  { href: "/admin/staff", label: "직원 관리", roles: ["ADMIN"], section: "관리자" },
-  { href: "/admin/rules", label: "주기 규칙", roles: ["ADMIN"], section: "관리자" },
-  { href: "/admin/settings", label: "기준값 · 선택지", roles: ["ADMIN"], section: "관리자" },
-  { href: "/admin/message-templates", label: "문자 문구", roles: ["ADMIN"], section: "관리자" },
-  { href: "/admin/report-template", label: "리포트 양식", roles: ["ADMIN"], section: "관리자" },
-  { href: "/admin/history", label: "변경 이력", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/staff", label: "직원 관리", icon: "👥", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/rules", label: "주기 규칙", icon: "💉", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/settings", label: "기준값 · 선택지", icon: "⚙️", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/message-templates", label: "문자 문구", icon: "💬", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/report-template", label: "리포트 양식", icon: "📄", roles: ["ADMIN"], section: "관리자" },
+  { href: "/admin/history", label: "변경 이력", icon: "🕘", roles: ["ADMIN"], section: "관리자" },
 ];
 
 export function menuFor(role: Role): SidebarItem[] {
-  return MENU.filter((item) => item.roles.includes(role)).map(({ href, label, section }) => ({ href, label, section }));
+  return MENU.filter((item) => item.roles.includes(role)).map(({ href, label, icon, section }) => ({ href, label, icon, section }));
 }

@@ -12,6 +12,8 @@ import styles from "./Sidebar.module.css";
 export interface SidebarItem {
   href: string;
   label: string;
+  /** 메뉴 이름 앞 이모티콘 (#543). 꾸밈이라 화면 읽기에서는 빼고 이름만 읽힌다 */
+  icon?: string;
   /** 연락 대상 수처럼 메뉴 옆에 붙는 숫자 */
   count?: number;
   /** 메뉴 묶음 제목 ('관리자' 구역, SCR-COM-02). 앞 메뉴와 다르면 이 메뉴 위에 제목을 그린다 */
@@ -55,7 +57,14 @@ export function Sidebar({ items = [], homeHref }: SidebarProps) {
                 )}
                 <li>
                   <Link href={item.href} className={styles.link} aria-current={current ? "page" : undefined}>
-                    <span>{item.label}</span>
+                    <span>
+                      {item.icon && (
+                        <span className={styles.icon} aria-hidden="true">
+                          {item.icon}
+                        </span>
+                      )}
+                      {item.label}
+                    </span>
                     {item.count !== undefined && <span className={styles.count}>{item.count}</span>}
                   </Link>
                 </li>
