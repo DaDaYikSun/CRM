@@ -85,12 +85,15 @@ export function ContactPanel({
   onSaved,
   onClose,
   onDirtyChange,
+  onBusyChange,
 }: {
   guardianId: number;
   onSaved: () => void;
   onClose: () => void;
   /** 저장하지 않은 입력이 생기거나 없어질 때 알린다. 다른 보호자 줄 · [닫기]의 나가기 경고는 부르는 쪽이 한다 (#243) */
   onDirtyChange?: (dirty: boolean) => void;
+  /** 결과 저장 · 문자 보내기가 진행 중인지 알린다. 그동안 부르는 쪽은 줄 다시 누르기로 패널을 닫지 않는다 (PR #536 리뷰) */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const today = todayKst();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -210,6 +213,10 @@ export function ContactPanel({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  const busy = saving || smsSending;
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   function choose(next: Results) {
     setResults(next);

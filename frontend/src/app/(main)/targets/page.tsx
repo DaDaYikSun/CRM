@@ -132,12 +132,14 @@ function Targets() {
   const listKeyRef = useRef(listKey);
   listKeyRef.current = listKey;
   const [panelDirty, setPanelDirty] = useState(false);
+  const [panelBusy, setPanelBusy] = useState(false);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(panelDirty);
   const today = todayKst();
   // 패널이 바뀌거나 닫히면 이전 입력은 사라지므로 dirty도 바로 내린다 (새 패널이 다시 알려 준다)
   const select = (guardianId: number | null) =>
     confirmLeave(() => {
       setPanelDirty(false);
+      setPanelBusy(false);
       setNext(null);
       nextTicket.current++;
       setSelected(guardianId);
@@ -180,6 +182,7 @@ function Targets() {
         }}
         onClose={() => select(null)}
         onDirtyChange={setPanelDirty}
+        onBusyChange={setPanelBusy}
       />
     </div>
   );
@@ -294,7 +297,11 @@ function Targets() {
                 today={today}
                 selected={selected === line.guardianId}
                 panelId={PANEL_ID}
-                onClick={() => select(line.guardianId === selected ? null : line.guardianId)}
+                onClick={() =>
+                  line.guardianId === selected
+                    ? !panelBusy && select(null) // 저장 · 문자 보내기 중에는 줄 다시 누르기로 닫지 않는다 (결과 안내 · 재시도 키를 지킴, PR #536 리뷰)
+                    : select(line.guardianId)
+                }
               />
             </div>
           ))}
