@@ -179,7 +179,10 @@ function Targets() {
   // 서비스 · 누락 기간 바꾸기 (#598). 입력 중이면 나가기 경고(FR-COM-003). 저장 · 문자 보내기 중이면 경고 없이 목록만 바꾸고
   // 패널은 위 기준으로 남겨 결과 안내가 사라지지 않게 한다 (PR #600 CodeRabbit 리뷰)
   const changeFilter = (to: string) => {
-    if (!panelBusy) return confirmLeave(() => router.push(to));
+    if (!panelBusy) {
+      setKeepPanelOnFilter(false); // 작업 중 같은 필터를 다시 눌러 남은 표시를 지운다 (PR #600 리뷰)
+      return confirmLeave(() => router.push(to));
+    }
     setKeepPanelOnFilter(true);
     router.push(to);
   };
