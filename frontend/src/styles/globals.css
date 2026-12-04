@@ -38,3 +38,11 @@ a {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* 상자 모양 칸은 포커스 테두리를 칸 테두리 위에 겹쳐 그린다: 칸을 감싼 카드 · 스크롤 영역(overflow)에
+   바깥 테두리가 잘려 위아래만 보이던 것을 막는다 (#607, 사이드바 로고 #588과 같은 방법). 체크 · 라디오는 바깥 그대로 */
+input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: -2px;
+}
