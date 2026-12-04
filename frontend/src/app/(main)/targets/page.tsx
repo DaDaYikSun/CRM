@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, Suspense, useRef, useState } from "react";
+import { Suspense, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -19,7 +19,6 @@ import { fetchSettings, getGuardians, type GuardianListLine } from "@/lib/api/cu
 import type { PageData } from "@/types/common";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
-import { useRowAnchor } from "@/lib/hooks/useRowAnchor";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
 import { GuardianRow } from "@/features/target/GuardianRow";
@@ -32,7 +31,7 @@ import contactStyles from "@/features/contact/contact.module.css";
 // '전체'는 보호자 단위 이름순 10명씩이고 줄을 누르면 보호자 상세로 간다. 목록은 한 쪽에 10개 (서버가 정함).
 // 아래는 연락 대상 탭 설명 (FR-TGT-001 ~ 003). 문구는 정책 4-2 · 4-4, 배치는 화면 설계 SCR-S03.
 // 오늘 · 이번 주는 서버가 한국 시간으로 판단한다 (POL-TGT-001). ?tab= 으로 탭을 연다 (대시보드 카드 #156).
-// 줄을 누르면 같은 카드 안 오른쪽에 그 줄 높이에서 연락 패널(S-04, #153)이 펼쳐진다 (#535). 좁은 화면은 줄 바로 아래.
+// 줄을 누르면 같은 카드 안 오른쪽에 그 줄 높이부터 연락 패널(S-04, #153)이 펼쳐진다 (#535). 좁은 화면은 줄 바로 아래.
 // 한 번에 하나, 펼친 줄을 다시 누르면 닫는다.
 // 저장하면 목록 · 탭 숫자를 다시 부른다.
 // 패널에 저장하지 않은 입력이 있으면 다른 보호자 줄 · [닫기] · 링크에 나가기 경고 (FR-COM-003, #243).
@@ -157,9 +156,8 @@ function Targets() {
   // 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 [이전]은 남긴다. 전체 수는 data가 있을 때만 (#326)
   const prev = prevPage(page, data);
 
-  const inList = loaded?.kind === "targets" && loaded.result.items.some((l) => l.guardianId === selected);
-  const { listRef, wide, top } = useRowAnchor<HTMLDivElement>(inList ? `target-row-${selected}` : null);
-  const side = wide && inList; // 넓은 화면: 목록 오른쪽 칸, 좁은 화면: 고른 줄 바로 아래
+  const rows = loaded?.kind === "targets" && hasRows ? loaded.result.items : [];
+  const selIdx = rows.findIndex((l) => l.guardianId === selected);
   // key: 보호자가 바뀌면 패널을 새로 만들어 이전 보호자의 정보 · 입력 · 늦게 끝난 저장이 섞이지 않게 한다
   const panel = selected !== null && (
     <div id={PANEL_ID} className={contactStyles.expand}>
@@ -257,8 +255,6 @@ function Targets() {
           </Button>
         </div>
       )}
-      {/* 고른 보호자가 지금 목록에 없을 때(다른 탭 · 다른 쪽의 다음 보호자 등)는 목록 위에 펼쳐 입력을 잃지 않게 한다 */}
-      {selected !== null && !inList && panel}
       {tab === "missed" && settings.data && (
         <p className={styles.sortNote}>{missedGuide(settings.data.missThresholdDays)}</p>
       )}
@@ -282,6 +278,36 @@ function Targets() {
         <ErrorState message={error.message} onRetry={error.retry ? retry : undefined} />
       )}
       {data && !hasRows && data.total === 0 && <p className={styles.empty}>{EMPTY[tab]}</p>}
+      {rows.length > 0 && <p className={styles.sortNote}>예정일이 오래 지난 순</p>}
+      {/* 줄과 연락 패널을 한 판에 그린다. 패널은 늘 이 판의 마지막 자식이라 자리(오른쪽 · 줄 아래 · 목록 위)가 바뀌어도
+          새로 만들어지지 않아 입력이 남는다 (PR #536 리뷰). 자리는 CSS(grid 줄 번호 · flex order)로만 옮긴다.
+          넓은 화면: 오른쪽 칸에서 고른 줄 높이부터. 좁은 화면: 고른 줄 바로 아래. 목록에 없으면(다른 탭 · 다음 쪽 · 재조회 실패) 맨 위 */}
+      {(rows.length > 0 || panel) && (
+        <div
+          className={`${styles.list} ${contactStyles.board} ${selIdx >= 0 ? contactStyles.attached : ""}`}
+          style={{ "--rows": rows.length } as CSSProperties}
+        >
+          {rows.map((line, i) => (
+            <div key={line.guardianId} style={{ gridRow: i + 1, order: i * 2 }}>
+              <TargetRow
+                line={line}
+                today={today}
+                selected={selected === line.guardianId}
+                panelId={PANEL_ID}
+                onClick={() => select(line.guardianId === selected ? null : line.guardianId)}
+              />
+            </div>
+          ))}
+          {panel && (
+            <div
+              className={contactStyles.slot}
+              style={selIdx >= 0 ? { gridRow: `${selIdx + 1} / -1`, order: selIdx * 2 + 1 } : { order: -1 }}
+            >
+              {panel}
+            </div>
+          )}
+        </div>
+      )}
       {loaded?.kind === "all" && hasRows && (
         <>
           <p className={styles.sortNote}>이름순</p>
@@ -289,28 +315,6 @@ function Targets() {
             {loaded.result.items.map((line) => (
               <GuardianRow key={line.guardianId} line={line} />
             ))}
-          </div>
-        </>
-      )}
-      {loaded?.kind === "targets" && hasRows && (
-        <>
-          <p className={styles.sortNote}>예정일이 오래 지난 순</p>
-          <div className={side ? contactStyles.side : undefined}>
-            <div ref={listRef} className={styles.list}>
-              {loaded.result.items.map((line) => (
-                <Fragment key={line.guardianId}>
-                  <TargetRow
-                    line={line}
-                    today={today}
-                    selected={selected === line.guardianId}
-                    panelId={PANEL_ID}
-                    onClick={() => select(line.guardianId === selected ? null : line.guardianId)}
-                  />
-                  {!side && line.guardianId === selected && panel}
-                </Fragment>
-              ))}
-            </div>
-            {side && <div style={{ marginTop: top }}>{panel}</div>}
           </div>
         </>
       )}
