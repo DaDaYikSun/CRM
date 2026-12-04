@@ -169,7 +169,7 @@
   min-width: 0;
 }
 
-/* 넓은 화면 · 고른 줄이 목록에 있을 때: 목록 | 선택한 아이 두 칸. 선택한 아이는 고른 줄의 grid 줄부터 끝까지 걸친다.
+/* 넓은 화면 · 고른 줄이 목록에 있을 때: 목록 | 선택한 아이 두 칸. 선택한 아이는 첫 grid 줄부터 끝까지 걸치고 위쪽 막대 아래에 붙는다 (#560).
    마지막 1fr 줄이 남는 높이를 받아 위 줄들은 늘어나지 않는다 */
 @media (min-width: 1025px) {
   .attached {
@@ -186,6 +186,10 @@
   .attached > .slot {
     grid-column: 2;
     align-self: start;
+    position: sticky;
+    top: var(--topbar-height);
+    max-height: calc(100vh - var(--topbar-height));
+    overflow-y: auto;
   }
 }
 
