@@ -46,18 +46,19 @@
 }
 
 /* 워터마크 (#413): 가운데 비스듬히 흐리게. 글자 위에 겹쳐도 읽히게 아주 옅게 두고, 인쇄에도 나온다 */
+.watermark img {
+  width: 60mm;
+  height: auto;
+}
+
 .watermark {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: rotate(-30deg);
-  color: var(--navy-900);
-  opacity: 0.06;
-  font-size: 48pt;
-  font-weight: var(--font-bold);
-  white-space: nowrap;
+  /* 돌아올개 마크 그림 (#568): 아주 옅게 깔아 글자 위에 겹쳐도 읽히게 */
+  opacity: 0.07;
   pointer-events: none;
   user-select: none;
   print-color-adjust: exact;
