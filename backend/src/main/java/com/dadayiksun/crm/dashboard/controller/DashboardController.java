@@ -10,11 +10,13 @@ import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.web.PageQuery;
 import com.dadayiksun.crm.dashboard.dto.CustomerGroupsResponse;
 import com.dadayiksun.crm.dashboard.dto.MetricsResponse;
+import com.dadayiksun.crm.dashboard.dto.ReservationMetricsResponse;
 import com.dadayiksun.crm.dashboard.dto.TrendResponse;
 import com.dadayiksun.crm.dashboard.repository.WrongNumberQuery;
 import com.dadayiksun.crm.dashboard.service.CustomerGroupService;
 import com.dadayiksun.crm.dashboard.service.DashboardMetricsService;
 import com.dadayiksun.crm.dashboard.service.DashboardTrendService;
+import com.dadayiksun.crm.dashboard.service.ReservationMetricsService;
 import com.dadayiksun.crm.dashboard.service.WrongNumberService;
 
 /**
@@ -29,13 +31,16 @@ public class DashboardController {
     private final DashboardTrendService trends;
     private final WrongNumberService wrongNumbers;
     private final CustomerGroupService customerGroups;
+    private final ReservationMetricsService reservationMetrics;
 
     public DashboardController(DashboardMetricsService metrics, DashboardTrendService trends,
-                               WrongNumberService wrongNumbers, CustomerGroupService customerGroups) {
+                               WrongNumberService wrongNumbers, CustomerGroupService customerGroups,
+                               ReservationMetricsService reservationMetrics) {
         this.metrics = metrics;
         this.trends = trends;
         this.wrongNumbers = wrongNumbers;
         this.customerGroups = customerGroups;
+        this.reservationMetrics = reservationMetrics;
     }
 
     @GetMapping("/metrics")
@@ -61,5 +66,12 @@ public class DashboardController {
     @GetMapping("/customer-groups")
     public ApiResponse<CustomerGroupsResponse> customerGroups() {
         return ApiResponse.of(customerGroups.get());
+    }
+
+    /** 예약 지표: 예약 → 방문 전환율 · 노쇼율 · 당일 취소율 (FR-RSV-007, 정책 2-10 [제안], #438). 기간 규칙은 metrics와 같다 */
+    @GetMapping("/reservation-metrics")
+    public ApiResponse<ReservationMetricsResponse> reservationMetrics(@RequestParam(required = false) String from,
+                                                                      @RequestParam(required = false) String to) {
+        return ApiResponse.of(reservationMetrics.metrics(from, to));
     }
 }
