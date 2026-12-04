@@ -17,7 +17,7 @@ export function ReportSheet({ data, preview = false }: { data: ReportResponse; p
 
   return (
     <article className={styles.sheet}>
-      {/* 워터마크: 돌아올개 마크 그림 (#568, 정책 4-4 [제안]). 꾸밈이라 읽는 순서에서는 빼고, 인쇄에도 나오게 바로 불러온다 */}
+      {/* 워터마크: 돌아올개 마크 그림 (#568, 정책 4-4). 꾸밈이라 읽는 순서에서는 빼고, 인쇄에도 나오게 바로 불러온다 */}
       <div className={styles.watermark} aria-hidden="true">
         <Image src="/brand/dolaolgae-mark.png" alt="" width={256} height={256} loading="eager" unoptimized />
       </div>
