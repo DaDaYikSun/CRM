@@ -104,6 +104,20 @@ class PetPhotoServiceTest {
     }
 
     @Test
+    void 사진만_지우면_DB_칸과_파일이_비고_다시_지워도_그대로다() throws IOException {
+        service.upload(12L, file("a.png", "image/png", image("png")));
+        String stored = pets.get(12L).getPhotoUrl();
+
+        service.delete(12L);
+
+        assertThat(pets.get(12L).getPhotoUrl()).isNull();
+        assertThat(Files.exists(photos().resolve(stored))).isFalse();
+        service.delete(12L);
+        assertThat(pets.get(12L).getPhotoUrl()).isNull();
+        assertThatThrownBy(() -> service.delete(99L)).isInstanceOfSatisfying(ApiException.class, code(ErrorCode.NOT_FOUND));
+    }
+
+    @Test
     void 파일이_없거나_비면_사진을_입력해_달라고_한다() {
         assertThatThrownBy(() -> service.upload(12L, null)).hasMessage("사진을(를) 입력해 주세요.");
         assertThatThrownBy(() -> service.upload(12L, file("a.png", "image/png", new byte[0])))

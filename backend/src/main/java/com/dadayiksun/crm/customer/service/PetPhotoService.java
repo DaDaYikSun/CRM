@@ -122,6 +122,22 @@ public class PetPhotoService {
         return urlOf(petId, name);
     }
 
+    /**
+     * 사진만 지운다 (POL-REG-007 [제안], FR-CUS-012, #333): DB 칸을 비우고 파일도 지운다. 되돌릴 수 없다.
+     * 사진이 없으면 아무것도 하지 않는다 (두 번 눌러도 같은 결과). 없는 아이는 404.
+     */
+    public void delete(Long petId) {
+        String old = tx.execute(s -> {
+            Pet pet = pets.findById(petId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+            String before = pet.getPhotoUrl();
+            pet.changePhoto(null);
+            return before;
+        });
+        if (old != null) {
+            deleteQuietly(old);
+        }
+    }
+
     public record Photo(byte[] bytes, String contentType) {
     }
 

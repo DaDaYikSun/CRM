@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Notice } from "@/components/ui/Notice";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
@@ -13,6 +14,7 @@ import {
   fetchBreeds,
   fetchCoatTypes,
   updatePetProfile,
+  deletePetPhoto,
   uploadPetPhoto,
   type BreedOption,
   type CoatTypeOption,
@@ -24,6 +26,7 @@ import {
   INSURANCE_UNKNOWN_LABEL,
   PET_SAVED_TOAST,
   PHOTO_ACCEPT,
+  PHOTO_COPY,
   PHOTO_UPLOAD_FAILED,
   REGISTRATION_NO_MAX,
   insuranceFromSelect,
@@ -79,6 +82,8 @@ export function PetProfileForm({
   const [registrationNo, setRegistrationNo] = useState(pet.registrationNo ?? "");
   const [insurance, setInsurance] = useState(insuranceToSelect(pet.hasPetInsurance));
   const [photo, setPhoto] = useState<File | null>(null);
+  // 사진만 지우기 (#333). [저장]을 누를 때 지운다: 저장 버튼이 확인 역할을 한다
+  const [removePhoto, setRemovePhoto] = useState(false);
   const [breeds, setBreeds] = useState<BreedOption[]>([]);
   const [coatTypes, setCoatTypes] = useState<CoatTypeOption[]>([]);
   const [showErrors, setShowErrors] = useState(false);
@@ -176,7 +181,7 @@ export function PetProfileForm({
     if (ins !== b.hasPetInsurance) patch.hasPetInsurance = ins;
     const body = JSON.stringify(patch);
     const sendPatch = Object.keys(patch).length > 0;
-    if (!sendPatch && !photo) {
+    if (!sendPatch && !photo && !removePhoto) {
       if (!savedOnce.current) onCancel();
       else onSaved(PET_SAVED_TOAST);
       return;
@@ -184,7 +189,7 @@ export function PetProfileForm({
     setSaving(true);
     setError(null);
     setPhotoError(null);
-    let step: "profile" | "photo" = "profile";
+    let step: "profile" | "photo" | "remove" = "profile";
     try {
       if (sendPatch) {
         // 응답을 잃은 뒤 내용을 고쳐 다시 보내면 옛 응답이 돌아오지 않게, 본문이 바뀌면 키를 새로 만든다
@@ -204,12 +209,19 @@ export function PetProfileForm({
         await uploadPetPhoto(pet.petId, photo, { idempotencyKey: photoKey.current });
         photoKey.current = null;
       }
+      if (removePhoto && !photo) {
+        step = "remove";
+        await deletePetPhoto(pet.petId);
+        setRemovePhoto(false);
+      }
       onSaved(PET_SAVED_TOAST);
     } catch (e) {
       const failure = saveFailure(e);
       // 사진 실패는 사진 칸 아래에 (정책 4-2, #347). 프로필이 저장된 뒤 네트워크 · 서버 오류면 '사진 올리기 실패'.
       // 사진만 바꾼 저장이면 저장된 아이 정보가 없어 공통 문구. 서버가 값으로 거절하면 서버 문구('입력한 값을 확인해 주세요.')
-      if (step === "photo") setPhotoError(failure.retry && savedOnce.current ? PHOTO_UPLOAD_FAILED : failure.message);
+      // 지우기 실패는 '올리지 못했습니다'가 아니라 공통 문구로 사진 칸 아래에 (#333)
+      if (step === "remove") setPhotoError(failure.message);
+      else if (step === "photo") setPhotoError(failure.retry && savedOnce.current ? PHOTO_UPLOAD_FAILED : failure.message);
       else setError(failure.message);
       // 프로필 응답을 잃으면 서버에 저장됐을 수 있다. 비교 기준을 서버 값으로 다시 읽어, 되돌린 칸이 '변경 없음'으로 빠지지 않게 한다
       // 끝날 때까지 saving을 유지해 다음 저장을 막는다
@@ -234,7 +246,8 @@ export function PetProfileForm({
     weight !== (pet.weightKg === null ? "" : String(pet.weightKg)) ||
     registrationNo !== (pet.registrationNo ?? "") ||
     insurance !== insuranceToSelect(pet.hasPetInsurance) ||
-    photo !== null;
+    photo !== null ||
+    removePhoto;
   const { leaveDialog, confirmLeave } = useLeaveConfirm(dirty);
 
   return (
@@ -276,6 +289,14 @@ export function PetProfileForm({
             setPhoto(file);
             setPhotoError(null);
           }} />
+        {pet.photoUrl && !removePhoto && <p className={fieldStyles.hint}>{PHOTO_COPY.replaceHint}</p>}
+        {pet.photoUrl && (
+          <>
+            <Checkbox label={PHOTO_COPY.deleteLabel} checked={removePhoto} disabled={photo !== null}
+              onChange={setRemovePhoto} />
+            {removePhoto && <p className={fieldStyles.hint}>{PHOTO_COPY.deleteHint}</p>}
+          </>
+        )}
         {photoError && <p id={`${photoId}-error`} className={fieldStyles.error}>{photoError}</p>}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
