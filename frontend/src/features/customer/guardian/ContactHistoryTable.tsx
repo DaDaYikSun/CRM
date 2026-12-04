@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { getContactHistory } from "@/lib/api/contact";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import {
@@ -10,7 +10,6 @@ import {
   CONTACT_HISTORY_EMPTY,
   CONTACT_HISTORY_TITLE,
   contactHistoryCells,
-  lastPage,
   pageToShowInstead,
 } from "./contactHistoryRules";
 import styles from "./ContactHistoryTable.module.css";
@@ -18,7 +17,7 @@ import cardStyles from "./GuardianDetail.module.css";
 
 const MEMO_COLUMN = CONTACT_HISTORY_COLUMNS.indexOf("메모");
 
-// S-06 연락 기록 표 (#158, FR-CNT-001). 최근 순 20개씩. 미용사는 서버가 403으로 막는다 (POL-ACC-011, NFR-SEC-002).
+// S-06 연락 기록 표 (#158, FR-CNT-001). 최근 순 10개씩 (#549). 미용사는 서버가 403으로 막는다 (POL-ACC-011, NFR-SEC-002).
 // 조회 실패는 공통 장치(#168): 네트워크 · 서버 오류는 [다시 시도], 권한 없음 같은 4xx는 서버 문구만.
 export function ContactHistoryTable({ guardianId }: { guardianId: number }) {
   const [page, setPage] = useState(1);
@@ -30,7 +29,6 @@ export function ContactHistoryTable({ guardianId }: { guardianId: number }) {
     if (instead !== null) setPage(instead);
   }, [data]);
 
-  const last = data ? lastPage(data.total, data.size) : 1;
   // 다음 쪽을 부르는 동안에는 이전 쪽 기록이 그대로 보이므로 쪽 번호도 지금 보이는 응답의 것을 쓴다
   const shown = data?.page ?? page;
 
@@ -65,12 +63,8 @@ export function ContactHistoryTable({ guardianId }: { guardianId: number }) {
               </tbody>
             </table>
           </div>
-          {last > 1 && (
-            <div className={styles.pager}>
-              <Button variant="ghost" size="sm" disabled={loading || shown <= 1} onClick={() => setPage(shown - 1)}>이전</Button>
-              <span>{shown} / {last}</span>
-              <Button variant="ghost" size="sm" disabled={loading || shown >= last} onClick={() => setPage(shown + 1)}>다음</Button>
-            </div>
+          {data && (
+            <Pagination page={shown} total={data.total} size={data.size} onChange={setPage} disabled={loading} label="연락 기록 쪽" />
           )}
         </>
       )}

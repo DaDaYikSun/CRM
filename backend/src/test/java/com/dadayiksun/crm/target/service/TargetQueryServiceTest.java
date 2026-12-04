@@ -23,7 +23,7 @@ import com.dadayiksun.crm.target.domain.TargetTab;
 import com.dadayiksun.crm.target.dto.TargetLineResponse;
 import com.dadayiksun.crm.target.dto.TargetSummaryResponse;
 
-/** 페이지(20개, K16 ⑥) · 요약 숫자 = 탭 아이 수(FR-DASH-001) · 한국 시간 월~일 경계(POL-TGT-001). */
+/** 페이지(10개, K16 ⑥) · 요약 숫자 = 탭 아이 수(FR-DASH-001) · 한국 시간 월~일 경계(POL-TGT-001). */
 class TargetQueryServiceTest {
 
     /** 한국 시간으로 정한 순간의 시계 */
@@ -36,9 +36,9 @@ class TargetQueryServiceTest {
     }
 
     @Test
-    void 보호자_줄_20개씩_나눠_보여주고_마지막보다_큰_페이지는_빈_목록과_total() {
+    void 보호자_줄_10개씩_나눠_보여주고_마지막보다_큰_페이지는_빈_목록과_total() {
         List<TargetCandidate> rows = new ArrayList<>();
-        for (int i = 1; i <= 21; i++) {
+        for (int i = 1; i <= 11; i++) {
             rows.add(row(i).guardian(i, "보호자" + i).pet(i, "아이" + i).due(LocalDate.of(2026, 11, 25)).build());
         }
         TargetQueryService s = service(kst(2026, 11, 25, 10), rows);
@@ -47,10 +47,10 @@ class TargetQueryServiceTest {
         PageResponse<TargetLineResponse> p2 = s.list(TargetTab.TODAY, PageQuery.parse("2"));
         PageResponse<TargetLineResponse> p3 = s.list(TargetTab.TODAY, PageQuery.parse("3"));
 
-        assertThat(p1.items()).hasSize(20);
+        assertThat(p1.items()).hasSize(10);
         assertThat(p2.items()).hasSize(1);
         assertThat(p3.items()).isEmpty();
-        assertThat(p3.total()).isEqualTo(21);
+        assertThat(p3.total()).isEqualTo(11);
     }
 
     @Test

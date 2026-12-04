@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { getWrongNumbers, type WrongNumberLine } from "@/lib/api/dashboard";
 import { loadFailure, type Failure } from "@/lib/api/failure";
 import type { PageData } from "@/types/common";
@@ -100,16 +100,8 @@ export function WrongNumberSection() {
               </tbody>
             </table>
           </div>
-          {lastPage > 1 && (
-            <nav className={styles.pager} aria-label="번호 오류 보호자 쪽">
-              <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                이전
-              </Button>{" "}
-              {page} / {lastPage}{" "}
-              <Button size="sm" variant="ghost" disabled={page >= lastPage} onClick={() => setPage((p) => p + 1)}>
-                다음
-              </Button>
-            </nav>
+          {data && (
+            <Pagination page={page} total={data.total} size={data.size} onChange={setPage} label="번호 오류 보호자 쪽" />
           )}
         </>
       )}

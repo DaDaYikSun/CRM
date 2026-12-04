@@ -118,7 +118,7 @@ class PetDetailControllerTest {
         mvc.perform(get("/api/pets/12/timeline?type=ALL").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(3))
-                .andExpect(jsonPath("$.data.size").value(20))
+                .andExpect(jsonPath("$.data.size").value(10))
                 .andExpect(jsonPath("$.data.items[0].kind").value("GROOMING"))
                 .andExpect(jsonPath("$.data.items[1].kind").value("CONTACT"))
                 .andExpect(jsonPath("$.data.items[1].converted").value(true))
@@ -169,24 +169,24 @@ class PetDetailControllerTest {
     }
 
     @Test
-    void 쪽은_20개씩이고_마지막_뒤는_빈_목록과_total() throws Exception {
+    void 쪽은_10개씩이고_마지막_뒤는_빈_목록과_total() throws Exception {
         List<TimelineLine> many = new ArrayList<>();
-        for (int i = 1; i <= 21; i++) {
+        for (int i = 1; i <= 11; i++) {
             many.add(line(Kind.GROOMING, i, "2026-10-" + String.format("%02d", i), "10:00:00"));
         }
         when(visits.lines(anyLong(), any(), any())).thenReturn(many);
         when(contacts.lines(anyLong(), any())).thenReturn(List.of());
 
         mvc.perform(get("/api/pets/12/timeline?page=1").session(AuthTestSupport.session(Role.DESK)))
-                .andExpect(jsonPath("$.data.items.length()").value(20))
-                .andExpect(jsonPath("$.data.items[0].id").value(21));
+                .andExpect(jsonPath("$.data.items.length()").value(10))
+                .andExpect(jsonPath("$.data.items[0].id").value(11));
         mvc.perform(get("/api/pets/12/timeline?page=2").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.total").value(21));
+                .andExpect(jsonPath("$.data.total").value(11));
         mvc.perform(get("/api/pets/12/timeline?page=3").session(AuthTestSupport.session(Role.DESK)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(0))
-                .andExpect(jsonPath("$.data.total").value(21));
+                .andExpect(jsonPath("$.data.total").value(11));
     }
 
     @Test
