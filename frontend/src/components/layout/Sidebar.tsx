@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import styles from "./Sidebar.module.css";
 
 // CMP-L01 Sidebar (컴포넌트 설계 3-1). 왼쪽 주 메뉴.
@@ -12,6 +12,8 @@ import styles from "./Sidebar.module.css";
 export interface SidebarItem {
   href: string;
   label: string;
+  /** 메뉴 이름 앞 아이콘 (#543). 서버 레이아웃에서 넘어오므로 컴포넌트가 아니라 그린 결과를 받는다. 꾸밈이라 화면 읽기에서는 뺀다 */
+  icon?: ReactNode;
   /** 연락 대상 수처럼 메뉴 옆에 붙는 숫자 */
   count?: number;
   /** 메뉴 묶음 제목 ('관리자' 구역, SCR-COM-02). 앞 메뉴와 다르면 이 메뉴 위에 제목을 그린다 */
@@ -55,7 +57,14 @@ export function Sidebar({ items = [], homeHref }: SidebarProps) {
                 )}
                 <li>
                   <Link href={item.href} className={styles.link} aria-current={current ? "page" : undefined}>
-                    <span>{item.label}</span>
+                    <span>
+                      {item.icon && (
+                        <span className={styles.icon} aria-hidden="true">
+                          {item.icon}
+                        </span>
+                      )}
+                      {item.label}
+                    </span>
                     {item.count !== undefined && <span className={styles.count}>{item.count}</span>}
                   </Link>
                 </li>

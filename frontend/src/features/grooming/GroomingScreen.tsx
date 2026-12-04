@@ -141,6 +141,7 @@ export function GroomingScreen({ role }: { role: Role }) {
   const href = (t: GroomingTab, p = 1, d: string | null = null) =>
     `/grooming?tab=${t}${d ? `&day=${d}` : ""}${p > 1 ? `&page=${p}` : ""}`;
   const hasRows = !!data && data.items.length > 0;
+  const weekHasAny = !!data?.dayCounts && Object.values(data.dayCounts).some((n) => n > 0);
   const rows = data ? filterLines(data.items, query) : [];
   const from = hasRows ? (data.page - 1) * data.size + 1 : 0;
   const to = hasRows ? from + data.items.length - 1 : 0;
@@ -191,7 +192,8 @@ export function GroomingScreen({ role }: { role: Role }) {
         )}
         {error && <ErrorState message={error.message} onRetry={error.retry ? retry : undefined} />}
         {data && !hasRows && data.total === 0 && (
-          <p className={styles.empty}>{tab === "week" ? GROOMING_COPY.emptyDay : GROOMING_COPY.empty[tab]}</p>
+          // 정책 4-2 [제안, #542]: 이번 주 전체가 비면 '이번 주 탭' 문구, 고른 요일만 비면 요일 문구
+          <p className={styles.empty}>{tab === "week" && weekHasAny ? GROOMING_COPY.emptyDay : GROOMING_COPY.empty[tab]}</p>
         )}
         {hasRows && <p className={styles.sortNote}>예정일이 오래 지난 순 · 오늘 미용한 아이는 아래</p>}
         {/* 줄과 선택한 아이를 한 판에 그린다. 선택한 아이는 늘 이 판의 마지막 자식이라 자리가 바뀌어도 새로 만들어지지 않는다
