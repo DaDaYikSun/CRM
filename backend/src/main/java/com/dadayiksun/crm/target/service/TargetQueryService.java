@@ -36,7 +36,7 @@ public class TargetQueryService {
         this.clock = clock;
     }
 
-    /** 한 페이지 = 보호자 줄 20개 (NFR-PERF-002). 마지막 페이지보다 크면 빈 목록과 total (K16 ⑥) */
+    /** 한 페이지 = 보호자 줄 10개 (NFR-PERF-002). 마지막 페이지보다 크면 빈 목록과 total (K16 ⑥) */
     public PageResponse<TargetLineResponse> list(TargetTab tab, PageQuery page) {
         return list(tab, page, TargetFilter.NONE);
     }

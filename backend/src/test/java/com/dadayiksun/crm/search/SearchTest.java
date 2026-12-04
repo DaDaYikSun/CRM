@@ -74,18 +74,18 @@ class SearchTest {
 
     @Test
     void 마지막_페이지보다_크면_빈_items와_total() {
-        when(repository.count(SearchQuery.parse("보리"))).thenReturn(21L);
+        when(repository.count(SearchQuery.parse("보리"))).thenReturn(11L);
         var page = service.search("보리", PageQuery.parse("3"));
         assertThat(page.items()).isEmpty();
-        assertThat(page.total()).isEqualTo(21);
-        assertThat(page.size()).isEqualTo(20);
+        assertThat(page.total()).isEqualTo(11);
+        assertThat(page.size()).isEqualTo(10);
     }
 
     @Test
-    void 두번째_페이지는_offset_20() {
-        when(repository.count(SearchQuery.parse("보리"))).thenReturn(21L);
+    void 두번째_페이지는_offset_10() {
+        when(repository.count(SearchQuery.parse("보리"))).thenReturn(11L);
         service.search("보리", PageQuery.parse("2"));
-        verify(repository).find(SearchQuery.parse("보리"), 20, 20);
+        verify(repository).find(SearchQuery.parse("보리"), 10, 10);
     }
 
     @Test
@@ -101,7 +101,7 @@ class SearchTest {
     void 응답에는_번호_뒤_4자리만_있다() throws Exception {
         SearchQuery q = SearchQuery.parse("보리");
         when(repository.count(q)).thenReturn(1L);
-        when(repository.find(q, 20, 0)).thenReturn(List.of(new SearchItem(1, "보리", 2, "김보호", "0000",
+        when(repository.find(q, 10, 0)).thenReturn(List.of(new SearchItem(1, "보리", 2, "김보호", "0000",
                 "말티즈", LocalDate.of(2023, 5, 2), true, "ACTIVE", List.of("콩이"))));
         mvc.perform(get("/api/search").param("q", "보리"))
                 .andExpect(status().isOk())
@@ -124,7 +124,7 @@ class SearchTest {
     void 초성_검색도_미용사가_쓰고_번호는_뒤_4자리만() throws Exception {
         SearchQuery q = SearchQuery.parse("ㅊㅋ");
         when(repository.count(q)).thenReturn(1L);
-        when(repository.find(q, 20, 0)).thenReturn(List.of(new SearchItem(1, "초코", 2, "김보호", "0000",
+        when(repository.find(q, 10, 0)).thenReturn(List.of(new SearchItem(1, "초코", 2, "김보호", "0000",
                 "말티즈", LocalDate.of(2023, 5, 2), false, "ACTIVE", List.of())));
         for (Role role : new Role[] {Role.DESK, Role.GROOMER}) {
             mvc.perform(get("/api/search").param("q", "ㅊㅋ").session(AuthTestSupport.session(role)))

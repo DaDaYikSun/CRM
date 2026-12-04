@@ -396,16 +396,6 @@
   margin: var(--spacing-12) 0 0;
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-8);
-  margin-top: var(--spacing-12);
-  color: var(--text-secondary);
-  font-size: var(--font-size-13);
-}
-
 /* 기간 선택 (FR-DASH-005, #176) */
 .periodPicker {
   display: flex;
