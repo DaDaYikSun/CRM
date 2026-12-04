@@ -128,7 +128,7 @@ export const PREVIEW_SAMPLE = {
     { date: "2025-11-10", serviceType: "VACCINE", summary: "종합백신" },
     { date: "2024-06-01", serviceType: "VACCINE", summary: "광견병" },
   ],
-  contactSummary: [{ date: "2026-11-20", summary: "종합백신 · 전화 · 본인 · 전화 안 받음" }],
+  contactSummary: [{ date: "2026-11-20", summary: "종합백신 · 전화 · 본인 · 예약함" }],
 } satisfies Omit<ReportResponse, "title" | "sections" | "footerNote" | "careNote"> & {
   petName: string;
   petInfo: NonNullable<ReportResponse["sections"]["petInfo"]>;

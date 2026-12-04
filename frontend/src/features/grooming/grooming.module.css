@@ -155,15 +155,6 @@
   padding: var(--spacing-16) 0;
 }
 
-.pager {
-  display: flex;
-  gap: var(--spacing-12);
-  align-items: center;
-  margin-top: var(--spacing-12);
-  color: var(--text-muted);
-  font-size: var(--font-size-13);
-}
-
 /* 줄 + 선택한 아이 판 (#535). 기본(좁은 화면)은 한 줄로 쌓고 order로 선택한 아이를 고른 줄 바로 아래 · 목록 위에 둔다 */
 .list > li {
   min-width: 0;

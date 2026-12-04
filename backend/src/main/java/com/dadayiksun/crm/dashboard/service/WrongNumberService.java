@@ -12,7 +12,7 @@ import com.dadayiksun.crm.dashboard.repository.WrongNumberQuery;
 /**
  * S-02 ④ 번호 오류 보호자 모음 (FR-DASH-004, C22, API 설계 3-8). 데스크도 본다 [M2].
  * 칸은 화면 설계 SCR-S02-02 ④(보호자 · 번호 뒤 4자리 · 아이 · 번호 오류 기록 날짜 · 직원 · 마지막 확인)대로다 (#170 결정).
- * 한 쪽 20개, 마지막보다 큰 쪽은 빈 목록과 total (K16 ⑥).
+ * 한 쪽 10개, 마지막보다 큰 쪽은 빈 목록과 total (K16 ⑥).
  */
 @Service
 @Transactional(readOnly = true)

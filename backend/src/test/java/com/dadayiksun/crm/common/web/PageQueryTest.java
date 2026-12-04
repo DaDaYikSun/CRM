@@ -18,10 +18,10 @@ class PageQueryTest {
     }
 
     @Test
-    void 한_페이지는_20개() {
+    void 한_페이지는_10개() {
         PageQuery q = PageQuery.parse("3");
-        assertThat(q.limit()).isEqualTo(20);
-        assertThat(q.offset()).isEqualTo(40);
+        assertThat(q.limit()).isEqualTo(10);
+        assertThat(q.offset()).isEqualTo(20);
     }
 
     @Test
@@ -35,8 +35,8 @@ class PageQueryTest {
 
     @Test
     void 마지막보다_뒤면_빈_목록() {
-        assertThat(PageQuery.parse("3").isBeyond(57)).isFalse();
-        assertThat(PageQuery.parse("4").isBeyond(57)).isTrue();
+        assertThat(PageQuery.parse("3").isBeyond(27)).isFalse();
+        assertThat(PageQuery.parse("4").isBeyond(27)).isTrue();
         assertThat(PageQuery.parse("1").isBeyond(0)).isTrue();
     }
 }

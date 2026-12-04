@@ -53,10 +53,9 @@ export function ThresholdSettings({ onDirtyChange }: { onDirtyChange: (dirty: bo
   }
 
   return (
-    <section className={styles.page}>
+    <>
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
-      <h1 className={styles.title}>기준값 · 선택지</h1>
-
+      {/* 화면 제목 · 탭은 B-03 페이지가 그린다 (#547) */}
       <form className={`${styles.section} ${styles.panel}`} onSubmit={(e) => void submit(e)} noValidate>
         <h2 className={styles.sectionTitle}>기준값</h2>
         {saveFailure && <Notice tone="danger">{saveFailure.message}</Notice>}
@@ -90,6 +89,6 @@ export function ThresholdSettings({ onDirtyChange }: { onDirtyChange: (dirty: bo
           </Button>
         </div>
       </form>
-    </section>
+    </>
   );
 }

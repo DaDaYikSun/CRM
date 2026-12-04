@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageGuide } from "@/components/ui/PageGuide";
+import { Pagination } from "@/components/ui/Pagination";
 import { TextField } from "@/components/ui/TextField";
 import { Toast } from "@/components/ui/Toast";
 import { loadFailure, type Failure } from "@/lib/api/failure";
@@ -242,15 +243,13 @@ export function GroomingScreen({ role }: { role: Role }) {
           </ul>
         )}
         {data && data.total > 0 && (
-          <nav className={styles.pager} aria-label="페이지">
-            {hasRows && (
-              <span>
-                {from}–{to} / {data.total}마리 · {data.size}개씩
-              </span>
-            )}
-            {data.page > 1 && <Link href={href(tab, Math.min(data.page - 1, Math.ceil(data.total / data.size)), day)}>이전</Link>}
-            {hasRows && to < data.total && <Link href={href(tab, data.page + 1, day)}>다음</Link>}
-          </nav>
+          <Pagination
+            page={data.page}
+            total={data.total}
+            size={data.size}
+            href={(p) => href(tab, p, day)}
+            summary={hasRows ? `${from}–${to} / ${data.total}마리 · ${data.size}개씩` : undefined}
+          />
         )}
       </section>
       {toast && <Toast message={toast} onClose={closeToast} />}

@@ -11,7 +11,7 @@ export const PET_COPY = {
   converted: "전환",
   timelineEmpty: "아직 기록이 없습니다. 접종이나 미용을 기록하면 여기에 쌓입니다.",
   timelineEmptyFiltered: "이 종류의 기록이 없습니다. 필터를 '전체'로 바꾸면 다른 기록을 볼 수 있습니다.",
-  timelineFooter: "20개씩 보여줍니다 · 모든 기록에 기록한 직원과 시간이 자동으로 붙습니다.",
+  timelineFooter: "10개씩 보여줍니다 · 모든 기록에 기록한 직원과 시간이 자동으로 붙습니다.",
 } as const;
 
 /**

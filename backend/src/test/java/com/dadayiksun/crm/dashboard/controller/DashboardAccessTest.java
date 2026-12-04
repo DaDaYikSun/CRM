@@ -65,7 +65,7 @@ class DashboardAccessTest {
     @Test
     void 번호_오류_모음은_데스크와_관리자가_보고_미용사는_403() throws Exception {
         when(wrongNumbers.count()).thenReturn(1L);
-        when(wrongNumbers.page(20, 0)).thenReturn(java.util.List.of(new WrongNumberQuery.Row(9L, "송보호", "0000",
+        when(wrongNumbers.page(10, 0)).thenReturn(java.util.List.of(new WrongNumberQuery.Row(9L, "송보호", "0000",
                 LocalDate.of(2025, 3, 2), java.util.List.of("보리", "콩이"), LocalDate.of(2026, 11, 20), "오데스크")));
 
         for (Role role : new Role[] {Role.DESK, Role.ADMIN}) {

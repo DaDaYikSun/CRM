@@ -62,7 +62,7 @@ class TargetAccessTest {
         when(service.list(any(), any(), any())).thenReturn(PageResponse.of(List.of(), PageQuery.parse("1"), 0));
         when(service.summary()).thenReturn(new TargetSummaryResponse(
                 new TargetSummaryResponse.Count(0, 0), new TargetSummaryResponse.Count(0, 0), 0,
-                new TargetSummaryResponse.Count(0, 0)));
+                new TargetSummaryResponse.Count(0, 0), new TargetSummaryResponse.Count(0, 0)));
         for (Role role : new Role[] {Role.DESK, Role.ADMIN}) {
             mvc.perform(get("/api/targets").session(AuthTestSupport.session(role))).andExpect(status().isOk());
             mvc.perform(get("/api/targets/summary").session(AuthTestSupport.session(role))).andExpect(status().isOk());

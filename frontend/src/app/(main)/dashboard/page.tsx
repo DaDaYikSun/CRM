@@ -108,6 +108,7 @@ export default function DashboardPage() {
                         linkLabel={c.linkLabel}
                         tone={CARD_TONE[c.tab]}
                         progress={c.progress}
+                        note={c.note}
                       />
                     ))
                   : TODAY_CARD_TABS.map((tab) => <StatCard key={tab} label={CARD_LABEL[tab]} loading />)}
