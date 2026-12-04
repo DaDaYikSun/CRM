@@ -5,7 +5,7 @@
   gap: var(--spacing-24);
 }
 
-/* 같은 집 아이 탭: 캔버스 .ptab 알약 */
+/* 같은 집 아이 탭: 캔버스 .ptab (모서리는 #610에서 사각형으로) */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -19,7 +19,7 @@
   min-height: var(--control-height-md);
   padding: 0 var(--spacing-16);
   border: 1px solid var(--border-control);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-10); /* 알약 대신 둥근 사각형 (#610) */
   background: var(--bg-surface);
   color: var(--text-primary);
   text-decoration: none;
