@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Pagination } from "./Pagination";
 
@@ -22,4 +23,16 @@ it("첫 쪽이면 맨 앞, 마지막 쪽이면 맨 뒤를 누를 수 없다. 주
   expect(screen.getByLabelText("맨 앞 쪽").getAttribute("aria-disabled")).toBe("true");
   expect(screen.getByRole("link", { name: "3쪽" }).getAttribute("href")).toBe("/x?page=3");
   expect(screen.getByRole("link", { name: "맨 뒤 쪽" }).getAttribute("href")).toBe("/x?page=3");
+});
+
+it("번호로 쪽을 바꾸면 포커스가 지금 쪽 표시로 간다 (PR #601 리뷰)", async () => {
+  function Stateful() {
+    const [page, setPage] = useState(5);
+    return <Pagination page={page} total={70} size={10} onChange={setPage} />;
+  }
+  render(<Stateful />);
+  await userEvent.click(screen.getByRole("button", { name: "4쪽" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("4쪽, 지금 쪽"));
+  await userEvent.click(screen.getByRole("button", { name: "맨 뒤 쪽" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("7쪽, 지금 쪽"));
 });

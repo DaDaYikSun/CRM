@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button, buttonClassName } from "./Button";
 import styles from "./Pagination.module.css";
 
@@ -51,6 +51,15 @@ export function pageWindow(page: number, last: number, count = 5): number[] {
 /** 넘길 쪽이 없으면(한 쪽뿐) 아무것도 그리지 않는다 */
 export function Pagination({ page, total, size, onChange, href, disabled, summary, label = "쪽 넘기기" }: PaginationProps) {
   const { prev, next, last } = pagerState(page, total, size);
+  // 번호 · 맨 앞 · 맨 뒤로 쪽을 바꾸면 누른 버튼이 '지금 쪽' 표시로 바뀌거나 막혀 포커스가 사라진다.
+  // 이 쪽 넘기기에서 바꾼 경우에만 포커스를 지금 쪽 표시로 옮긴다 (PR #601 CodeRabbit 리뷰, 키보드 이동)
+  const navRef = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+  }, [page]);
   if (prev === null && next === null && !summary) return null;
 
   const step = (to: number | null, text: string, ariaLabel?: string) => {
@@ -82,7 +91,7 @@ export function Pagination({ page, total, size, onChange, href, disabled, summar
           {step(page > 1 ? 1 : null, "맨 앞", "맨 앞 쪽")}
           {pageWindow(Math.min(page, last), last).map((n) =>
             n === page ? (
-              <span key={n} className={`${buttonClassName("primary", "sm")} ${styles.num}`} aria-current="page" aria-label={`${n}쪽, 지금 쪽`}>
+              <span key={n} className={`${buttonClassName("primary", "sm")} ${styles.num}`} aria-current="page" aria-label={`${n}쪽, 지금 쪽`} tabIndex={-1}>
                 {n}
               </span>
             ) : (
@@ -97,7 +106,14 @@ export function Pagination({ page, total, size, onChange, href, disabled, summar
     );
 
   return (
-    <nav className={styles.pager} aria-label={label}>
+    <nav
+      ref={navRef}
+      className={styles.pager}
+      aria-label={label}
+      onClick={(e) => {
+        if ((e.target as Element).closest("a[href], button:not(:disabled)")) moved.current = true;
+      }}
+    >
       <span className={styles.summary}>{summary}</span>
       <span className={styles.controls}>{controls}</span>
     </nav>
