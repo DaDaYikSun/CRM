@@ -40,9 +40,10 @@ public class RainbowHoldSettingService {
         if (days == null || days <= 0 || days > MAX_DAYS) {
             throw new ApiException(ErrorCode.RULE_VALUE_INVALID);
         }
-        settings.lockForUpdate(SettingKey.RAINBOW_HOLD_DAYS); // 동시 저장에서도 이력의 이전 값이 실제 직전 값이게 (#570)
+        // 잠금 읽기로 커밋된 직전 값을 이전 값으로 쓴다. 같은 트랜잭션에서 먼저 연 스냅샷의 옛 값을 쓰지 않게 (#570, PR #571 리뷰)
+        int before = settings.getIntForUpdate(SettingKey.RAINBOW_HOLD_DAYS);
         if (changeLog.log("SETTING", SettingKey.RAINBOW_HOLD_DAYS,
-                Map.of("value", rainbowHoldDays()), Map.of("value", days))) {
+                Map.of("value", before), Map.of("value", days))) {
             settings.updateInt(SettingKey.RAINBOW_HOLD_DAYS, days, changeLog.currentStaffId());
         }
     }

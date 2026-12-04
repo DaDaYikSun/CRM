@@ -160,9 +160,10 @@ public class CycleRuleService {
     /** 이미 열린 주기의 miss_threshold_days는 그대로다 (POL-MISS-001). 다시 계산하지 않는다 */
     public void saveMissThresholdDays(Integer days) {
         int value = positive(days, MAX_DAYS);
-        settings.lockForUpdate(SettingKey.MISS_THRESHOLD_DAYS); // 동시 저장에서도 이력의 이전 값이 실제 직전 값이게 (#570)
+        // 잠금 읽기로 커밋된 직전 값을 이전 값으로 쓴다: 동시 저장에서도 이력이 맞다 (#570)
+        int before = settings.getIntForUpdate(SettingKey.MISS_THRESHOLD_DAYS);
         if (changeLog.log("SETTING", SettingKey.MISS_THRESHOLD_DAYS,
-                Map.of("value", missThresholdDays()), Map.of("value", value))) {
+                Map.of("value", before), Map.of("value", value))) {
             settings.updateInt(SettingKey.MISS_THRESHOLD_DAYS, value, changeLog.currentStaffId());
         }
     }
