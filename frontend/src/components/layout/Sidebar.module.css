@@ -1,25 +1,28 @@
-/* 디자인 캔버스 사이드바: 흰 카드 · 위 모서리 22px · 바깥 여백 16px (#381) */
+/* 사이드바: 화면 왼쪽 · 위아래 끝에 붙은 흰 띠. 위쪽 바와 같은 흰 바탕으로 선 없이 이어진다 (#577).
+   예전에는 바탕색 위에 띄운 카드(바깥 여백 16px · 위 모서리 22px · 그림자, #381)였다 */
 .sidebar {
   position: sticky;
-  top: var(--spacing-16);
+  top: 0;
   align-self: start;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-24);
-  height: calc(100vh - var(--spacing-16));
-  margin: var(--spacing-16) 0 0 var(--spacing-16);
-  padding: var(--spacing-24) var(--spacing-16);
+  height: 100vh;
+  padding: 0 var(--spacing-16) var(--spacing-24);
   overflow-y: auto;
   background: var(--bg-surface);
-  border-radius: var(--radius-22) var(--radius-22) 0 0;
-  box-shadow: var(--shadow-sidebar);
 }
 
+/* 로고 줄은 위쪽 바와 같은 높이로 두고, 아래 가로선을 위쪽 바 아래 선과 한 줄로 잇는다 (#577).
+   사이드바 좌우 안쪽 여백(16px)을 넘어 끝까지 긋는다 */
 .brand {
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
-  padding: 0 var(--spacing-12);
+  position: relative;
+  min-height: calc(var(--topbar-height) + 1px); /* 위쪽 바는 높이 64px + 아래 선 1px */
+  margin: 0 calc(-1 * var(--spacing-16));
+  padding: 0 calc(var(--spacing-16) + var(--spacing-12));
   font-size: var(--font-size-19);
   font-weight: var(--font-bold);
   letter-spacing: -0.01em;
@@ -28,6 +31,16 @@
   text-decoration: none;
   /* 로고가 링크일 때 키보드 초점 테두리를 메뉴 링크(.link)와 같은 둥근 모양으로 (PR #418 리뷰) */
   border-radius: var(--radius-10);
+}
+
+/* 가로선은 둥근 모서리에 휘지 않게 따로 곧게 긋는다 */
+.brand::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .mark {
@@ -105,7 +118,7 @@
 
 @media (max-width: 1023px) {
   .brand {
-    padding: 0;
+    padding: 0 var(--spacing-16);
   }
 }
 
