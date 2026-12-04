@@ -41,7 +41,7 @@ class ReservationMetricsQueryDbTest extends RealDbTest {
         reservation(pet, g, desk, from.plusDays(9), "BOOKED");   // 아직 예약됨: 대상 아님
         reservation(pet, g, desk, from.plusDays(10), "CANCELED"); // 날짜 전 취소: 대상 아님
         reservation(pet, g, desk, from.minusDays(1), "NO_SHOW"); // 기간 밖
-        reservation(pet, g, desk, to.plusDays(1), "VISITED");    // 기간 밖
+        reservation(pet, g, desk, to.plusDays(1), "VISITED");    // 기간 밖 (4월 1일. 빈 기간 확인은 5월로 본다)
         long rainbowPet = pet(g, "구름", desk);
         reservation(rainbowPet, g, desk, from.plusDays(2), "VISITED"); // 무지개다리 아이: 방문함이어도 뺀다
         reservation(rainbowPet, g, desk, from.plusDays(4), "NO_SHOW");
@@ -53,6 +53,6 @@ class ReservationMetricsQueryDbTest extends RealDbTest {
         assertThat(c.noShow()).isEqualTo(1);
         assertThat(c.sameDayCanceled()).isEqualTo(1);
         assertThat(c.total()).isEqualTo(4);
-        assertThat(query.counts(LocalDate.of(2031, 4, 1), LocalDate.of(2031, 4, 30)).total()).isZero();
+        assertThat(query.counts(LocalDate.of(2031, 5, 1), LocalDate.of(2031, 5, 31)).total()).isZero();
     }
 }

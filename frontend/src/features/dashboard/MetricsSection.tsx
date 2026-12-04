@@ -306,10 +306,20 @@ export function MetricsSection() {
             onRetry={reservation.failure.retry ? reservation.retry : undefined}
             retrying={reservation.loading}
           />
-        ) : !reservation.data ? (
-          <p className={styles.status} role="status">
-            {LOADING}
-          </p>
+        ) : !reservation.data || reservation.loading ? (
+          // 기간을 바꾸면 훅이 옛 기간 값을 들고 있으므로, 다시 읽는 동안은 숫자 대신 스켈레톤 (PR #529 리뷰)
+          <>
+            <div className={styles.metricGrid}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className={styles.metricCell} aria-hidden="true">
+                  <span className={styles.skeleton} />
+                </div>
+              ))}
+            </div>
+            <p className={styles.status} role="status">
+              {LOADING}
+            </p>
+          </>
         ) : (
           <div className={styles.metricGrid}>
             {reservationCells(reservation.data).map((c) => (
