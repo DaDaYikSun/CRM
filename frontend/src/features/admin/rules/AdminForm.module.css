@@ -129,6 +129,56 @@
   padding: 0;
 }
 
+/* B-03 탭 (#547). 모양은 고객관리 탭(target.module.css)과 같다 */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.tab {
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-16);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-size-14);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text-primary);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--text-primary);
+  border-bottom-color: var(--action-primary);
+  font-weight: var(--font-semibold);
+}
+
+/* B-03 쉬는 요일: 월~일을 가로 한 줄, 좁으면 다음 줄로 (#547) */
+.weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-16);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.weekdays legend {
+  margin-bottom: var(--spacing-8);
+  padding: 0;
+}
+
+/* 칸 오류 안내는 요일 아래 한 줄 전체 */
+.weekdays > div {
+  flex-basis: 100%;
+}
+
 /* 규칙 근거 메모 (vaccine_rule.note). 표가 넓어지지 않게 줄을 바꾼다 */
 .note {
   display: block;

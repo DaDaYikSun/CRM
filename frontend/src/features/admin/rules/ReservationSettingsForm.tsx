@@ -124,7 +124,7 @@ export function ReservationSettingsForm({ onDirtyChange }: { onDirtyChange: (dir
           onChange={(openTime) => set({ openTime })} disabled={saving || loading} error={serverError("openTime")} />
         <Select label="예약 닫는 시각" required options={TIMES.map((t) => ({ value: t, label: t }))} value={form.closeTime}
           onChange={(closeTime) => set({ closeTime })} disabled={saving || loading} error={serverError("closeTime")} />
-        <fieldset className={styles.fields} aria-describedby={serverError("closedWeekdays") ? "closed-weekdays-error" : undefined}>
+        <fieldset className={styles.weekdays} aria-describedby={serverError("closedWeekdays") ? "closed-weekdays-error" : undefined}>
           <legend>쉬는 요일</legend>
           {WEEKDAYS.map((d) => (
             <Checkbox key={d.code} label={d.label} checked={form.closed.includes(d.code)} disabled={saving || loading}
