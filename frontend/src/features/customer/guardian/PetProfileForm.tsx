@@ -273,7 +273,7 @@ export function PetProfileForm({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={pet.photoUrl} alt={`${pet.name} 사진`} width={120} />
         )}
-        <input id={photoId} type="file" accept={PHOTO_ACCEPT} aria-invalid={photoError ? true : undefined}
+        <input id={photoId} type="file" accept={PHOTO_ACCEPT} disabled={saving} aria-invalid={photoError ? true : undefined}
           aria-describedby={photoError ? `${photoId}-error` : undefined}
           onChange={(event) => {
             const file = event.target.files?.[0] ?? null;
@@ -294,7 +294,7 @@ export function PetProfileForm({
         {pet.photoUrl && !removePhoto && <p className={fieldStyles.hint}>{PHOTO_COPY.replaceHint}</p>}
         {pet.photoUrl && (
           <>
-            <Checkbox label={PHOTO_COPY.deleteLabel} checked={removePhoto} disabled={photo !== null}
+            <Checkbox label={PHOTO_COPY.deleteLabel} checked={removePhoto} disabled={saving || photo !== null}
               onChange={setRemovePhoto} />
             {removePhoto && <p className={fieldStyles.hint}>{PHOTO_COPY.deleteHint}</p>}
           </>
