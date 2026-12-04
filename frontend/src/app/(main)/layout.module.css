@@ -1,9 +1,7 @@
 .shell {
   display: grid;
-  /* 사이드바 카드 바깥 왼쪽 여백 16px만큼 넓힌다 (Sidebar.module.css) */
-  grid-template-columns: calc(var(--sidebar-width) + var(--spacing-16)) minmax(0, 1fr);
-  /* 사이드바 카드와 위쪽 바 · 본문 사이를 바탕색으로 살짝 띄운다 (#394) */
-  column-gap: var(--spacing-16);
+  /* 사이드바는 화면 왼쪽 끝에 붙고, 위쪽 바 · 본문과 틈 없이 이어진다 (#577, 예전 #394는 카드로 띄움) */
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
 
