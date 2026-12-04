@@ -16,6 +16,8 @@ export interface TargetRowProps {
   line: TargetLine;
   today: string;
   selected: boolean;
+  /** 고르면 이 줄 바로 아래에 펼쳐지는 연락 패널의 id (#535) */
+  panelId: string;
   onClick: () => void;
 }
 
@@ -36,7 +38,7 @@ function ScheduleChip({ item, today }: { item: TargetItem; today: string }) {
   );
 }
 
-export function TargetRow({ line, today, selected, onClick }: TargetRowProps) {
+export function TargetRow({ line, today, selected, panelId, onClick }: TargetRowProps) {
   const [open, setOpen] = useState(false);
   const more = line.pets.reduce((n, p) => n + p.moreItems.length, 0);
   const chipsId = `target-row-${line.guardianId}-items`;
@@ -46,7 +48,13 @@ export function TargetRow({ line, today, selected, onClick }: TargetRowProps) {
   // 버튼 안에는 phrasing 요소만 둘 수 있어 보호자 · 아이 칸은 span으로 쓴다.
   return (
     <div className={`${styles.row} ${processed ? styles.processed : ""} ${selected ? styles.selected : ""}`}>
-      <button type="button" className={styles.rowMain} aria-pressed={selected} onClick={onClick}>
+      <button
+        type="button"
+        className={styles.rowMain}
+        aria-expanded={selected}
+        aria-controls={selected ? panelId : undefined}
+        onClick={onClick}
+      >
         <span className={styles.guardian}>
           <strong>{line.guardianName}</strong>
           <span className={styles.phone}>{line.phoneLast4}</span>
