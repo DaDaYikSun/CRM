@@ -155,13 +155,14 @@ function Targets() {
       setSelected(guardianId);
     });
 
-  // 탭을 바꾸면 연 패널을 닫는다 (#566): 이전 탭의 보호자가 새 탭 목록 위에 남지 않게.
+  // 탭 · 서비스 · 누락 기간을 바꾸면 연 패널을 닫는다 (#566 · #598): 이전 탭의 보호자가 새 탭 목록 위에 남지 않게.
   // 탭 링크는 입력 중이면 나가기 확인을 거치고 [나가기]에서 clearPanel이 이미 비운다. 브라우저 [뒤로] · [앞으로]는 확인 창이 없으니
   // 입력 중이면 패널과 입력을 그대로 둔다 (PR #569 리뷰, FR-COM-003). 저장 · 문자 보내기 중에도 결과 안내가 사라지지 않게 둔다
-  // (줄 다시 누르기와 같은 기준, PR #536 · #569 리뷰)
-  const [shownTab, setShownTab] = useState(tab);
-  if (shownTab !== tab) {
-    setShownTab(tab);
+  // (줄 다시 누르기와 같은 기준, PR #536 · #569 리뷰). 서비스 · 누락 기간 버튼으로 목록이 바뀔 때도 같다 (#598)
+  const filterKey = `${tab}|${service}|${period}`;
+  const [shownFilter, setShownFilter] = useState(filterKey);
+  if (shownFilter !== filterKey) {
+    setShownFilter(filterKey);
     if (!panelDirty && !panelBusy) {
       setSelected(null);
       setPanelBusy(false);
@@ -249,7 +250,7 @@ function Targets() {
               { value: "grooming", label: "미용" },
             ]}
             value={service}
-            onChange={(s) => router.push(href(tab, 1, s))}
+            onChange={(s) => confirmLeave(() => router.push(href(tab, 1, s)))} // 입력 중이면 나가기 경고 (#598, FR-COM-003)
           />
           {tab === "missed" && (
             <SegmentedControl<Period>
@@ -260,7 +261,7 @@ function Targets() {
                 { value: "all", label: "전체" },
               ]}
               value={period}
-              onChange={(per) => router.push(href(tab, 1, service, per))}
+              onChange={(per) => confirmLeave(() => router.push(href(tab, 1, service, per)))}
             />
           )}
         </div>
