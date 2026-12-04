@@ -7,7 +7,8 @@
   justify-content: space-between;
   gap: var(--spacing-16);
   min-height: var(--topbar-height);
-  padding: var(--spacing-10) var(--spacing-32);
+  /* 왼쪽 여백 없이 검색창 왼쪽 끝을 사이드바 경계선에 붙인다 (#577) */
+  padding: var(--spacing-10) var(--spacing-32) var(--spacing-10) 0;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-default);
 }
@@ -28,6 +29,6 @@
 
 @media (max-width: 1023px) {
   .topbar {
-    padding: var(--spacing-10) var(--spacing-20);
+    padding: var(--spacing-10) var(--spacing-20) var(--spacing-10) 0;
   }
 }
