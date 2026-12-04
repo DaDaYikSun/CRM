@@ -203,6 +203,24 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
 
       <h3 className={styles.subTitle}>품종</h3>
       {breedSave.failure && <Notice tone="danger">{breedSave.failure.message}</Notice>}
+      <form className={styles.addRow} onSubmit={(e) => void addBreed(e)}>
+        <select className={styles.text} aria-label="새 품종 동물 종류" value={newBreed.species} disabled={breedSave.saving}
+          onChange={(e) => setNewBreed((n) => ({ ...n, species: e.target.value as Species }))}>
+          {(Object.keys(SPECIES_LABEL) as Species[]).map((sp) => (
+            <option key={sp} value={sp}>{SPECIES_LABEL[sp]}</option>
+          ))}
+        </select>
+        <input className={styles.text} aria-label="새 품종 이름" placeholder="새 품종 이름" maxLength={50} value={newBreed.name}
+          disabled={breedSave.saving} onChange={(e) => setNewBreed((n) => ({ ...n, name: e.target.value }))} />
+        <select className={styles.text} aria-label="새 품종 기본 털 유형" value={newBreed.coat} disabled={breedSave.saving}
+          onChange={(e) => setNewBreed((n) => ({ ...n, coat: e.target.value }))}>
+          <option value="">기본 털 유형 없음</option>
+          {coatBase.filter((c) => c.isActive).map((c) => (
+            <option key={c.coatTypeId} value={c.coatTypeId}>{c.name}</option>
+          ))}
+        </select>
+        <Button type="submit" size="sm" disabled={!newBreed.name.trim()} loading={breedSave.saving}>품종 추가</Button>
+      </form>
       <div className={styles.card} aria-busy={!breeds}>
         <table className={styles.table}>
           <thead>
@@ -257,24 +275,6 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
           </tbody>
         </table>
       </div>
-      <form className={styles.addRow} onSubmit={(e) => void addBreed(e)}>
-        <select className={styles.text} aria-label="새 품종 동물 종류" value={newBreed.species} disabled={breedSave.saving}
-          onChange={(e) => setNewBreed((n) => ({ ...n, species: e.target.value as Species }))}>
-          {(Object.keys(SPECIES_LABEL) as Species[]).map((sp) => (
-            <option key={sp} value={sp}>{SPECIES_LABEL[sp]}</option>
-          ))}
-        </select>
-        <input className={styles.text} aria-label="새 품종 이름" placeholder="새 품종 이름" maxLength={50} value={newBreed.name}
-          disabled={breedSave.saving} onChange={(e) => setNewBreed((n) => ({ ...n, name: e.target.value }))} />
-        <select className={styles.text} aria-label="새 품종 기본 털 유형" value={newBreed.coat} disabled={breedSave.saving}
-          onChange={(e) => setNewBreed((n) => ({ ...n, coat: e.target.value }))}>
-          <option value="">기본 털 유형 없음</option>
-          {coatBase.filter((c) => c.isActive).map((c) => (
-            <option key={c.coatTypeId} value={c.coatTypeId}>{c.name}</option>
-          ))}
-        </select>
-        <Button type="submit" size="sm" disabled={!newBreed.name.trim()} loading={breedSave.saving}>품종 추가</Button>
-      </form>
 
       <h3 className={styles.subTitle}>털 유형</h3>
       {coatSave.failure && <Notice tone="danger">{coatSave.failure.message}</Notice>}
