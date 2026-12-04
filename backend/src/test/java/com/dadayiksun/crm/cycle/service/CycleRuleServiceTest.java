@@ -177,7 +177,7 @@ class CycleRuleServiceTest {
 
     @Test
     void 누락_기준은_저장만_하고_다시_계산하지_않는다() {
-        when(settings.getInt(SettingKey.MISS_THRESHOLD_DAYS)).thenReturn(14);
+        when(settings.getIntForUpdate(SettingKey.MISS_THRESHOLD_DAYS)).thenReturn(14);
 
         service.saveMissThresholdDays(10);
 
