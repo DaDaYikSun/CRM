@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -25,6 +25,15 @@ import styles from "./AdminForm.module.css";
 // B-02 주기 규칙 (#175, FR-ADM-002 · 003). 관리자만 (admin/layout.tsx, 서버도 막는다 NFR-SEC-002).
 // 접종 규칙 표와 미용 기본 간격을 따로 저장한다 (API가 다르다, API 설계 3-10). 저장하면 아직 오지 않은 예정일만 다시 계산 (POL-CYC-005).
 // 입력 중 나가면 나가기 경고 (FR-COM-003, #184). 저장 전에 정책 4-2 확인 창을 띄운다 (#250 · #317).
+// 두 부분을 [접종 규칙] [미용 기본 간격] 탭으로 나눈다 (#580, B-03 탭 #547과 같은 모양 · 동작).
+// 안 고른 탭은 숨기기만 해서 입력이 남고, 나가기 확인 창은 지금처럼 하나다.
+
+type Tab = "rules" | "coats";
+const TABS: { value: Tab; label: string }[] = [
+  { value: "rules", label: "접종 규칙" },
+  { value: "coats", label: "미용 기본 간격" },
+];
+const KEY_STEP: Record<string, number | undefined> = { ArrowRight: 1, ArrowLeft: -1 };
 
 type RuleField = "ageFromDays" | "ageToDays" | "intervalDays" | "doseCount";
 type RuleDraft = Record<RuleField, string>;
@@ -68,6 +77,7 @@ export function RuleSettings() {
   const [rulesTouched, setRulesTouched] = useState(false);
   const [coatTouched, setCoatTouched] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("rules");
   const ruleSave = useSave();
   const coatSave = useSave();
   // 저장 전 확인 창 (정책 4-2 '주기 규칙 저장 확인 (B-02)'). 어느 저장을 기다리는지
@@ -169,6 +179,17 @@ export function RuleSettings() {
     }
   }
 
+  // WAI-ARIA 탭: 좌우 방향키(순환) · Home · End로 옮기고 바로 고른다. 고른 탭만 Tab 키 순서에 둔다 (B-03과 같음)
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    const i = TABS.findIndex((t) => t.value === tab);
+    const step = KEY_STEP[event.key];
+    const next = step ? (i + step + TABS.length) % TABS.length : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    setTab(TABS[next].value);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
+  }
+
   const loadFailure = (!groups && ruleQuery.failure) || (!coats && coatQuery.failure);
   if (loadFailure) {
     const retryBoth = () => {
@@ -215,103 +236,125 @@ export function RuleSettings() {
         </div>
       )}
       <h1 className={styles.title}>주기 규칙</h1>
+      <div role="tablist" aria-label="주기 규칙 탭" className={styles.tabs} onKeyDown={move}>
+        {TABS.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            role="tab"
+            id={`rule-tab-${t.value}`}
+            aria-controls={`rule-panel-${t.value}`}
+            aria-selected={t.value === tab}
+            tabIndex={t.value === tab ? 0 : -1}
+            className={styles.tab}
+            onClick={() => setTab(t.value)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      <div className={`${styles.section} ${styles.panel}`}>
-        <h2 className={styles.sectionTitle}>접종 규칙</h2>
-        <p className={styles.guide}>{RULE_COPY.majorGuide}</p>
-        {rulesTouched && (ruleErrors || rangeErrors) && (
-          <div id={RULE_ERROR_ID}>
-            <Notice tone="danger">{ruleErrors ? RULE_COPY.invalid : RULE_COPY.ageRangeInvalid}</Notice>
-          </div>
-        )}
-        {ruleSave.failure && <Notice tone="danger">{ruleSave.failure.message}</Notice>}
-        <div className={styles.card} aria-busy={!groups}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">구분</th>
-                {RULE_COLUMNS.map((c) => (
-                  <th key={c.field} scope="col">
-                    {c.label}
-                  </th>
+      {/* 탭 패널은 클래스 없는 div로 감싼다: .panel의 display: flex가 hidden을 덮지 않게 */}
+      <div role="tabpanel" id="rule-panel-rules" aria-labelledby="rule-tab-rules" hidden={tab !== "rules"}>
+        <div className={`${styles.section} ${styles.panel}`}>
+          <h2 className={styles.sectionTitle}>접종 규칙</h2>
+          <p className={styles.guide}>{RULE_COPY.majorGuide}</p>
+          {rulesTouched && (ruleErrors || rangeErrors) && (
+            <div id={RULE_ERROR_ID}>
+              <Notice tone="danger">{ruleErrors ? RULE_COPY.invalid : RULE_COPY.ageRangeInvalid}</Notice>
+            </div>
+          )}
+          {ruleSave.failure && <Notice tone="danger">{ruleSave.failure.message}</Notice>}
+          <div className={styles.card} aria-busy={!groups}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">구분</th>
+                  {RULE_COLUMNS.map((c) => (
+                    <th key={c.field} scope="col">
+                      {c.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(groups ?? []).map((g) => (
+                  <RuleGroupRows
+                    key={g.vaccineType.vaccineTypeId}
+                    group={g}
+                    major={majors[g.vaccineType.vaccineTypeId] ?? g.vaccineType.isMajor}
+                    onMajor={(value) => setMajors((m) => ({ ...m, [g.vaccineType.vaccineTypeId]: value }))}
+                    drafts={rules}
+                    showErrors={rulesTouched}
+                    showRangeErrors={rulesTouched && !ruleErrors}
+                    disabled={ruleSave.saving}
+                    onChange={(ruleId, field, value) =>
+                      setRules((all) => ({ ...all, [ruleId]: { ...all[ruleId], [field]: value } }))
+                    }
+                  />
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {(groups ?? []).map((g) => (
-                <RuleGroupRows
-                  key={g.vaccineType.vaccineTypeId}
-                  group={g}
-                  major={majors[g.vaccineType.vaccineTypeId] ?? g.vaccineType.isMajor}
-                  onMajor={(value) => setMajors((m) => ({ ...m, [g.vaccineType.vaccineTypeId]: value }))}
-                  drafts={rules}
-                  showErrors={rulesTouched}
-                  showRangeErrors={rulesTouched && !ruleErrors}
-                  disabled={ruleSave.saving}
-                  onChange={(ruleId, field, value) =>
-                    setRules((all) => ({ ...all, [ruleId]: { ...all[ruleId], [field]: value } }))
-                  }
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className={styles.guide}>{RULE_COPY.rulesGuide}</p>
-        <div className={styles.footer}>
-          <Button onClick={askRules} loading={ruleSave.saving} disabled={changedGroups.length === 0}>
-            접종 규칙 저장
-          </Button>
+              </tbody>
+            </table>
+          </div>
+          <p className={styles.guide}>{RULE_COPY.rulesGuide}</p>
+          <div className={styles.footer}>
+            <Button onClick={askRules} loading={ruleSave.saving} disabled={changedGroups.length === 0}>
+              접종 규칙 저장
+            </Button>
+          </div>
         </div>
       </div>
 
-      <div className={`${styles.section} ${styles.panel}`}>
-        <h2 className={styles.sectionTitle}>미용 기본 간격</h2>
-        {coatTouched && coatErrors && (
-          <div id={COAT_ERROR_ID}>
-            <Notice tone="danger">{RULE_COPY.invalid}</Notice>
+      <div role="tabpanel" id="rule-panel-coats" aria-labelledby="rule-tab-coats" hidden={tab !== "coats"}>
+        <div className={`${styles.section} ${styles.panel}`}>
+          <h2 className={styles.sectionTitle}>미용 기본 간격</h2>
+          {coatTouched && coatErrors && (
+            <div id={COAT_ERROR_ID}>
+              <Notice tone="danger">{RULE_COPY.invalid}</Notice>
+            </div>
+          )}
+          {coatSave.failure && <Notice tone="danger">{coatSave.failure.message}</Notice>}
+          <div className={styles.card} aria-busy={!coats}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">털 유형</th>
+                  <th scope="col">기본 간격(주)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(coats ?? []).map((c) => {
+                  const value = weeks[c.coatTypeId] ?? "";
+                  const invalid = coatTouched && isInvalid(value);
+                  return (
+                    <tr key={c.coatTypeId}>
+                      <td>{c.name}</td>
+                      <td>
+                        <input
+                          className={styles.number}
+                          type="number"
+                          min={1}
+                          inputMode="numeric"
+                          aria-label={`${c.name} 기본 간격(주)`}
+                          aria-invalid={invalid}
+                          aria-describedby={invalid ? COAT_ERROR_ID : undefined}
+                          disabled={coatSave.saving}
+                          value={value}
+                          onChange={(e) => setWeeks((w) => ({ ...w, [c.coatTypeId]: e.target.value }))}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        )}
-        {coatSave.failure && <Notice tone="danger">{coatSave.failure.message}</Notice>}
-        <div className={styles.card} aria-busy={!coats}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">털 유형</th>
-                <th scope="col">기본 간격(주)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(coats ?? []).map((c) => {
-                const value = weeks[c.coatTypeId] ?? "";
-                const invalid = coatTouched && isInvalid(value);
-                return (
-                  <tr key={c.coatTypeId}>
-                    <td>{c.name}</td>
-                    <td>
-                      <input
-                        className={styles.number}
-                        type="number"
-                        min={1}
-                        inputMode="numeric"
-                        aria-label={`${c.name} 기본 간격(주)`}
-                        aria-invalid={invalid}
-                        aria-describedby={invalid ? COAT_ERROR_ID : undefined}
-                        disabled={coatSave.saving}
-                        value={value}
-                        onChange={(e) => setWeeks((w) => ({ ...w, [c.coatTypeId]: e.target.value }))}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className={styles.guide}>{RULE_COPY.rulesGuide}</p>
-        <div className={styles.footer}>
-          <Button onClick={askCoats} loading={coatSave.saving} disabled={changedCoats.length === 0}>
-            미용 간격 저장
-          </Button>
+          <p className={styles.guide}>{RULE_COPY.rulesGuide}</p>
+          <div className={styles.footer}>
+            <Button onClick={askCoats} loading={coatSave.saving} disabled={changedCoats.length === 0}>
+              미용 간격 저장
+            </Button>
+          </div>
         </div>
       </div>
     </section>
