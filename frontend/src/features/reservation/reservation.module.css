@@ -30,6 +30,121 @@
   gap: var(--spacing-8);
 }
 
+/* 시간 격자 (#604): 흰 카드 안에 요일 머리 + 시각 눈금 + 날짜 칸. 주간이 좁으면 카드 안에서 가로 스크롤 */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  padding: var(--spacing-16);
+  border-radius: var(--radius-18);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.calScroll {
+  overflow-x: auto;
+}
+
+.calHead,
+.calBody {
+  display: grid;
+}
+
+.calHead {
+  padding-bottom: var(--spacing-8);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.calDay {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  font-size: var(--font-size-14);
+  font-weight: var(--font-regular);
+}
+
+/* 요일 · 날짜 두 줄 (작은 요일, 큰 날짜) */
+.calDay > .dayLink,
+.calDay {
+  flex-direction: column;
+  align-items: center;
+}
+
+.dayLink {
+  display: flex;
+  padding: var(--spacing-4) var(--spacing-12);
+  border: 0;
+  border-radius: var(--radius-10);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dayLink:hover {
+  background: var(--bg-subtle);
+}
+
+.calWeekday {
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+}
+
+.calDate {
+  font-size: var(--font-size-18);
+  font-weight: var(--font-bold);
+}
+
+/* 오늘: 요일 머리를 연한 파랑 바탕 · 파란 글자로 강조 (잘리는 테두리 대신) */
+.calToday > .dayLink,
+.calToday:not(:has(.dayLink)) {
+  background: var(--bg-selected);
+  border-radius: var(--radius-10);
+}
+
+.calToday .calWeekday,
+.calToday .calDate {
+  color: var(--action-primary);
+}
+
+/* 시각 눈금: 정시 굵은 선 · 30분 옅은 선 (POL-RSV-005 30분 칸) */
+.calBody {
+  position: relative;
+  /* 한 시간 96px(화면의 HOUR_PX와 같게) */
+  background-image:
+    repeating-linear-gradient(to bottom, var(--border-default) 0 1px, transparent 1px 96px),
+    repeating-linear-gradient(to bottom, transparent 0 48px, var(--bg-subtle) 48px 49px, transparent 49px 96px);
+}
+
+.calHours {
+  position: relative;
+}
+
+.calHours > span {
+  position: absolute;
+  right: var(--spacing-8);
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+  background: var(--bg-surface);
+}
+
+.calHours > span:first-child {
+  transform: none;
+}
+
+.calCol {
+  position: relative;
+  /* 칸 폭에 따라 '외 N건' 칩을 줄인다 (아래 @container) */
+  container-type: inline-size;
+  border-left: 1px solid var(--bg-subtle);
+}
+
+.calColToday {
+  background: color-mix(in srgb, var(--bg-selected) 35%, transparent);
+}
+
+/* 일간: 30분 줄마다 그 칸에 시작하는 예약을 나란히 (예전 모양 그대로, #604) */
 .card {
   padding: var(--spacing-16);
   border-radius: var(--radius-18);
@@ -40,19 +155,6 @@
 .dayTitle {
   margin: 0 0 var(--spacing-12);
   font-size: var(--font-size-16);
-}
-
-.dayLink {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.todayCol {
-  outline: 2px solid var(--action-primary);
 }
 
 .slots {
@@ -80,12 +182,34 @@
 .slotBlocks {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--spacing-8);
+}
+
+.slotBlocks .block {
+  padding: var(--spacing-8) var(--spacing-10);
+}
+
+/* 3건 이상을 접은 칸: 대표 카드 한 줄을 칸 폭 전체로, '외 N건' 칩은 오른쪽 가운데 (#604) */
+.slotFold {
+  position: relative;
+  flex: 1;
+}
+
+.slotFold > .block {
+  width: 100%;
+  padding-right: 64px;
+}
+
+.slotFold > .moreChip {
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 /* 빈 칸: 줄 전체를 누를 수 있고, 올리면 옅게 보인다 (PR #465 리뷰) */
 .emptySlot {
   flex: 1;
+  align-self: stretch;
   min-height: 32px;
   border: 1px dashed transparent;
   border-radius: var(--radius-10);
@@ -99,31 +223,29 @@
   background: var(--bg-subtle);
 }
 
-.week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(120px, 1fr));
-  gap: var(--spacing-8);
-  overflow-x: auto;
-}
-
-.week .slotBlocks {
-  flex-direction: column;
-}
-
+/* 예약 카드 (#604). 격자 자리(.placed)는 시작~끝 높이, '외 N건' 목록(.listed)은 한 줄 */
 .block {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: var(--spacing-8) var(--spacing-10);
+  overflow: hidden;
+  padding: var(--spacing-4) var(--spacing-8);
   border: 1px solid var(--border-default);
   border-left-width: 4px;
   border-radius: var(--radius-10);
   background: var(--bg-surface);
   color: var(--text-primary);
   font-size: var(--font-size-12);
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
+}
+
+.block:hover,
+.block:focus-visible {
+  z-index: 1;
+  box-shadow: var(--shadow-card);
 }
 
 /* 미용 화면에서 막은 취소 · 노쇼 칸은 누를 수 없으니 손가락 모양을 두지 않는다 (#585, PR #586 리뷰) */
@@ -250,4 +372,159 @@
   color: var(--text-primary);
   text-align: left;
   cursor: pointer;
+}
+
+/* 좁은 카드(겹쳐 나란히 놓인 예약)에서도 줄 중간에서 잘리지 않게 줄마다 말줄임 (#604) */
+.block > span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 격자에 놓인 카드: top · height는 화면에서 준다. 묶음 대표만 놓이므로 칸 폭 전체 (#604) */
+.placed {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+}
+
+/* '외 N건' 칩 자리를 비워 둔다 */
+.grouped {
+  padding-right: 50px;
+}
+
+/* '외 N건' 펼친 목록 안의 한 줄 */
+.listed {
+  width: 100%;
+}
+
+/* '외 N건' 칩: 대표 카드 오른쪽 위 (#604) */
+.moreChip {
+  position: absolute;
+  right: 6px;
+  z-index: 2;
+  padding: 1px var(--spacing-6);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--action-primary);
+  color: var(--text-on-brand);
+  font: inherit;
+  font-size: 11px;
+  font-weight: var(--font-bold);
+  cursor: pointer;
+}
+
+/* 날짜 머리 양옆 화살표 (#604) */
+.calArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  justify-self: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.calArrow:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+/* '외 N건' 펼친 목록: 시간표 아래에 넓게, 다른 시각 카드를 가리지 않는다 (#604) */
+.morePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  padding: var(--spacing-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-12);
+}
+
+.morePanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.morePanelHead h3 {
+  margin: 0;
+  font-size: var(--font-size-14);
+}
+
+.moreItems {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--spacing-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moreShort {
+  display: none;
+}
+
+/* 좁은 칸(주간 · 태블릿): 칩은 '+N' / '−'로 짧게, 카드 글자 자리를 덜 가린다 (#604) */
+@container (max-width: 110px) {
+  .moreLong {
+    display: none;
+  }
+
+  .moreShort {
+    display: inline;
+  }
+
+  .grouped {
+    padding-right: 28px;
+  }
+
+  .moreChip {
+    right: 3px;
+  }
+}
+
+/* 일간 '외 N건' 대표 카드: 시각 · 이름 · 배지(확인 필요 등)를 한 줄에 가로로 (#604) */
+.shortRow {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-6);
+}
+
+.shortRow > .blockLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shortRow > .blockTime,
+.shortRow > .blockBadges {
+  flex: none;
+}
+
+.blockBadges {
+  display: inline-flex;
+  gap: var(--spacing-4);
+}
+
+/* 주간 카드의 상태 글자 (방문함 · 취소 · 노쇼 · 확인 필요, PR #609 리뷰) */
+.blockMark {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-weight: var(--font-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blockMarkWarn {
+  padding: 0 var(--spacing-4);
+  border-radius: var(--radius-6);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
 }

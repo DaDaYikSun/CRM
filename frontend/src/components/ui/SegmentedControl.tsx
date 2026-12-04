@@ -15,6 +15,8 @@ export interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** 모양. 기본 알약(pill). underline은 B-03 탭(#547)처럼 밑줄 탭 (#604) */
+  variant?: "pill" | "underline";
 }
 
 // event.key는 string이라 문자열 키로 읽는다 (strict에서 인덱싱 오류 방지)
@@ -26,7 +28,9 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   disabled,
+  variant = "pill",
 }: SegmentedControlProps<T>) {
+  const underline = variant === "underline";
   // 라디오 패턴: 방향키로 이동(비활성 건너뜀 · 순환), 선택한 항목만 탭 순서에 둔다
   function move(event: KeyboardEvent<HTMLDivElement>) {
     const step = ARROW_STEP[event.key];
@@ -42,7 +46,7 @@ export function SegmentedControl<T extends string>({
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={styles.segmented} onKeyDown={move}>
+    <div role="radiogroup" aria-label={label} className={underline ? styles.underline : styles.segmented} onKeyDown={move}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -50,7 +54,7 @@ export function SegmentedControl<T extends string>({
           role="radio"
           aria-checked={option.value === value}
           tabIndex={option.value === value ? 0 : -1}
-          className={`${styles.segment} ${option.value === value ? styles.segmentSelected : ""}`}
+          className={underline ? styles.underlineSegment : `${styles.segment} ${option.value === value ? styles.segmentSelected : ""}`}
           disabled={disabled || option.disabled}
           onClick={() => onChange(option.value)}
         >

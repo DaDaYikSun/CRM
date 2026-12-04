@@ -51,3 +51,72 @@ export function dayLabel(date: string): string {
   const weekday = "일월화수목금토"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return `${m}/${d} (${weekday})`;
 }
+
+/** 'HH:mm' → 하루 시작부터 분 */
+function minutesOf(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+/** 시간 격자 한 칸의 예약 자리 (#604). lane: 왼쪽부터 몇 번째 줄(0부터), lanes: 그 겹침 묶음의 줄 수 */
+export interface PlacedLine {
+  line: ReservationLine;
+  /** 격자 맨 위(range.start)부터 분 */
+  top: number;
+  /** 걸리는 분 (끝 - 시작, 최소 1분) */
+  height: number;
+  lane: number;
+  lanes: number;
+  /** 시간이 겹치는 묶음 번호 (그날 안에서 0부터). 2건 이상 묶음은 화면이 '외 N건'으로 접는다 (#604) */
+  group: number;
+}
+
+/**
+ * 하루 예약을 시간 격자에 놓는다 (#604). 시간이 겹치는 예약끼리 한 묶음으로 보고, 묶음 안에서 앞 줄부터 빈 줄에 넣는다.
+ * 같은 묶음은 모두 같은 줄 수(lanes)로 나눠 폭이 같다. 끝 시각 = 다음 시작 시각이면 겹치지 않는다.
+ */
+export function placeDay(lines: ReservationLine[], rangeStart: number): PlacedLine[] {
+  const sorted = [...lines].sort((a, b) => minutesOf(a.startTime) - minutesOf(b.startTime) || minutesOf(b.endTime) - minutesOf(a.endTime));
+  const placed: PlacedLine[] = [];
+  let group: PlacedLine[] = [];
+  let laneEnds: number[] = []; // 줄마다 마지막 예약의 끝 분
+  let groupEnd = -1;
+  let groupNo = 0;
+  const close = () => {
+    for (const p of group) p.lanes = laneEnds.length;
+    placed.push(...group);
+    group = [];
+    groupNo++;
+    laneEnds = [];
+  };
+  for (const line of sorted) {
+    const start = minutesOf(line.startTime);
+    const end = Math.max(minutesOf(line.endTime), start + 1);
+    if (start >= groupEnd && group.length) close();
+    let lane = laneEnds.findIndex((e) => e <= start);
+    if (lane < 0) lane = laneEnds.push(end) - 1;
+    else laneEnds[lane] = end;
+    group.push({ line, top: start - rangeStart, height: end - start, lane, lanes: 0, group: groupNo });
+    groupEnd = Math.max(groupEnd, end);
+  }
+  if (group.length) close();
+  return placed;
+}
+
+/** 격자 세로 범위(분): 영업시간에 그 밖에 잡힌 예약까지 넣고 정시로 넓힌다 (#604, 영업시간 밖 예약도 보인다 POL-RSV-023) */
+export function gridRange(openTime: string, closeTime: string, lines: ReservationLine[]): { start: number; end: number } {
+  let start = minutesOf(openTime);
+  let end = minutesOf(closeTime);
+  for (const l of lines) {
+    start = Math.min(start, minutesOf(l.startTime));
+    end = Math.max(end, minutesOf(l.endTime));
+  }
+  return { start: Math.floor(start / 60) * 60, end: Math.ceil(end / 60) * 60 };
+}
+
+/** placeDay 결과를 겹침 묶음별로 (그날 시간순, 묶음 안은 시작 · 긴 것 먼저). 맨 앞이 대표 카드, 나머지는 '외 N건' (#604) */
+export function groupsOf(placed: PlacedLine[]): PlacedLine[][] {
+  const groups: PlacedLine[][] = [];
+  for (const p of placed) (groups[p.group] ??= []).push(p);
+  return groups;
+}
