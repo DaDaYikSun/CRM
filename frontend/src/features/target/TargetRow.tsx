@@ -11,7 +11,7 @@ import styles from "./target.module.css";
 
 // CMP-U05 TargetRow (컴포넌트 설계 3-2): 연락 대상 목록의 보호자 단위 한 줄 (POL-TGT-011).
 // 번호는 뒤 4자리만 (NFR-SEC-003). 접종은 아이마다 가장 가까운 하나 + 펼치면 나머지 (FR-TGT-002).
-// 줄마다 선호 연락 방법 · 주의 태그 · 다음 연락 예정일을 보이고, 오늘 결과를 남긴 줄은 '처리됨 · 결과 · 직원'으로
+// 줄마다 선호 연락 방법 · 주의 태그 · 다음 연락 예정일을 보이고, 오늘 결과를 남긴 줄은 '완료됨 · 결과 · 직원'으로
 // 바뀌어 아래로 내려간다 (FR-TGT-004, POL-TGT-010, SCR-S03-02, #173). 순서는 서버가 정한다.
 export interface TargetRowProps {
   line: TargetLine;
@@ -56,7 +56,7 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
         type="button"
         className={styles.rowHit}
         aria-label={`${line.guardianName} ${line.phoneLast4}`}
-        // 버튼 밖으로 나온 선호 연락 · 처리됨 · 태그 · 예정 · 다음 연락 예정일을 예전처럼 함께 읽힌다 (PR #565 리뷰)
+        // 버튼 밖으로 나온 선호 연락 · 완료됨 · 태그 · 예정 · 다음 연락 예정일을 예전처럼 함께 읽힌다 (PR #565 리뷰)
         aria-describedby={line.preferredContact ? `${metaId} ${bodyId}` : bodyId}
         aria-expanded={selected}
         aria-controls={selected ? panelId : undefined}
@@ -75,7 +75,7 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
         <span id={bodyId} className={styles.body}>
           {(processed || line.tags.length > 0) && (
             <span className={styles.lineTags}>
-              {processed && <Badge tone="success">처리됨</Badge>}
+              {processed && <Badge tone="success">완료됨</Badge>}
               {processed && detail && <span className={styles.meta}>{detail}</span>}
               {line.tags.map((t) => (
                 <CautionTag key={t} label={tagText(t, line.contactTimeNote)} severe={t === "NO_CONTACT"} />

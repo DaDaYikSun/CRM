@@ -1,9 +1,10 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button, buttonClassName } from "./Button";
 import styles from "./Pagination.module.css";
 
-// 목록 쪽 넘기기 (NFR-PERF-002, K16 ⑥, #549). 화면마다 따로 만들던 '이전 · n / 전체 · 다음'을 한 모양으로.
+// 목록 쪽 넘기기 (NFR-PERF-002, K16 ⑥, #549). 화면마다 따로 만들던 쪽 넘기기를 한 모양으로.
+// 모양: 가운데 [맨 앞] 쪽 번호 5개 [맨 뒤] (#599, 류다연 결정 2026-12-04). 요약이 있으면 왼쪽에 둔다.
 // 쪽 바꾸기는 화면이 한다: onChange(화면 상태) 또는 href(주소 ?page=에 남기는 화면) 중 하나를 넘긴다.
 
 export interface PagerState {
@@ -40,44 +41,89 @@ export interface PaginationProps {
   label?: string;
 }
 
+/** 보일 쪽 번호: 지금 쪽을 가운데 둔 count개. 앞 · 뒤 끝에서는 끝에 붙인다 (#599) */
+export function pageWindow(page: number, last: number, count = 5): number[] {
+  const size = Math.min(count, last);
+  const start = Math.min(Math.max(1, page - Math.floor(count / 2)), last - size + 1);
+  return Array.from({ length: size }, (_, i) => start + i);
+}
+
 /** 넘길 쪽이 없으면(한 쪽뿐) 아무것도 그리지 않는다 */
 export function Pagination({ page, total, size, onChange, href, disabled, summary, label = "쪽 넘기기" }: PaginationProps) {
   const { prev, next, last } = pagerState(page, total, size);
+  // 번호 · 맨 앞 · 맨 뒤로 쪽을 바꾸면 누른 버튼이 '지금 쪽' 표시로 바뀌거나 막혀 포커스가 사라진다.
+  // 이 쪽 넘기기에서 바꾼 경우에만 포커스를 지금 쪽 표시로 옮긴다 (PR #601 CodeRabbit 리뷰, 키보드 이동)
+  const navRef = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  // 새 쪽을 부르는 동안 total을 모르면(last null) 지금 쪽 표시가 없다: 그동안은 남은 버튼이나 nav에 두고, 표시가 생기면 옮긴다 (PR #601 리뷰)
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!moved.current || !nav) return;
+    const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (current) moved.current = false;
+    (current ?? nav.querySelector<HTMLElement>("a[href], button:not(:disabled)") ?? nav).focus();
+  }, [page, last]);
   if (prev === null && next === null && !summary) return null;
 
-  const step = (to: number | null, text: string) => {
+  const step = (to: number | null, text: string, ariaLabel?: string) => {
     if (href) {
       return to === null ? (
-        <span className={`${buttonClassName("ghost", "sm")} ${styles.off}`} aria-disabled="true">
+        <span className={`${buttonClassName("ghost", "sm")} ${styles.off}`} aria-disabled="true" aria-label={ariaLabel}>
           {text}
         </span>
       ) : (
-        <Link href={href(to)} className={buttonClassName("ghost", "sm")}>
+        <Link href={href(to)} className={buttonClassName("ghost", "sm")} aria-label={ariaLabel}>
           {text}
         </Link>
       );
     }
     return (
-      <Button variant="ghost" size="sm" disabled={disabled || to === null} onClick={() => to !== null && onChange?.(to)}>
+      <Button variant="ghost" size="sm" disabled={disabled || to === null} onClick={() => to !== null && onChange?.(to)} aria-label={ariaLabel}>
         {text}
       </Button>
     );
   };
 
-  return (
-    <nav className={styles.pager} aria-label={label}>
-      {summary && <span className={styles.summary}>{summary}</span>}
-      {(prev !== null || next !== null) && (
+  // 전체 수를 모르면(조회 실패) 번호를 낼 수 없어 이전 쪽으로 가는 버튼만 둔다
+  const controls =
+    last === null ? (
+      prev !== null && step(prev, "이전")
+    ) : (
+      (prev !== null || next !== null) && (
         <>
-          {step(prev, "이전")}
-          {last !== null && page <= last && (
-            <span>
-              {page} / {last}
-            </span>
+          {step(page > 1 ? 1 : null, "맨 앞", "맨 앞 쪽")}
+          {pageWindow(Math.min(page, last), last).map((n) =>
+            n === page ? (
+              <span key={n} className={`${buttonClassName("primary", "sm")} ${styles.num}`} aria-current="page" aria-label={`${n}쪽, 지금 쪽`} tabIndex={-1}>
+                {n}
+              </span>
+            ) : (
+              <span key={n} className={styles.numWrap}>
+                {step(n, String(n), `${n}쪽`)}
+              </span>
+            ),
           )}
-          {step(next, "다음")}
+          {step(page < last ? last : null, "맨 뒤", "맨 뒤 쪽")}
         </>
-      )}
+      )
+    );
+
+  return (
+    <nav
+      ref={navRef}
+      tabIndex={-1}
+      className={styles.pager}
+      aria-label={label}
+      onClick={(e) => {
+        if ((e.target as Element).closest("a[href], button:not(:disabled)")) moved.current = true;
+      }}
+      // 기다리는 동안 사용자가 포커스를 밖으로 옮기면 옮기기 예약을 취소한다. 버튼이 사라져 빠진 경우(relatedTarget 없음)는 그대로 (PR #601 리뷰)
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) moved.current = false;
+      }}
+    >
+      <span className={styles.summary}>{summary}</span>
+      <span className={styles.controls}>{controls}</span>
     </nav>
   );
 }

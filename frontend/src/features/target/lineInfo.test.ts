@@ -12,7 +12,7 @@ describe("tagText (주의 태그 글자, FR-TGT-004)", () => {
   });
 });
 
-describe("processedDetail ('처리됨 · 결과 · 직원', SCR-S03-02)", () => {
+describe("processedDetail ('완료됨 · 결과 · 직원', SCR-S03-02)", () => {
   it("결과 · 직원 시간", () => {
     expect(processedDetail({ staffName: "데스크 직원", time: "10:12", result: "NO_ANSWER" })).toBe("전화 안 받음 · 데스크 직원 10:12");
   });

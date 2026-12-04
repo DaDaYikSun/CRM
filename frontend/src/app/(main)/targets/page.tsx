@@ -37,7 +37,7 @@ import contactStyles from "@/features/contact/contact.module.css";
 // 저장하면 목록 · 탭 숫자를 다시 부른다.
 // 패널에 저장하지 않은 입력이 있으면 다른 보호자 줄 · [닫기] · 링크에 나가기 경고 (FR-COM-003, #243).
 // 줄 클릭은 링크가 아니라 훅이 자동으로 못 잡으므로 confirmLeave로 감싼다.
-// 처리됨 탭 · 서비스 · 누락 기간 거르기 · 오늘 진행 · 저장 뒤 다음 보호자는 FR-TGT-005 (#440). 거르기는 ?service= · ?period= 로 남긴다.
+// 완료됨 탭 · 서비스 · 누락 기간 거르기 · 오늘 진행 · 저장 뒤 다음 보호자는 FR-TGT-005 (#440). 거르기는 ?service= · ?period= 로 남긴다.
 type Tab = TargetListTab | "all";
 type Service = NonNullable<TargetFilter["service"]> | "all";
 type Period = NonNullable<TargetFilter["period"]> | "all";
@@ -59,7 +59,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "today", label: "오늘" },
   { value: "week", label: "이번 주(월~일)" },
   { value: "missed", label: "누락" },
-  { value: "done", label: "처리됨" },
+  { value: "done", label: "완료됨" },
 ];
 
 function parseTab(raw: string | null): Tab {
@@ -135,8 +135,11 @@ function Targets() {
   listKeyRef.current = listKey;
   const [panelDirty, setPanelDirty] = useState(false);
   const [panelBusy, setPanelBusy] = useState(false);
+  // 저장 · 문자 보내기 중에 필터를 바꿨으면, 주소가 늦게 바뀌어 그때 작업이 끝나 있어도 패널을 남긴다 (PR #600 CodeRabbit 리뷰)
+  const [keepPanelOnFilter, setKeepPanelOnFilter] = useState(false);
   // 패널을 닫으며 입력 상태를 비운다. [나가기]로 승인한 이동(탭 링크 포함)도 이것부터 부른다
   const clearPanel = useCallback(() => {
+    setKeepPanelOnFilter(false);
     setPanelDirty(false);
     setPanelBusy(false);
     setNext(null);
@@ -148,6 +151,7 @@ function Targets() {
   // 패널이 바뀌거나 닫히면 이전 입력은 사라지므로 dirty도 바로 내린다 (새 패널이 다시 알려 준다)
   const select = (guardianId: number | null) =>
     confirmLeave(() => {
+      setKeepPanelOnFilter(false);
       setPanelDirty(false);
       setPanelBusy(false);
       setNext(null);
@@ -155,20 +159,33 @@ function Targets() {
       setSelected(guardianId);
     });
 
-  // 탭을 바꾸면 연 패널을 닫는다 (#566): 이전 탭의 보호자가 새 탭 목록 위에 남지 않게.
+  // 탭 · 서비스 · 누락 기간을 바꾸면 연 패널을 닫는다 (#566 · #598): 이전 탭의 보호자가 새 탭 목록 위에 남지 않게.
   // 탭 링크는 입력 중이면 나가기 확인을 거치고 [나가기]에서 clearPanel이 이미 비운다. 브라우저 [뒤로] · [앞으로]는 확인 창이 없으니
   // 입력 중이면 패널과 입력을 그대로 둔다 (PR #569 리뷰, FR-COM-003). 저장 · 문자 보내기 중에도 결과 안내가 사라지지 않게 둔다
-  // (줄 다시 누르기와 같은 기준, PR #536 · #569 리뷰)
-  const [shownTab, setShownTab] = useState(tab);
-  if (shownTab !== tab) {
-    setShownTab(tab);
-    if (!panelDirty && !panelBusy) {
+  // (줄 다시 누르기와 같은 기준, PR #536 · #569 리뷰). 서비스 · 누락 기간 버튼으로 목록이 바뀔 때도 같다 (#598)
+  const filterKey = `${tab}|${service}|${period}`;
+  const [shownFilter, setShownFilter] = useState(filterKey);
+  if (shownFilter !== filterKey) {
+    setShownFilter(filterKey);
+    if (keepPanelOnFilter) setKeepPanelOnFilter(false);
+    else if (!panelDirty && !panelBusy) {
       setSelected(null);
       setPanelBusy(false);
       setNext(null);
       nextTicket.current++;
     }
   }
+
+  // 서비스 · 누락 기간 바꾸기 (#598). 입력 중이면 나가기 경고(FR-COM-003). 저장 · 문자 보내기 중이면 경고 없이 목록만 바꾸고
+  // 패널은 위 기준으로 남겨 결과 안내가 사라지지 않게 한다 (PR #600 CodeRabbit 리뷰)
+  const changeFilter = (to: string) => {
+    if (!panelBusy) {
+      setKeepPanelOnFilter(false); // 작업 중 같은 필터를 다시 눌러 남은 표시를 지운다 (PR #600 리뷰)
+      return confirmLeave(() => router.push(to));
+    }
+    setKeepPanelOnFilter(true);
+    router.push(to);
+  };
 
   // 탭을 바꾸면 거르기는 서비스만 남긴다 (누락 기간은 누락 탭에서만)
   const href = (t: Tab, p = 1, s: Service = service, per: Period = period) => {
@@ -249,7 +266,7 @@ function Targets() {
               { value: "grooming", label: "미용" },
             ]}
             value={service}
-            onChange={(s) => router.push(href(tab, 1, s))}
+            onChange={(s) => changeFilter(href(tab, 1, s))}
           />
           {tab === "missed" && (
             <SegmentedControl<Period>
@@ -260,7 +277,7 @@ function Targets() {
                 { value: "all", label: "전체" },
               ]}
               value={period}
-              onChange={(per) => router.push(href(tab, 1, service, per))}
+              onChange={(per) => changeFilter(href(tab, 1, service, per))}
             />
           )}
         </div>

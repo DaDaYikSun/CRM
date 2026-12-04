@@ -27,7 +27,7 @@ const TONE_CLASS: Record<StatCardTone, string> = {
   danger: styles.toneDanger,
 };
 
-/** "12마리 중 5마리 처리"를 글자는 그대로 두고 숫자만 크게 그린다. 첫 숫자는 크게, 다음 숫자는 중간 크기 */
+/** "12마리 중 5마리 완료"를 글자는 그대로 두고 숫자만 크게 그린다. 첫 숫자는 크게, 다음 숫자는 중간 크기 */
 function Figure({ value }: { value: string }) {
   return (
     <strong className={styles.figure}>
