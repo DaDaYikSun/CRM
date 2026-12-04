@@ -53,12 +53,13 @@ const EMPTY: Record<Tab, string> = {
   all: "아직 기록이 없습니다.", // 정책 4장에 없는 빈 상태라 POL-ERR-008 공통 문구
 };
 const PANEL_ID = "contact-panel";
+// '전체'를 맨 앞에 두되, 주소에 탭이 없으면 처음은 '오늘' (#579, 류다연 결정 2026-12-04)
 const TABS: { value: Tab; label: string }[] = [
+  { value: "all", label: "전체" },
   { value: "today", label: "오늘" },
   { value: "week", label: "이번 주(월~일)" },
   { value: "missed", label: "누락" },
   { value: "done", label: "처리됨" },
-  { value: "all", label: "전체" },
 ];
 
 function parseTab(raw: string | null): Tab {

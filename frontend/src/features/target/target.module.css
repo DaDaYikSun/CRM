@@ -124,23 +124,6 @@
   flex: 1;
   min-width: 0;
   min-height: var(--control-height-md);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.rowMain:hover strong {
-  text-decoration: underline;
-}
-
-.rowMain:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 4px;
 }
 
 /* 고른 줄: 연한 파랑 바탕 + 왼쪽 파란 줄 */

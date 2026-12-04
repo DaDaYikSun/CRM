@@ -72,3 +72,32 @@ describe("RuleSettings 저장 확인 창 (B-02)", () => {
     expect(saveVaccineRules).not.toHaveBeenCalled();
   });
 });
+
+describe("RuleSettings 탭 (B-02, #580)", () => {
+  it("처음에는 [접종 규칙]만 보이고, [미용 기본 간격]을 누르면 그 부분만 보인다", async () => {
+    const user = userEvent.setup();
+    render(<RuleSettings />);
+    await screen.findByLabelText("종합백신 기초접종 간격(일)");
+    expect(screen.getByRole("tab", { name: "접종 규칙" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button", { name: "접종 규칙 저장" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "미용 간격 저장" })).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: "미용 기본 간격" }));
+    expect(screen.getByRole("button", { name: "미용 간격 저장" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "접종 규칙 저장" })).toBeNull();
+  });
+
+  it("다른 탭에 갔다 돌아와도 입력이 남고, 방향키로 탭을 옮긴다", async () => {
+    const user = userEvent.setup();
+    render(<RuleSettings />);
+    const interval = await screen.findByLabelText("종합백신 기초접종 간격(일)");
+    await user.clear(interval);
+    await user.type(interval, "21");
+    screen.getByRole("tab", { name: "접종 규칙" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "미용 기본 간격" }));
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("tab", { name: "접종 규칙" }).getAttribute("aria-selected")).toBe("true");
+    expect((screen.getByLabelText("종합백신 기초접종 간격(일)") as HTMLInputElement).value).toBe("21");
+  });
+});
