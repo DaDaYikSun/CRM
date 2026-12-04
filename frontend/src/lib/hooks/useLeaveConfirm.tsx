@@ -15,7 +15,11 @@ import { leaveTarget } from "./leaveTarget";
 // - [취소] · 패널 닫기처럼 화면이 직접 나가는 동작은 confirmLeave(동작)으로 감싼다
 // 브라우저 [뒤로]는 막지 않는다 (Next.js App Router가 막는 방법을 주지 않는다) [?].
 // 저장이 끝나면 isDirty가 false가 되도록 부르는 쪽이 상태를 맞춘다.
-export function useLeaveConfirm(isDirty: boolean): { leaveDialog: ReactNode; confirmLeave: (action: () => void) => void } {
+// onLeave(선택): 확인 창에서 [나가기]를 누르면 이동 전에 부른다. 화면이 버릴 입력 상태를 비울 때 쓴다 (#566, PR #569 리뷰).
+export function useLeaveConfirm(
+  isDirty: boolean,
+  onLeave?: () => void,
+): { leaveDialog: ReactNode; confirmLeave: (action: () => void) => void } {
   const router = useRouter();
   const [pending, setPending] = useState<(() => void) | null>(null);
   const dirty = useRef(isDirty);
@@ -73,8 +77,9 @@ export function useLeaveConfirm(isDirty: boolean): { leaveDialog: ReactNode; con
     const action = pending;
     setPending(null);
     dirty.current = false;
+    onLeave?.();
     action?.();
-  }, [pending]);
+  }, [pending, onLeave]);
 
   return { leaveDialog: <LeaveConfirm open={pending !== null} onStay={stay} onLeave={leave} />, confirmLeave };
 }

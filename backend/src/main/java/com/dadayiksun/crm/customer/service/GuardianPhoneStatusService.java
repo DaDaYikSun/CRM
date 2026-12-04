@@ -21,7 +21,7 @@ public class GuardianPhoneStatusService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void markWrong(long guardianId) {
-        guardians.findById(guardianId)
+        guardians.findLockedById(guardianId)
                 .orElseThrow(() -> new IllegalStateException("보호자가 없다: " + guardianId))
                 .markPhoneWrong();
     }
