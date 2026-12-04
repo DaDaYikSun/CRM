@@ -28,6 +28,9 @@ it("이름은 상세로 가는 링크, 줄 버튼은 연락 패널을 연다 (#5
 
   const row = screen.getByRole("button", { name: "김보호 0000" });
   expect(row.getAttribute("aria-expanded")).toBe("false");
+  // 선호 연락 · 예정 칸이 줄 버튼 설명으로 읽힌다 (PR #565 리뷰)
+  const described = row.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent);
+  expect(described).toEqual(["선호 연락 전화", "초코"]);
   await userEvent.click(row);
   expect(onClick).toHaveBeenCalledOnce();
 });

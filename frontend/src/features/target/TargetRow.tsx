@@ -43,6 +43,8 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
   const [open, setOpen] = useState(false);
   const more = line.pets.reduce((n, p) => n + p.moreItems.length, 0);
   const chipsId = `target-row-${line.guardianId}-items`;
+  const metaId = `target-row-${line.guardianId}-meta`;
+  const bodyId = `target-row-${line.guardianId}-body`;
   const processed = line.processedToday;
   const detail = processed ? processedDetail(processed) : "";
   // 줄 선택 버튼과 펼치기 버튼을 형제로 둔다 (버튼 안에 버튼을 넣지 않음, PR #196 CodeRabbit 리뷰).
@@ -54,7 +56,8 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
         type="button"
         className={styles.rowHit}
         aria-label={`${line.guardianName} ${line.phoneLast4}`}
-        aria-describedby={chipsId}
+        // 버튼 밖으로 나온 선호 연락 · 처리됨 · 태그 · 예정 · 다음 연락 예정일을 예전처럼 함께 읽힌다 (PR #565 리뷰)
+        aria-describedby={line.preferredContact ? `${metaId} ${bodyId}` : bodyId}
         aria-expanded={selected}
         aria-controls={selected ? panelId : undefined}
         onClick={onClick}
@@ -66,10 +69,10 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
           </Link>
           <span className={styles.phone}>{line.phoneLast4}</span>
           {line.preferredContact && (
-            <span className={styles.meta}>선호 연락 {METHOD_LABEL[line.preferredContact]}</span>
+            <span id={metaId} className={styles.meta}>선호 연락 {METHOD_LABEL[line.preferredContact]}</span>
           )}
         </span>
-        <span className={styles.body}>
+        <span id={bodyId} className={styles.body}>
           {(processed || line.tags.length > 0) && (
             <span className={styles.lineTags}>
               {processed && <Badge tone="success">처리됨</Badge>}

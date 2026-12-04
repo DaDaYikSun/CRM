@@ -63,6 +63,7 @@
 }
 
 .row {
+  position: relative; /* 연락 대상 줄의 선택 버튼(.rowHit)이 줄을 덮는 기준 (#564) */
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-10) var(--spacing-16);
@@ -76,10 +77,6 @@
 }
 
 /* 연락 대상 줄 (#564): 줄 전체를 덮는 투명 선택 버튼. 내용은 그 위에 두되 눌림은 버튼으로 넘기고 이름 링크만 받는다 */
-.row {
-  position: relative;
-}
-
 .rowHit {
   position: absolute;
   inset: 0;
