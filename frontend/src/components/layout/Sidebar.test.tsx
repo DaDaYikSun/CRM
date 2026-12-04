@@ -21,8 +21,7 @@ describe("Sidebar", () => {
   it("메뉴 이름 앞 이모티콘은 보이되 화면 읽기에서는 빠진다 (#543)", () => {
     render(<Sidebar items={menuFor("DESK")} />);
     const link = screen.getByRole("link", { name: "대시보드" });
-    expect(link.textContent).toContain("📊");
-    expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe("📊");
+    expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it("로고는 homeHref가 있으면 그 첫 화면 링크다 (#416)", () => {

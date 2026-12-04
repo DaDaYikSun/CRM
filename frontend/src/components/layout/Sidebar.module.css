@@ -109,10 +109,8 @@
   }
 }
 
-/* 메뉴 이름 앞 이모티콘 (#543): 폭을 맞춰 이름이 한 줄로 서게 */
+/* 메뉴 이름 앞 아이콘 (#543): 글자 가운데 높이에 맞춘다 */
 .icon {
-  display: inline-block;
-  width: 1.5em;
   margin-right: var(--spacing-6);
-  text-align: center;
+  vertical-align: -3px;
 }
