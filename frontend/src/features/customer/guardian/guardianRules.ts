@@ -166,7 +166,7 @@ export function registrationNoChange(saved: string | null, input: string): strin
 }
 
 /** 정책 4-4 S-06 '응답 패턴' [제안, #445]의 아래 안내 */
-export const RESPONSE_PATTERN_NOTE = "문자 · 번호 오류 연락은 세지 않습니다. 참고용이며 연락을 막는 기준이 아닙니다.";
+export const RESPONSE_PATTERN_NOTE = "문자 연락과 번호 오류만 난 연락은 세지 않습니다. 참고용이며 연락을 막는 기준이 아닙니다.";
 
 /** 정책 4-4 S-06 '응답 패턴': 서버가 센 전화 연락이 3번 이상일 때만 값을 준다 (정책 2-5 [제안]) */
 export function responsePatternText(p: ResponsePattern | null): string | null {
