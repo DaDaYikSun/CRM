@@ -35,7 +35,8 @@ import com.dadayiksun.crm.dashboard.service.WrongNumberService;
  */
 @WebMvcTest(controllers = DashboardController.class)
 @Import({SecurityConfig.class, JsonSecurityHandlers.class, GlobalExceptionHandler.class, RoleAccessFilter.class,
-        AuthWebConfig.class, DashboardMetricsService.class, DashboardTrendService.class, WrongNumberService.class, com.dadayiksun.crm.dashboard.service.CustomerGroupService.class})
+        AuthWebConfig.class, DashboardMetricsService.class, DashboardTrendService.class, WrongNumberService.class, com.dadayiksun.crm.dashboard.service.CustomerGroupService.class,
+        com.dadayiksun.crm.dashboard.service.ReservationMetricsService.class})
 class DashboardAccessTest {
 
     private static final String FORBIDDEN_MESSAGE = "이 작업을 할 권한이 없습니다. 필요하면 관리자에게 문의해 주세요.";
@@ -57,6 +58,9 @@ class DashboardAccessTest {
 
     @MockitoBean
     private com.dadayiksun.crm.dashboard.repository.CustomerGroupQuery customerGroups;
+
+    @MockitoBean
+    private com.dadayiksun.crm.dashboard.repository.ReservationMetricsQuery reservationMetrics;
 
     @Test
     void 번호_오류_모음은_데스크와_관리자가_보고_미용사는_403() throws Exception {
@@ -157,6 +161,27 @@ class DashboardAccessTest {
                     .andExpect(jsonPath("$.data.atRisk.items[0].phone").doesNotExist());
         }
         mvc.perform(get("/api/dashboard/customer-groups").session(AuthTestSupport.session(Role.GROOMER)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 예약_지표는_데스크와_관리자가_보고_미용사는_403() throws Exception {
+        when(clock.today()).thenReturn(LocalDate.of(2026, 12, 10));
+        when(reservationMetrics.counts(any(), any()))
+                .thenReturn(new com.dadayiksun.crm.dashboard.repository.ReservationMetricsQuery.Counts(6, 3, 1));
+
+        for (Role role : new Role[] {Role.DESK, Role.ADMIN}) {
+            mvc.perform(get("/api/dashboard/reservation-metrics").session(AuthTestSupport.session(role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.visitRate.rate").value(0.6))
+                    .andExpect(jsonPath("$.data.visitRate.numerator").value(6))
+                    .andExpect(jsonPath("$.data.noShowRate.denominator").value(10))
+                    .andExpect(jsonPath("$.data.sameDayCancelRate.rate").value(0.1));
+        }
+        mvc.perform(get("/api/dashboard/reservation-metrics").param("from", "2026-12-31").param("to", "2026-12-01")
+                        .session(AuthTestSupport.session(Role.DESK)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/dashboard/reservation-metrics").session(AuthTestSupport.session(Role.GROOMER)))
                 .andExpect(status().isForbidden());
     }
 }

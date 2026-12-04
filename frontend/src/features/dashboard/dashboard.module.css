@@ -27,7 +27,8 @@
   grid-template-areas:
     "period period today"
     "main main today"
-    "distribution result method";
+    "distribution result method"
+    "reservation reservation reservation";
   gap: var(--spacing-16);
   align-items: start;
 }
@@ -46,7 +47,7 @@
 @media (max-width: 1100px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "today" "period" "main" "distribution" "result" "method";
+    grid-template-areas: "today" "period" "main" "distribution" "result" "method" "reservation";
   }
 }
 
@@ -499,6 +500,7 @@
 .areaDistribution { grid-area: distribution; }
 .areaResult { grid-area: result; }
 .areaMethod { grid-area: method; }
+.areaReservation { grid-area: reservation; } /* #438 예약 지표 */
 
 /* 가운데 카드 3개는 내용 길이와 상관없이 같은 줄 높이로 (#541). 폭은 격자 1fr 세 칸이라 이미 같다 */
 .areaDistribution,

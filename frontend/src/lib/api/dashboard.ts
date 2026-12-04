@@ -94,3 +94,20 @@ export interface CustomerGroups {
 export function getCustomerGroups(): Promise<CustomerGroups> {
   return api.get<CustomerGroups>("/api/dashboard/customer-groups");
 }
+
+/** 예약 지표 (FR-RSV-007, POL-RSV-013, #438). 분모 = 방문함 + 노쇼 + 당일 취소. 기간 규칙은 getMetrics와 같다 */
+export interface ReservationMetrics {
+  from: string;
+  to: string;
+  visitRate: Ratio;
+  noShowRate: Ratio;
+  sameDayCancelRate: Ratio;
+}
+
+export function getReservationMetrics(from?: string, to?: string): Promise<ReservationMetrics> {
+  const q = new URLSearchParams();
+  if (from) q.set("from", from);
+  if (to) q.set("to", to);
+  const query = q.toString();
+  return api.get<ReservationMetrics>(`/api/dashboard/reservation-metrics${query ? `?${query}` : ""}`);
+}
