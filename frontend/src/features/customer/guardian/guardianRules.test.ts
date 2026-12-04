@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GuardianDetailPet } from "@/lib/api/customer";
 import {
   buildGuardianPatch,
   formatPhone,
@@ -8,6 +9,8 @@ import {
   photoProblem,
   PHOTO_UPLOAD_FAILED,
   guardianFormErrors,
+  householdNextLine,
+  responsePatternText,
   holdLabel,
   insuranceFromSelect,
   insuranceLabel,
@@ -117,5 +120,28 @@ describe("사진 먼저 막기 (#322, POL-REG-007)", () => {
     expect(patchLanded(before, { name: "B" }, before)).toBe(false);
     // 같은 날짜를 직접 입력만 했으면 들어갔는지 알 수 없다
     expect(patchLanded(before, { birthDate: "2020-01-01" }, before)).toBe(false);
+  });
+});
+
+describe("보호자 상세 같은 집 다음 예정 · 응답 패턴 (#445, 정책 4-4 [제안])", () => {
+  const pet = (name: string, status: "ACTIVE" | "RAINBOW", nextSchedule: GuardianDetailPet["nextSchedule"]) =>
+    ({ petId: 1, name, status, nextSchedule }) as GuardianDetailPet;
+  const next = (serviceType: "VACCINE" | "GROOMING", dueDate: string) => ({ serviceType, vaccineTypeName: null, dueDate, missed: false });
+
+  it("아이별 다음 예정을 한 줄로 묶고 무지개다리 · 예정 없는 아이는 뺀다", () => {
+    const line = householdNextLine(
+      [pet("체리", "ACTIVE", next("VACCINE", "2026-12-05")), pet("똘이", "ACTIVE", next("GROOMING", "2026-12-09")), pet("별이", "RAINBOW", next("GROOMING", "2026-12-01")), pet("초코", "ACTIVE", null)],
+      "2026-12-03",
+    );
+    expect(line).toBe("체리 접종 12월 5일 · 똘이 미용 12월 9일");
+  });
+
+  it("보일 아이가 없으면 줄이 없다", () => {
+    expect(householdNextLine([pet("별이", "RAINBOW", null)], "2026-12-03")).toBeNull();
+  });
+
+  it("응답 패턴은 서버가 준 값만 문장으로 쓴다", () => {
+    expect(responsePatternText({ called: 5, answered: 1 })).toBe("전화 5번 중 1번 받음");
+    expect(responsePatternText(null)).toBeNull();
   });
 });
