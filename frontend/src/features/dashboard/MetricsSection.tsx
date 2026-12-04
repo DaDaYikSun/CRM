@@ -270,30 +270,29 @@ export function MetricsSection() {
         {trendFallback ?? (trends.data && <DistributionBars data={trends.data} />)}
       </Card>
 
-      {metrics && (
-        <>
-          <Card id="result-heading" title="연락 결과별 재방문 전환" area={styles.areaResult}>
-            {hasContacts(metrics) ? (
-              <>
-                <ResultBars rows={resultRows(metrics)} />
-                <p className={styles.note}>{METRICS_COPY.resultNote}</p>
-              </>
-            ) : (
-              <p className={styles.empty}>{METRICS_COPY.empty}</p>
-            )}
-          </Card>
-          <Card id="method-heading" title="연락 방법별 전환" area={styles.areaMethod}>
-            {hasContacts(metrics) ? (
-              <>
-                <MethodBoxes rows={methodRows(metrics)} />
-                <p className={styles.note}>{METRICS_COPY.methodNote}</p>
-              </>
-            ) : (
-              <p className={styles.empty}>{METRICS_COPY.empty}</p>
-            )}
-          </Card>
-        </>
-      )}
+      {/* 지표를 불러오는 중에도 두 카드 자리를 남겨 가운데 세 카드 크기를 맞춘다 (#541). 불러오는 중 · 실패 안내는 큰 카드가 한다 */}
+      <Card id="result-heading" title="연락 결과별 재방문 전환" area={styles.areaResult} busy={metrics === null}>
+        {metrics &&
+          (hasContacts(metrics) ? (
+            <>
+              <ResultBars rows={resultRows(metrics)} />
+              <p className={styles.note}>{METRICS_COPY.resultNote}</p>
+            </>
+          ) : (
+            <p className={styles.empty}>{METRICS_COPY.empty}</p>
+          ))}
+      </Card>
+      <Card id="method-heading" title="연락 방법별 전환" area={styles.areaMethod} busy={metrics === null}>
+        {metrics &&
+          (hasContacts(metrics) ? (
+            <>
+              <MethodBoxes rows={methodRows(metrics)} />
+              <p className={styles.note}>{METRICS_COPY.methodNote}</p>
+            </>
+          ) : (
+            <p className={styles.empty}>{METRICS_COPY.empty}</p>
+          ))}
+      </Card>
     </>
   );
 }
