@@ -75,6 +75,8 @@ class TargetQueryServiceTest {
         assertThat(sum.missed()).isEqualTo(1);
         // 오늘 탭 집 수: 가(처리 안 함) · 나(처리함) → 2집 중 1집 (#440)
         assertThat(sum.todayHouseholds()).isEqualTo(new TargetSummaryResponse.Count(2, 1));
+        // 이번 주 탭 집 수: 가 · 나(처리함) · 다 → 3집 중 1집 (#446)
+        assertThat(sum.weekHouseholds()).isEqualTo(new TargetSummaryResponse.Count(3, 1));
         assertThat(petsIn(s, TargetTab.TODAY)).isEqualTo(sum.today().total());
         assertThat(petsIn(s, TargetTab.WEEK)).isEqualTo(sum.week().total());
         assertThat(petsIn(s, TargetTab.MISSED)).isEqualTo(sum.missed());

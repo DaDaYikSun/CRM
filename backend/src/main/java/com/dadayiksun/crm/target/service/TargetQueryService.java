@@ -60,7 +60,7 @@ public class TargetQueryService {
         List<TargetCandidate> today = rowsIn(TargetTab.TODAY, all, day);
         List<TargetCandidate> week = rowsIn(TargetTab.WEEK, all, day);
         return new TargetSummaryResponse(count(today), count(week), pets(rowsIn(TargetTab.MISSED, all, day)),
-                households(today));
+                households(today), households(week));
     }
 
     /** 보호자(집) 단위: 목록 줄 수, 그중 모든 항목에 오늘 결과를 남긴 줄 수 ('처리됨' 줄과 같은 기준, POL-TGT-010) */
