@@ -87,3 +87,32 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* SegmentedControl variant="underline" (#604): B-03 탭(AdminForm .tabs · .tab, #547)과 같은 밑줄 탭 */
+.underline {
+  display: inline-flex;
+  gap: var(--spacing-4);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.underlineSegment {
+  min-height: var(--control-height-md);
+  padding: 0 var(--spacing-16);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-size-14);
+  cursor: pointer;
+}
+
+.underlineSegment:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.underlineSegment[aria-checked="true"] {
+  color: var(--text-primary);
+  border-bottom-color: var(--action-primary);
+  font-weight: var(--font-semibold);
+}

@@ -313,6 +313,8 @@
 /* 미용 예약 시간표 + 고른 예약의 미용 기록 (#573). 넓은 화면은 오른쪽 칸, 좁은 화면은 시간표 아래 */
 .schedule {
   display: grid;
+  /* 열을 정해 두어야 주간 시간표(7칸 최소 폭)가 페이지를 밀지 않고 카드 안에서 가로 스크롤된다 (#604) */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-20);
   align-items: start;
 }
