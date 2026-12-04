@@ -1,8 +1,9 @@
+import Image from "next/image";
 import { KIND_LABEL, PET_COPY } from "@/features/pet/petRules";
 import { ageLabel } from "@/features/search/age";
 import type { ReportResponse } from "@/lib/api/report";
 import { formatHospitalPhone } from "@/lib/utils/phone";
-import { REPORT_COPY, isPastDue, pastDueNote, scheduleItemName, scheduleStatus, watermarkText } from "./reportRules";
+import { REPORT_COPY, isPastDue, pastDueNote, scheduleItemName, scheduleStatus } from "./reportRules";
 import styles from "./report.module.css";
 
 // S-10 리포트의 A4 종이 한 장 (FR-RPT-001, POL-RPT-001~003). 데이터만 받아 그린다:
@@ -16,8 +17,11 @@ export function ReportSheet({ data, preview = false }: { data: ReportResponse; p
 
   return (
     <article className={styles.sheet}>
-      {/* 워터마크: 병원 이름, 없으면 서비스 이름 (#413). 읽는 순서에서는 뺀다 */}
-      <div className={styles.watermark} aria-hidden="true">{watermarkText(data.hospital.name)}</div>
+      {/* 워터마크: 돌아올개 마크 그림 (#568, 예전 #413은 병원 이름 글자). 꾸밈이라 읽는 순서에서는 뺀다.
+          priority: 인쇄 전에 그림이 늦게 불러와져 빠지지 않게 바로 부른다 */}
+      <div className={styles.watermark} aria-hidden="true">
+        <Image src="/brand/dolaolgae-mark-color.png" alt="" width={600} height={600} priority />
+      </div>
       <header className={styles.header}>
         <div>
           <p className={styles.hospital}>{data.hospital.name}</p>

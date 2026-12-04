@@ -45,23 +45,23 @@
   overflow: hidden;
 }
 
-/* 워터마크 (#413): 가운데 비스듬히 흐리게. 글자 위에 겹쳐도 읽히게 아주 옅게 두고, 인쇄에도 나온다 */
+/* 워터마크 (#568): 돌아올개 마크 그림을 가운데 옅게. 글자 위에 겹쳐도 읽히게 두고, 인쇄에도 나온다 */
 .watermark {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: rotate(-30deg);
-  color: var(--navy-900);
-  opacity: 0.06;
-  font-size: 48pt;
-  font-weight: var(--font-bold);
-  white-space: nowrap;
+  opacity: 0.08;
   pointer-events: none;
   user-select: none;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
+}
+
+.watermark img {
+  width: 60%;
+  height: auto;
 }
 
 /* 병원 공통 안내는 관리자가 넣은 줄바꿈을 그대로 보인다 (#413) */
