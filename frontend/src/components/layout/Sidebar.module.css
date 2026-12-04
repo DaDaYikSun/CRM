@@ -111,6 +111,7 @@
 
 /* 메뉴 이름 앞 아이콘 (#543): 글자 가운데 높이에 맞춘다 */
 .icon {
+  display: inline-flex;
   margin-right: var(--spacing-6);
   vertical-align: -3px;
 }

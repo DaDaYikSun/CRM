@@ -10,7 +10,9 @@ import {
   Settings,
   Syringe,
   Users,
+  type LucideIcon,
 } from "lucide-react";
+import { createElement } from "react";
 // 역할별 화면 접근 · 첫 화면 · 메뉴 (화면 설계 7장 · SCR-COM-02, POL-ACC-007 · 011, T2).
 // 화면에서 막는 것은 안내용이다. 서버가 API를 따로 막는다 (NFR-SEC-002, backend RoleAccessRules).
 import type { SidebarItem } from "@/components/layout/Sidebar";
@@ -51,7 +53,7 @@ export function canOpen(role: Role, pathname: string): boolean {
 }
 
 // 메뉴 아이콘 (#543): Lucide 아이콘, PR #555 이종민 리뷰. 꾸밈이라 화면 읽기는 이름만 읽는다
-const MENU: (SidebarItem & { roles: Role[] })[] = [
+const MENU: (Omit<SidebarItem, "icon"> & { icon: LucideIcon; roles: Role[] })[] = [
   { href: "/dashboard", label: "대시보드", icon: ChartColumn, roles: STAFF_ONLY },
   { href: "/targets", label: "고객관리", icon: Phone, roles: STAFF_ONLY }, // 예전 '연락 대상' (#463)
   { href: "/reservations", label: "예약관리", icon: CalendarDays, roles: ALL }, // 검색 자리 (#464)
@@ -67,5 +69,11 @@ const MENU: (SidebarItem & { roles: Role[] })[] = [
 ];
 
 export function menuFor(role: Role): SidebarItem[] {
-  return MENU.filter((item) => item.roles.includes(role)).map(({ href, label, icon, section }) => ({ href, label, icon, section }));
+  return MENU.filter((item) => item.roles.includes(role)).map(({ href, label, icon, section }) => ({
+    href,
+    label,
+    // 서버 레이아웃 → 클라이언트 Sidebar로 넘기므로 컴포넌트(함수)가 아니라 그린 SVG를 넘긴다 (PR #555 리뷰)
+    icon: createElement(icon, { size: 18 }),
+    section,
+  }));
 }
