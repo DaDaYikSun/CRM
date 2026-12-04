@@ -36,3 +36,12 @@ it("번호로 쪽을 바꾸면 포커스가 지금 쪽 표시로 간다 (PR #601
   await userEvent.click(screen.getByRole("button", { name: "맨 뒤 쪽" }));
   expect(document.activeElement).toBe(screen.getByLabelText("7쪽, 지금 쪽"));
 });
+
+it("새 쪽을 부르는 동안(total 모름)에도 포커스를 잃지 않고, 숫자가 오면 지금 쪽으로 (PR #601 리뷰)", async () => {
+  const { rerender } = render(<Pagination page={5} total={70} size={10} onChange={() => {}} />);
+  await userEvent.click(screen.getByRole("button", { name: "4쪽" }));
+  rerender(<Pagination page={4} total={null} size={10} onChange={() => {}} />);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "이전" }));
+  rerender(<Pagination page={4} total={70} size={10} onChange={() => {}} />);
+  expect(document.activeElement).toBe(screen.getByLabelText("4쪽, 지금 쪽"));
+});

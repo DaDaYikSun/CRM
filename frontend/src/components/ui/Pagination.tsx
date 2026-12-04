@@ -55,11 +55,14 @@ export function Pagination({ page, total, size, onChange, href, disabled, summar
   // 이 쪽 넘기기에서 바꾼 경우에만 포커스를 지금 쪽 표시로 옮긴다 (PR #601 CodeRabbit 리뷰, 키보드 이동)
   const navRef = useRef<HTMLElement>(null);
   const moved = useRef(false);
+  // 새 쪽을 부르는 동안 total을 모르면(last null) 지금 쪽 표시가 없다: 그동안은 남은 버튼이나 nav에 두고, 표시가 생기면 옮긴다 (PR #601 리뷰)
   useEffect(() => {
-    if (!moved.current) return;
-    moved.current = false;
-    navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-  }, [page]);
+    const nav = navRef.current;
+    if (!moved.current || !nav) return;
+    const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (current) moved.current = false;
+    (current ?? nav.querySelector<HTMLElement>("a[href], button:not(:disabled)") ?? nav).focus();
+  }, [page, last]);
   if (prev === null && next === null && !summary) return null;
 
   const step = (to: number | null, text: string, ariaLabel?: string) => {
@@ -108,6 +111,7 @@ export function Pagination({ page, total, size, onChange, href, disabled, summar
   return (
     <nav
       ref={navRef}
+      tabIndex={-1}
       className={styles.pager}
       aria-label={label}
       onClick={(e) => {
