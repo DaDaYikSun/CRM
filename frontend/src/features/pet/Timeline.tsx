@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { Pagination } from "@/components/ui/Pagination";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ApiError, LOAD_FAILED_MESSAGE } from "@/lib/api/client";
 import { fetchPetTimeline, type TimelineLine, type TimelineType } from "@/lib/api/pet";
@@ -11,7 +12,7 @@ import { formatHospitalPhone } from "@/lib/utils/phone";
 import type { PageData } from "@/types/common";
 import { VISIT_COPY } from "@/features/visit/visitRules";
 import { EditHistoryModal } from "./EditHistoryModal";
-import { FILTERS, KIND_LABEL, PET_COPY, lastPage, recordedTime } from "./petRules";
+import { FILTERS, KIND_LABEL, PET_COPY, recordedTime } from "./petRules";
 import { RecordEditModal } from "./RecordEditModal";
 import { RECORD_EDIT_COPY } from "./recordEditRules";
 import styles from "./pet.module.css";
@@ -96,7 +97,6 @@ export function Timeline({
     };
   }, [petId, type, page, reloadKey, editedCount, showFilter, key]);
 
-  const last = data ? lastPage(data.total, data.size) : 1;
   const filtered = showFilter && type !== "ALL";
 
   return (
@@ -126,13 +126,7 @@ export function Timeline({
           ))}
         </ul>
       )}
-      {data && last > 1 && (
-        <nav className={styles.pager}>
-          <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>이전</Button>
-          <span>{page} / {last}</span>
-          <Button variant="secondary" size="sm" disabled={page >= last} onClick={() => setPage(page + 1)}>다음</Button>
-        </nav>
-      )}
+      {data && <Pagination page={page} total={data.total} size={data.size} onChange={setPage} label="타임라인 쪽" />}
       <p className={styles.hint}>{PET_COPY.timelineFooter}</p>
       {editing && (
         <RecordEditModal

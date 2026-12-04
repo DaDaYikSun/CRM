@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * 목록 페이지 규칙 (K16 ⑥, API 설계 1-3).
- * 한 번에 20개가 기본이고, 요청에서 size는 받지 않는다. 화면이 정한 크기가 따로 있으면 서버 코드가 {@link #withSize}로 정한다
+ * 한 번에 10개가 기본이고 (NFR-PERF-002, 2026-12-04 류다연 결정 #549), 요청에서 size는 받지 않는다. 화면이 정한 크기가 따로 있으면 서버 코드가 {@link #withSize}로 정한다
  * (고객관리 목록 10개, #463). page는 1부터, 없으면 1.
  * 1보다 작거나 숫자가 아니면 400 VALIDATION_FAILED. 마지막보다 크면 오류 없이 빈 items와 total.
  *
@@ -18,7 +18,7 @@ import java.util.List;
  */
 public record PageQuery(int page, int size) {
 
-    public static final int SIZE = 20;
+    public static final int SIZE = 10;
     /** 고객관리 목록(연락 대상 탭 · 전체 탭)의 한 쪽 크기 (NFR-PERF-002, 2026-12-02 류다연 결정 #463, 고정값) */
     public static final int CUSTOMER_LIST_SIZE = 10;
 

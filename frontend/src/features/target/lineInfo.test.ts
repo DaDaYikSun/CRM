@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missedGuide, pagerSummary, prevPage, processedDetail, tagText, nextGuardian } from "./lineInfo";
+import { missedGuide, pagerSummary, processedDetail, tagText, nextGuardian } from "./lineInfo";
 
 describe("tagText (주의 태그 글자, FR-TGT-004)", () => {
   it("태그 이름은 보호자 상세와 같은 글자", () => {
@@ -28,20 +28,6 @@ describe("pagerSummary (목록 아래 쪽 안내, SCR-S03-02)", () => {
   });
   it("마지막보다 큰 쪽이라 줄이 없어도 전체 가구 수는 남긴다 (#326)", () => {
     expect(pagerSummary({ items: [], page: 9, size: 20, total: 45 })).toBe("45가구 · 20개씩");
-  });
-});
-
-describe("prevPage ([이전]이 갈 쪽, #326)", () => {
-  it("첫 쪽이면 없다", () => {
-    expect(prevPage(1, null)).toBeNull();
-    expect(prevPage(1, { items: [], page: 1, size: 20, total: 45 })).toBeNull();
-  });
-  it("조회가 실패해 data가 없어도 요청한 쪽의 앞 쪽", () => {
-    expect(prevPage(9, null)).toBe(8);
-  });
-  it("받은 쪽이면 앞 쪽, 마지막보다 큰 쪽이면 마지막 쪽", () => {
-    expect(prevPage(3, { items: Array(5).fill(0), page: 3, size: 20, total: 45 })).toBe(2);
-    expect(prevPage(9, { items: [], page: 9, size: 20, total: 45 })).toBe(3);
   });
 });
 

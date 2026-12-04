@@ -282,13 +282,6 @@ a.tab:hover {
   color: var(--text-secondary);
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-12);
-  font-size: var(--font-size-14);
-}
-
 .hint {
   margin: 0;
   font-size: var(--font-size-12);

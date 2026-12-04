@@ -48,6 +48,7 @@ export interface TargetSummary {
   week: { total: number; done: number };
   missed: number;
   todayHouseholds: { total: number; done: number }; // 오늘 탭 집(보호자) 수 · 모두 처리한 집 수 (#440)
+  weekHouseholds: { total: number; done: number }; // 이번 주 탭 집 수 · 모두 처리한 집 수 (대시보드, #446)
 }
 
 export function getTargets(tab: TargetListTab, page: number, filter: TargetFilter = {}): Promise<PageData<TargetLine>> {

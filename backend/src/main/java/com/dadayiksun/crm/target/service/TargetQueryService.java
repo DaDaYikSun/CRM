@@ -36,7 +36,7 @@ public class TargetQueryService {
         this.clock = clock;
     }
 
-    /** 한 페이지 = 보호자 줄 20개 (NFR-PERF-002). 마지막 페이지보다 크면 빈 목록과 total (K16 ⑥) */
+    /** 한 페이지 = 보호자 줄 10개 (NFR-PERF-002). 마지막 페이지보다 크면 빈 목록과 total (K16 ⑥) */
     public PageResponse<TargetLineResponse> list(TargetTab tab, PageQuery page) {
         return list(tab, page, TargetFilter.NONE);
     }
@@ -60,7 +60,7 @@ public class TargetQueryService {
         List<TargetCandidate> today = rowsIn(TargetTab.TODAY, all, day);
         List<TargetCandidate> week = rowsIn(TargetTab.WEEK, all, day);
         return new TargetSummaryResponse(count(today), count(week), pets(rowsIn(TargetTab.MISSED, all, day)),
-                households(today));
+                households(today), households(week));
     }
 
     /** 보호자(집) 단위: 목록 줄 수, 그중 모든 항목에 오늘 결과를 남긴 줄 수 ('처리됨' 줄과 같은 기준, POL-TGT-010) */

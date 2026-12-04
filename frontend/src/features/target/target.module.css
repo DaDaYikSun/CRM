@@ -222,41 +222,7 @@
   color: var(--status-danger-text);
 }
 
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--spacing-6);
-  padding: var(--spacing-12) var(--spacing-16);
-  color: var(--text-muted);
-  font-size: var(--font-size-12);
-}
-
-.pagerSummary {
-  margin-right: auto;
-}
-
 /* [이전] · [다음]: 작은 흰 버튼 모양 (터치 높이 44px, NFR-AVAIL-002) */
-.pageLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-height-md);
-  padding: 0 var(--spacing-12);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-10);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: var(--font-size-13);
-  font-weight: var(--font-medium);
-  text-decoration: none;
-}
-
-.pageLink:hover {
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-}
-
 /* '처리됨' 줄: 초록 바탕, 서버가 목록 맨 아래에 둔다 (CMP-U05 상태, POL-TGT-010) */
 .processed {
   background: var(--status-success-bg);
