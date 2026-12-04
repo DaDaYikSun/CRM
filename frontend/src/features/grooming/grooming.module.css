@@ -309,3 +309,28 @@
   color: var(--status-danger-text);
   font-weight: var(--font-semibold);
 }
+
+/* 미용 예약 시간표 + 고른 예약의 미용 기록 (#573). 넓은 화면은 오른쪽 칸, 좁은 화면은 시간표 아래 */
+.schedule {
+  display: grid;
+  gap: var(--spacing-20);
+  align-items: start;
+}
+
+@media (min-width: 1200px) {
+  .withRecord {
+    grid-template-columns: minmax(0, 1fr) 420px;
+  }
+
+  .record {
+    position: sticky;
+    top: var(--spacing-20);
+  }
+}
+
+.recordHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-8);
+}

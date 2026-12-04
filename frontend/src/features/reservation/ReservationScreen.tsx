@@ -40,8 +40,18 @@ function daySlots(slots: string[], dayLines: ReservationLine[]): string[] {
 /** 예약 없는 날: 정책 4장 표에 없는 빈 상태라 POL-ERR-008 공통 문구 */
 const EMPTY_DAY = "아직 기록이 없습니다.";
 
-export function ReservationScreen({ role }: { role: Role }) {
-  const canWrite = role === "ADMIN" || role === "DESK";
+/**
+ * 미용 모드 (S-11, #573 [제안]): 미용 예약만 보이고(서비스 필터 없음), 예약을 만들거나 바꾸지 않는다.
+ * 예약 칸을 누르면 onPick으로 넘겨 미용 화면이 미용 기록을 연다. reloadKey가 바뀌면 시간표를 다시 부른다 (기록 뒤).
+ */
+export interface GroomingMode {
+  onPick: (line: ReservationLine) => void;
+  reloadKey: number;
+}
+
+export function ReservationScreen({ role, grooming }: { role: Role; grooming?: GroomingMode }) {
+  // 미용 모드에서는 역할과 상관없이 예약을 만들지 않는다 (예약은 S-12에서)
+  const canWrite = !grooming && (role === "ADMIN" || role === "DESK");
   // '확인 필요'(시작 + 30분)가 화면을 그대로 두어도 바뀌게 30초마다 지금 시각을 다시 읽는다 (POL-RSV-010, PR #466 CodeRabbit 리뷰)
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -67,7 +77,7 @@ export function ReservationScreen({ role }: { role: Role }) {
   const vaccineTypes: VaccineTypeOption[] = options.data?.[2] ?? [];
 
   const range = view === "DAY" ? { start: date, end: date } : weekOf(date);
-  const service = filter === "ALL" ? undefined : filter;
+  const service = grooming ? "GROOMING" : filter === "ALL" ? undefined : filter;
   const typeId = filter === "VACCINE" && vaccineTypeId ? Number(vaccineTypeId) : undefined;
   const lines = useQueryWithRetry(
     () =>
@@ -86,7 +96,7 @@ export function ReservationScreen({ role }: { role: Role }) {
           throw error;
         },
       ),
-    [range.start, range.end, service, typeId, reload],
+    [range.start, range.end, service, typeId, reload, grooming?.reloadKey],
   );
   const nowHhmm = nowKstHhmm(now);
   const days = byDay(lines.data ?? []);
@@ -99,7 +109,7 @@ export function ReservationScreen({ role }: { role: Role }) {
   function block(r: ReservationLine) {
     const inactive = r.status !== "BOOKED" && r.status !== "VISITED";
     return (
-      <button key={r.reservationId} type="button" onClick={() => setModal({ kind: "view", line: r })}
+      <button key={r.reservationId} type="button" onClick={() => (grooming ? grooming.onPick(r) : setModal({ kind: "view", line: r }))}
         className={`${styles.block} ${r.serviceType === "GROOMING" ? styles.grooming : styles.vaccine} ${inactive ? styles.inactive : ""}`}>
         <span className={styles.blockTime}>{r.startTime}~{r.endTime}</span>
         <span>{blockLabel(r)}</span>
@@ -115,26 +125,39 @@ export function ReservationScreen({ role }: { role: Role }) {
   return (
     <div className={styles.screen}>
       <div className={styles.head}>
-        <h1 className={styles.title}>예약관리</h1>
+        <h1 className={styles.title}>{grooming ? "미용" : "예약관리"}</h1>
         {canWrite && settings && (
           <Button onClick={() => setModal({ kind: "create", date })}>예약 만들기</Button>
         )}
       </div>
-      <PageGuide screen={canWrite ? "S-12" : "S-12-GROOMER"} />
+      <PageGuide screen={grooming ? "S-11" : canWrite ? "S-12" : "S-12-GROOMER"} />
 
       <div className={styles.toolbar}>
         <div className={styles.dateNav}>
-          <Button variant="secondary" size="sm" onClick={() => setDate(addDays(date, -step))}>이전</Button>
-          <Button variant="secondary" size="sm" onClick={() => setDate(today)}>오늘</Button>
-          <Button variant="secondary" size="sm" onClick={() => setDate(addDays(date, step))}>다음</Button>
+          {grooming ? (
+            // 미용 화면은 오늘 기준 어제 · 오늘 · 내일로 바로 간다 (#573)
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(today, -1))}>어제</Button>
+              <Button variant="secondary" size="sm" onClick={() => setDate(today)}>오늘</Button>
+              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(today, 1))}>내일</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(date, -step))}>이전</Button>
+              <Button variant="secondary" size="sm" onClick={() => setDate(today)}>오늘</Button>
+              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(date, step))}>다음</Button>
+            </>
+          )}
           <TextField label="날짜" type="date" value={date} onChange={(d) => d && setDate(d)} />
         </div>
         <SegmentedControl<View> label="보기" options={[{ value: "DAY", label: "일간" }, { value: "WEEK", label: "주간" }]}
           value={view} onChange={setView} />
-        <SegmentedControl<ServiceFilter> label="서비스"
-          options={[{ value: "ALL", label: "전체" }, { value: "VACCINE", label: "접종" }, { value: "GROOMING", label: "미용" }]}
-          value={filter} onChange={setFilter} />
-        {filter === "VACCINE" && (
+        {!grooming && (
+          <SegmentedControl<ServiceFilter> label="서비스"
+            options={[{ value: "ALL", label: "전체" }, { value: "VACCINE", label: "접종" }, { value: "GROOMING", label: "미용" }]}
+            value={filter} onChange={setFilter} />
+        )}
+        {!grooming && filter === "VACCINE" && (
           <Select label="접종 종류" options={[{ value: "", label: "전체" }, ...vaccineTypes.map((t) => ({ value: String(t.vaccineTypeId), label: t.name }))]}
             value={vaccineTypeId} onChange={setVaccineTypeId} />
         )}
