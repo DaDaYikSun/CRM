@@ -17,7 +17,7 @@ import type { Role } from "@/types/common";
 import { GROOMING_COPY, intervalBasisLabel } from "./groomingRules";
 import styles from "./grooming.module.css";
 
-// S-11 '선택한 아이' (SCR-S11-02, 누른 줄 아래에 펼침 #535): 이름 · 설명, 보호자 주의 태그, 다음 미용 예정 · 개인 주기와 계산 근거,
+// S-11 '선택한 아이' (SCR-S11-02, 목록 오른쪽 누른 줄 높이에 펼침 #535): 이름 · 설명, 보호자 주의 태그, 다음 미용 예정 · 개인 주기와 계산 근거,
 // 접종 상태(보기만), 미용 이력, [미용 기록] → S-09. 미용사는 접종을 기록하지 못한다 (POL-ACC-011, 서버도 403).
 // 아이 이름 → S-07 (SCR-S11-07 [제안]). 미용 이력은 타임라인의 미용 줄 첫 쪽 (미용사도 읽을 수 있음).
 export function GroomingPanel({ petId, role, onSaved }: { petId: number; role: Role; onSaved: (message: string) => void }) {

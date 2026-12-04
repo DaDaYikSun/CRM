@@ -1,4 +1,4 @@
-/* S-11 미용 (#155). 모양은 디자인 캔버스 Grooming (#394). 선택한 아이는 누른 줄 바로 아래에 펼친다 (#535) */
+/* S-11 미용 (#155). 모양은 디자인 캔버스 Grooming (#394). 선택한 아이는 목록 오른쪽에 누른 줄 높이에서 펼친다. 좁은 화면은 줄 아래 (#535) */
 .listCol {
   min-width: 0;
 }
@@ -172,7 +172,20 @@
   font-size: var(--font-size-13);
 }
 
-/* 펼친 칸 자리. 줄 아래에서는 줄과 같은 테두리 안에 들고, 찾기로 줄이 걸러졌을 때는 목록 위에 혼자 테두리를 두른다 */
+/* 넓은 화면: 목록 | 선택한 아이 두 칸. 선택한 아이는 누른 줄 높이에서 시작한다 (#535) */
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 480px);
+  gap: var(--spacing-12);
+  align-items: start;
+}
+
+.side .expand {
+  margin: 0;
+}
+
+/* 펼친 칸 자리. 넓은 화면은 오른쪽 칸에 같은 테두리로, 좁은 화면은 줄과 같은 테두리 안 줄 아래에 든다.
+   찾기로 줄이 걸러졌을 때는 목록 위에 혼자 테두리를 두른다 */
 .expand {
   margin-bottom: var(--spacing-8);
   border: 2px solid var(--peri-200);

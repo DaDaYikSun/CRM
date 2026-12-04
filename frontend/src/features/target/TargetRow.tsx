@@ -47,7 +47,7 @@ export function TargetRow({ line, today, selected, panelId, onClick }: TargetRow
   // 줄 선택 버튼과 펼치기 버튼을 형제로 둔다 (버튼 안에 버튼을 넣지 않음, PR #196 CodeRabbit 리뷰).
   // 버튼 안에는 phrasing 요소만 둘 수 있어 보호자 · 아이 칸은 span으로 쓴다.
   return (
-    <div className={`${styles.row} ${processed ? styles.processed : ""} ${selected ? styles.selected : ""}`}>
+    <div id={`target-row-${line.guardianId}`} className={`${styles.row} ${processed ? styles.processed : ""} ${selected ? styles.selected : ""}`}>
       <button
         type="button"
         className={styles.rowMain}

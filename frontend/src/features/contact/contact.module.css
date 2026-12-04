@@ -1,10 +1,22 @@
-/* S-04 연락 패널. 칸 모양은 팀 디자인 캔버스 Targets 패널 (#394), 자리는 누른 줄 바로 아래 (#535) */
+/* S-04 연락 패널. 칸 모양은 팀 디자인 캔버스 Targets 패널 (#394).
+   자리는 목록 카드 안 오른쪽 칸, 누른 줄 높이에서 시작한다. 좁은 화면은 누른 줄 바로 아래 (#535) */
 
-/* 줄 아래 펼침 자리: 고른 줄의 왼쪽 파란 줄을 이어 그어 그 줄의 상세로 보이게 한다. 그림자 · 둥근 모서리 없음 */
+/* 넓은 화면: 같은 카드 안을 목록 | 패널 두 칸으로. 별도 카드 · 그림자 없음 */
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+  align-items: start;
+}
+
+/* 펼친 자리: 고른 줄의 파란 줄과 맞닿는 왼쪽 파란 선으로 그 줄의 상세로 보이게 한다. 그림자 · 둥근 모서리 없음 */
 .expand {
   background: var(--bg-surface);
   box-shadow: inset 3px 0 0 var(--action-primary);
   border-bottom: 1px solid var(--border-default);
+}
+
+.side .expand {
+  border-top: 1px solid var(--border-default);
 }
 
 .panel {
@@ -254,33 +266,4 @@
 .reservation legend {
   padding: 0 var(--spacing-4);
   font-weight: var(--font-bold);
-}
-
-/* 넓은 화면: 왼쪽에 보호자 정보 · 지난 연락, 오른쪽에 결과 입력. 목록 너비를 그대로 쓴다.
-   위 칸 · 지난 연락의 기본 선을 덮어야 해서 파일 맨 끝에 둔다 */
-@media (min-width: 1025px) {
-  .panel {
-    display: grid;
-    grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "top form"
-      "history form";
-    align-items: start;
-  }
-
-  .top {
-    grid-area: top;
-    border-bottom: 0;
-  }
-
-  .form {
-    grid-area: form;
-    border-left: 1px solid var(--bg-subtle);
-  }
-
-  .history {
-    grid-area: history;
-    border-top: 0;
-  }
 }
