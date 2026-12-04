@@ -45,3 +45,18 @@ it("새 쪽을 부르는 동안(total 모름)에도 포커스를 잃지 않고, 
   rerender(<Pagination page={4} total={70} size={10} onChange={() => {}} />);
   expect(document.activeElement).toBe(screen.getByLabelText("4쪽, 지금 쪽"));
 });
+
+it("기다리는 동안 포커스를 밖으로 옮겼으면 숫자가 와도 빼앗지 않는다 (PR #601 리뷰)", async () => {
+  const pager = (total: number | null, page: number) => (
+    <>
+      <input aria-label="밖" />
+      <Pagination page={page} total={total} size={10} onChange={() => {}} />
+    </>
+  );
+  const { rerender } = render(pager(70, 5));
+  await userEvent.click(screen.getByRole("button", { name: "4쪽" }));
+  rerender(pager(null, 4));
+  await userEvent.click(screen.getByLabelText("밖"));
+  rerender(pager(70, 4));
+  expect(document.activeElement).toBe(screen.getByLabelText("밖"));
+});

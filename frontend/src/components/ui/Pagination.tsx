@@ -117,6 +117,10 @@ export function Pagination({ page, total, size, onChange, href, disabled, summar
       onClick={(e) => {
         if ((e.target as Element).closest("a[href], button:not(:disabled)")) moved.current = true;
       }}
+      // 기다리는 동안 사용자가 포커스를 밖으로 옮기면 옮기기 예약을 취소한다. 버튼이 사라져 빠진 경우(relatedTarget 없음)는 그대로 (PR #601 리뷰)
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) moved.current = false;
+      }}
     >
       <span className={styles.summary}>{summary}</span>
       <span className={styles.controls}>{controls}</span>
