@@ -19,12 +19,12 @@ public class JdbcContactResponseQuery implements ContactResponseQuery {
     public Counts counts(long guardianId) {
         return jdbc.queryForObject("""
                 SELECT COUNT(*) AS called, COALESCE(SUM(t.got), 0) AS answered
-                  FROM (SELECT MAX(result NOT IN ('NO_ANSWER', 'WRONG_NUMBER')) AS got,
-                               MAX(result = 'NO_ANSWER') AS no_answer
+                  FROM (SELECT MAX(result <> 'NO_ANSWER') AS got,
+                               MAX(result <> 'WRONG_NUMBER') AS counted
                           FROM contact_log
                          WHERE guardian_id = :id AND method = 'PHONE' AND result IS NOT NULL
                          GROUP BY contact_group_id) t
-                 WHERE t.got = 1 OR t.no_answer = 1
+                 WHERE t.counted = 1
                 """, Map.of("id", guardianId), (rs, i) -> new Counts(rs.getLong("called"), rs.getLong("answered")));
     }
 }

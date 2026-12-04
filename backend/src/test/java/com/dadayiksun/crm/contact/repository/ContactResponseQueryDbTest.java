@@ -45,6 +45,24 @@ class ContactResponseQueryDbTest extends RealDbTest {
     }
 
     @Test
+    void 안_받음과_번호_오류가_섞인_묶음은_받음으로_센다() {
+        // 정책 2-5 6번 '받음 먼저' [제안, 류다연 결정 2026-12-04]
+        long desk = staff("데스크다");
+        long guardian = guardian(desk, "OK");
+        long schedule = groomingSchedule(pet(guardian, "콩이", desk), LocalDate.of(2026, 12, 1));
+
+        long noAnswer = phoneContact(schedule, "NO_ANSWER", AT, desk);
+        long wrong = phoneContact(schedule, "WRONG_NUMBER", AT, desk);
+        jdbc.update("UPDATE contact_log SET contact_group_id = (SELECT contact_group_id FROM (SELECT contact_group_id "
+                + "FROM contact_log WHERE contact_log_id = ?) x) WHERE contact_log_id = ?", noAnswer, wrong);
+
+        var counts = query.counts(guardian);
+
+        assertThat(counts.called()).isEqualTo(1);
+        assertThat(counts.answered()).isEqualTo(1);
+    }
+
+    @Test
     void 연락이_없으면_0_0() {
         long desk = staff("데스크나");
         var counts = query.counts(guardian(desk, "OK"));

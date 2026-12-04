@@ -23,7 +23,7 @@ import com.dadayiksun.crm.customer.dto.PetDetail;
  *   <li>한 아이는 한 줄: 오늘 미용을 기록했으면 그 줄만 (기록 뒤 생긴 다음 주기 줄은 뺀다)</li>
  *   <li>누락 판정된 미용 주기도 넣고 {@code missed}로 알린다 (API 설계 7장 6번 [제안], 화면 '누락' 배지)</li>
  * </ul>
- * 한 페이지 20개, 마지막보다 큰 페이지는 빈 목록과 total (K16 ⑥).
+ * 한 페이지 10개, 마지막보다 큰 페이지는 빈 목록과 total (K16 ⑥).
  */
 @Component
 public class GroomingListAssembler {

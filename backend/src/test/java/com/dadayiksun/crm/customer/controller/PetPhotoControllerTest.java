@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -80,6 +81,20 @@ class PetPhotoControllerTest {
 
         verify(photos, never()).upload(anyLong(), any());
         verify(photos, never()).read(anyLong());
+    }
+
+    @Test
+    void 데스크와_관리자는_사진만_지우고_미용사는_403() throws Exception {
+        for (Role role : new Role[] {Role.DESK, Role.ADMIN}) {
+            mvc.perform(delete("/api/pets/12/photo").session(AuthTestSupport.session(role)).cookie(csrf)
+                    .header("X-XSRF-TOKEN", csrf.getValue()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.photoUrl").value(org.hamcrest.Matchers.nullValue()));
+        }
+        mvc.perform(delete("/api/pets/12/photo").session(AuthTestSupport.session(Role.GROOMER)).cookie(csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue()))
+                .andExpect(status().isForbidden());
+        verify(photos, org.mockito.Mockito.times(2)).delete(12L);
     }
 
     @Test

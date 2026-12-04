@@ -7,9 +7,8 @@ package com.dadayiksun.crm.contact.repository;
 public interface ContactResponseQuery {
 
     /**
-     * 묶음 안에 '전화 안 받음'도 '번호 오류'도 아닌 결과가 하나라도 있으면 받음, 아니면서 '전화 안 받음'이 있으면 안 받음.
-     * 번호 오류뿐인 묶음은 센 연락에서 뺀다. 정책 2-5 6번(안 받음 · 번호 오류가 섞인 묶음)은 미정이라, 지금은 번호 오류만 빼고
-     * 안 받음으로 센다. 정책 담당이 정하면 {@link JdbcContactResponseQuery}의 SQL 한 곳만 고친다 (PR #530 리뷰).
+     * 묶음 안에 '전화 안 받음'이 아닌 결과가 하나라도 있으면 받음, 아니면 안 받음. 번호 오류뿐인 묶음은 센 연락에서 뺀다.
+     * 안 받음 · 번호 오류가 섞인 묶음은 '받음 먼저'로 받음이다 (정책 2-5 6번 [제안, 류다연 결정 2026-12-04], PR #530 리뷰).
      */
     Counts counts(long guardianId);
 

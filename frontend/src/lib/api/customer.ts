@@ -192,6 +192,11 @@ export function uploadPetPhoto(petId: number, file: File, options: SaveOptions):
   return api.post(`/api/pets/${petId}/photo`, form, options);
 }
 
+/** 사진만 지우기 (POL-REG-007 [제안], FR-CUS-012, #333). 파일도 지워 되돌릴 수 없다. 사진이 없어도 성공 */
+export function deletePetPhoto(petId: number): Promise<{ photoUrl: null }> {
+  return api.delete(`/api/pets/${petId}/photo`);
+}
+
 /** 관리자만 (서버가 막는다, POL-END-004) */
 export function revertRainbow(petId: number, options: SaveOptions): Promise<{ releasedPetIds: number[] }> {
   return api.post(`/api/pets/${petId}/rainbow-revert`, undefined, options);

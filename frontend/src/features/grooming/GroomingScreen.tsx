@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
@@ -27,6 +27,8 @@ const BADGE_TONE: Record<NonNullable<GroomingBadge>, "brand" | "warning" | "dang
   done: "success",
 };
 
+const PANEL_ID = "grooming-panel";
+
 /** 1 이상 정수만. 1.5 · abc · 0이면 1쪽 (서버는 400, PR #237 리뷰) */
 function parsePage(raw: string | null): number {
   const n = Number(raw);
@@ -39,7 +41,8 @@ function parseTab(raw: string | null): GroomingTab {
 
 // S-11 미용 (FR-VIS-002, 화면 설계 SCR-S11, #155). 미용사의 로그인 뒤 첫 화면이고 데스크 · 관리자도 연다 (POL-ACC-007 · 011).
 // 오늘 · 이번 주 기준과 정렬은 서버가 한국 시간으로 정한다 (연락 대상과 같음). 오늘 미용한 아이는 '미용 완료'로 목록 아래에 남는다.
-// 줄을 누르면 오른쪽에 선택한 아이. 처음에는 첫 아이를 고른다 (SCR-S11-03). 기록하면 목록 · 탭 숫자를 다시 부른다.
+// 줄을 누르면 목록 오른쪽에 그 줄 높이에서 선택한 아이가 펼쳐진다. 좁은 화면은 줄 바로 아래 (#535). 펼친 줄을 다시 누르면 닫는다.
+// 처음에는 첫 아이를 고른다 (SCR-S11-03). 기록하면 목록 · 탭 숫자를 다시 부른다.
 // '아이 찾기'는 지금 보이는 쪽 안에서 아이 이름 · 보호자 이름 · 번호 뒤 4자리로 거른다. 병원 전체 검색은 위쪽 검색창(S-05).
 export function GroomingScreen({ role }: { role: Role }) {
   const params = useSearchParams();
@@ -51,6 +54,7 @@ export function GroomingScreen({ role }: { role: Role }) {
   const [attempt, setAttempt] = useState(0);
   const [reload, setReload] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  const autoPicked = useRef(false); // 이 탭 · 쪽에서 첫 아이를 이미 골랐는지 (SCR-S11-03)
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -64,6 +68,7 @@ export function GroomingScreen({ role }: { role: Role }) {
   useEffect(() => {
     setData(null);
     setSelected(null);
+    autoPicked.current = false;
   }, [tab, page]);
 
   useEffect(() => {
@@ -76,7 +81,11 @@ export function GroomingScreen({ role }: { role: Role }) {
         setData(list);
         setCounts((c) => ({ ...c, [tab]: list.total }));
         // 처음에는 첫 아이를 고른다. 고른 아이가 이 쪽에 없으면 그대로 둔다 (기록 뒤 '미용 완료'로 남아 있음)
-        setSelected((s) => s ?? list.items[0]?.petId ?? null);
+        // 탭 · 쪽마다 한 번만 고른다. 사용자가 닫은 뒤 기록 · 다시 시도로 다시 읽어도 다시 열지 않는다 (PR #536 리뷰)
+        if (!autoPicked.current) {
+          autoPicked.current = true;
+          setSelected((s) => s ?? list.items[0]?.petId ?? null);
+        }
       })
       .catch((e: unknown) => {
         if (stale) return;
@@ -127,9 +136,17 @@ export function GroomingScreen({ role }: { role: Role }) {
   const rows = data ? filterLines(data.items, query) : [];
   const from = hasRows ? (data.page - 1) * data.size + 1 : 0;
   const to = hasRows ? from + data.items.length - 1 : 0;
+  const rowsFound = rows.length;
+  const selIdx = rows.findIndex((l) => l.petId === selected);
+  // key: 아이가 바뀌면 새로 만들어 이전 아이의 값 · 늦게 끝난 조회가 섞이지 않게 한다
+  const panel = selected !== null && (
+    <div id={PANEL_ID} className={styles.expand}>
+      <GroomingPanel key={selected} petId={selected} role={role} onSaved={onSaved} />
+    </div>
+  );
 
   return (
-    <div className={selected !== null ? styles.split : undefined}>
+    <div>
       <section className={styles.listCol} aria-label={GROOMING_COPY.listTitle}>
         <h1 ref={heading} tabIndex={-1}>
           {GROOMING_COPY.title}
@@ -159,33 +176,51 @@ export function GroomingScreen({ role }: { role: Role }) {
                 hint="아이 이름 · 보호자 이름 · 번호 뒤 4자리" />
             </div>
             <p className={styles.sortNote}>예정일이 오래 지난 순 · 오늘 미용한 아이는 아래</p>
-            <ul className={styles.list}>
-              {rows.map((line) => {
-                const badge = groomingBadge(line, today);
-                return (
-                  <li key={line.petId}>
-                    <button
-                      type="button"
-                      className={`${styles.row} ${line.groomedToday ? styles.done : ""}`}
-                      aria-pressed={selected === line.petId}
-                      onClick={() => setSelected(line.petId)}
-                    >
-                      <span className={styles.avatar} aria-hidden="true" />
-                      <span className={styles.rowMain}>
-                        <strong className={styles.rowName}>{line.petName}</strong>
-                        <span className={`${styles.meta} ${styles.rowMeta}`}>
-                          {line.breedName} · {line.coatTypeName} · {ageLabel(line.birthDate, today)} · {line.guardianName} ({line.phoneLast4})
-                        </span>
-                      </span>
-                      {line.dueDate && <span className={styles.due}>{line.dueDate}</span>}
-                      {resTimes.has(line.petId) && <Badge tone="brand">{TODAY_RESERVATION_COPY.badge(resTimes.get(line.petId)!)}</Badge>}
-                      {badge && <Badge tone={BADGE_TONE[badge]}>{GROOMING_COPY.badge[badge]}</Badge>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
           </>
+        )}
+        {/* 줄과 선택한 아이를 한 판에 그린다. 선택한 아이는 늘 이 판의 마지막 자식이라 자리가 바뀌어도 새로 만들어지지 않는다
+            (PR #536 리뷰). 넓은 화면: 오른쪽 칸에서 고른 줄 높이부터. 좁은 화면: 고른 줄 바로 아래.
+            고른 아이가 목록에 없으면(찾기로 걸러짐 · 빈 목록) 맨 위 */}
+        {(rowsFound > 0 || panel) && (
+          <ul
+            className={`${styles.list} ${selIdx >= 0 ? styles.attached : ""}`}
+            style={{ "--rows": rowsFound } as CSSProperties}
+          >
+            {rows.map((line, i) => {
+              const badge = groomingBadge(line, today);
+              const open = selected === line.petId;
+              return (
+                <li key={line.petId} style={{ gridRow: i + 1, order: i * 2 }}>
+                  <button
+                    type="button"
+                    className={`${styles.row} ${line.groomedToday ? styles.done : ""}`}
+                    aria-expanded={open}
+                    aria-controls={open ? PANEL_ID : undefined}
+                    onClick={() => setSelected(open ? null : line.petId)}
+                  >
+                    <span className={styles.avatar} aria-hidden="true" />
+                    <span className={styles.rowMain}>
+                      <strong className={styles.rowName}>{line.petName}</strong>
+                      <span className={`${styles.meta} ${styles.rowMeta}`}>
+                        {line.breedName} · {line.coatTypeName} · {ageLabel(line.birthDate, today)} · {line.guardianName} ({line.phoneLast4})
+                      </span>
+                    </span>
+                    {line.dueDate && <span className={styles.due}>{line.dueDate}</span>}
+                    {resTimes.has(line.petId) && <Badge tone="brand">{TODAY_RESERVATION_COPY.badge(resTimes.get(line.petId)!)}</Badge>}
+                    {badge && <Badge tone={BADGE_TONE[badge]}>{GROOMING_COPY.badge[badge]}</Badge>}
+                  </button>
+                </li>
+              );
+            })}
+            {panel && (
+              <li
+                className={styles.slot}
+                style={selIdx >= 0 ? { gridRow: "1 / -1", order: selIdx * 2 + 1 } : { order: -1 }}
+              >
+                {panel}
+              </li>
+            )}
+          </ul>
         )}
         {data && data.total > 0 && (
           <nav className={styles.pager} aria-label="페이지">
@@ -199,8 +234,6 @@ export function GroomingScreen({ role }: { role: Role }) {
           </nav>
         )}
       </section>
-      {/* key: 아이가 바뀌면 새로 만들어 이전 아이의 값 · 늦게 끝난 조회가 섞이지 않게 한다 */}
-      {selected !== null && <GroomingPanel key={selected} petId={selected} role={role} onSaved={onSaved} />}
       {toast && <Toast message={toast} onClose={closeToast} />}
     </div>
   );

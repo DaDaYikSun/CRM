@@ -27,7 +27,8 @@
   grid-template-areas:
     "period period today"
     "main main today"
-    "distribution result method";
+    "distribution result method"
+    "reservation reservation reservation";
   gap: var(--spacing-16);
   align-items: start;
 }
@@ -46,7 +47,7 @@
 @media (max-width: 1100px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "today" "period" "main" "distribution" "result" "method";
+    grid-template-areas: "today" "period" "main" "distribution" "result" "method" "reservation";
   }
 }
 
@@ -395,16 +396,6 @@
   margin: var(--spacing-12) 0 0;
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-8);
-  margin-top: var(--spacing-12);
-  color: var(--text-secondary);
-  font-size: var(--font-size-13);
-}
-
 /* 기간 선택 (FR-DASH-005, #176) */
 .periodPicker {
   display: flex;
@@ -499,6 +490,14 @@
 .areaDistribution { grid-area: distribution; }
 .areaResult { grid-area: result; }
 .areaMethod { grid-area: method; }
+.areaReservation { grid-area: reservation; } /* #438 예약 지표 */
+
+/* 가운데 카드 3개는 내용 길이와 상관없이 같은 줄 높이로 (#541). 폭은 격자 1fr 세 칸이라 이미 같다 */
+.areaDistribution,
+.areaResult,
+.areaMethod {
+  align-self: stretch;
+}
 
 /* 카드 사이 간격은 격자 gap이 맡는다 */
 .periodBar {
@@ -632,6 +631,12 @@
   line-height: 1.35;
   text-align: center;
   word-break: keep-all;
+}
+
+/* 이번 주 카드의 집 단위 진행 한 줄 (#446) */
+.note {
+  font-size: var(--font-size-12);
+  opacity: 0.8;
 }
 
 /* 고객 그룹 (#332): 그룹 세 개를 한 줄로 */

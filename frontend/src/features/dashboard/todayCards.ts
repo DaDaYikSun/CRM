@@ -9,6 +9,8 @@ export interface TodayCard {
   linkLabel: string;
   /** 처리한 비율 0~1. 카드 진행 막대 모양에만 쓴다 (디자인 캔버스, #394). 누락 카드는 막대가 없다 */
   progress: number | null;
+  /** 숫자 아래 한 줄. 이번 주 카드의 집 단위 진행 (FR-DASH-009, #446, 정책 4-4 [제안]) */
+  note: string | null;
 }
 
 /** 카드 순서와 이름 (로딩 중에도 이름은 보인다) */
@@ -29,6 +31,7 @@ export function todayCards(s: TargetSummary): TodayCard[] {
       value: `${s.today.total}마리 중 ${s.today.done}마리 처리`,
       linkLabel: "오늘 탭 열기",
       progress: doneRatio(s.today),
+      note: null,
     },
     {
       tab: "week",
@@ -36,8 +39,9 @@ export function todayCards(s: TargetSummary): TodayCard[] {
       value: `${s.week.total}마리 중 ${s.week.done}마리 처리`,
       linkLabel: "이번 주 탭 열기",
       progress: doneRatio(s.week),
+      note: `이번 주 대상 ${s.weekHouseholds.total}집 중 ${s.weekHouseholds.done}집 처리`,
     },
-    { tab: "missed", label: CARD_LABEL.missed, value: `${s.missed}마리`, linkLabel: "누락 탭 열기", progress: null },
+    { tab: "missed", label: CARD_LABEL.missed, value: `${s.missed}마리`, linkLabel: "누락 탭 열기", progress: null, note: null },
   ];
 }
 

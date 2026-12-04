@@ -1,17 +1,53 @@
-/* S-04 연락 패널. 모양은 팀 디자인 캔버스 Targets 오른쪽 패널 (#394) */
+/* S-04 연락 패널. 칸 모양은 팀 디자인 캔버스 Targets 패널 (#394).
+   자리는 목록 카드 안 오른쪽 칸, 목록 맨 위에서 시작해 스크롤해도 보인다 (#560). 좁은 화면은 누른 줄 바로 아래 (#535) */
+
+/* 줄 + 패널 판 (S-03 page.tsx). 기본(좁은 화면)은 한 줄로 쌓고 order로 패널을 고른 줄 바로 아래 · 목록 위에 둔다 */
+.board > * {
+  min-width: 0;
+}
+
+/* 넓은 화면 · 고른 줄이 목록에 있을 때: 같은 카드 안을 목록 | 패널 두 칸으로 나눈다. 별도 카드 · 그림자 없음.
+   패널은 첫 grid 줄부터 끝까지 걸치고 위쪽 막대 아래에 붙는다 (#560). 마지막 1fr 줄이 패널이 더 길 때 남는 높이를 받아 위 줄들은 늘어나지 않는다 */
+@media (min-width: 1025px) {
+  .attached {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+    grid-template-rows: repeat(var(--rows), auto) 1fr;
+  }
+
+  .attached > * {
+    grid-column: 1;
+  }
+
+  /* 고른 줄이 지금 목록에 없어 맨 위에 펼칠 때(다른 탭 · 다음 쪽 · 찾기로 걸러짐)도 위쪽 막대 아래에 붙고 안에서 스크롤한다 (PR #562 리뷰) */
+  .slot {
+    position: sticky;
+    top: var(--topbar-height);
+    max-height: calc(100vh - var(--topbar-height));
+    overflow-y: auto;
+  }
+
+  .attached > .slot {
+    grid-column: 2;
+    align-self: start;
+  }
+
+  .attached .expand {
+    border-top: 1px solid var(--border-default);
+  }
+}
+
+/* 펼친 자리: 고른 줄의 파란 줄과 맞닿는 왼쪽 파란 선으로 그 줄의 상세로 보이게 한다. 그림자 · 둥근 모서리 없음 */
+.expand {
+  background: var(--bg-surface);
+  box-shadow: inset 3px 0 0 var(--action-primary);
+  border-bottom: 1px solid var(--border-default);
+}
 
 .panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--bg-surface);
-  border-radius: var(--radius-18);
-  box-shadow: var(--shadow-card);
-  align-self: flex-start;
-  position: sticky;
-  top: var(--spacing-16);
-  max-height: calc(100vh - var(--topbar-height) - var(--spacing-32));
-  overflow-y: auto;
 }
 
 /* 위 칸: 보호자 이름 · 번호 · 태그 · 안내 */
@@ -239,25 +275,6 @@
 .pager {
   display: flex;
   gap: var(--spacing-8);
-}
-
-/* 목록 + 패널 (S-03에 패널을 끼움) */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
-  gap: var(--spacing-20);
-  align-items: start;
-}
-
-@media (max-width: 1024px) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .panel {
-    position: static;
-    max-height: none;
-  }
 }
 
 /* '예약함' 아래 예약 칸 (#434, POL-RSV-011). 항목 카드와 같은 테두리로 묶는다 */

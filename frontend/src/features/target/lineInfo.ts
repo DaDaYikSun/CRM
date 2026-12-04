@@ -21,18 +21,12 @@ export function processedDetail(p: NonNullable<TargetLine["processedToday"]>): s
   return [p.result ? RESULT_LABEL[p.result] : null, who || null].filter(Boolean).join(" · ");
 }
 
-/** 목록 아래 '1–20 / N가구 · 20개씩' (SCR-S03-02). 마지막보다 큰 쪽은 받은 줄이 없어 범위만 빼고 전체 수는 남긴다 (K16 ⑥, #326) */
+/** 목록 아래 '1–10 / N가구 · 10개씩' (SCR-S03-02). 마지막보다 큰 쪽은 받은 줄이 없어 범위만 빼고 전체 수는 남긴다 (K16 ⑥, #326) */
 export function pagerSummary(data: PageData<unknown>): string {
   const total = `${data.total}가구 · ${data.size}개씩`;
   if (data.items.length === 0) return total;
   const from = (data.page - 1) * data.size + 1;
   return `${from}–${from + data.items.length - 1} / ${total}`;
-}
-
-/** [이전]이 갈 쪽. 조회가 실패해 data가 없어도 요청한 쪽이 2 이상이면 남기고, 마지막보다 큰 쪽이면 마지막 쪽으로 (#326) */
-export function prevPage(page: number, data: PageData<unknown> | null): number | null {
-  if (page <= 1) return null;
-  return data ? Math.max(1, Math.min(page - 1, Math.ceil(data.total / data.size))) : page - 1;
 }
 
 /** S-03 화면 문구 (정책 4-4). {일수}는 화면이 채운다 */

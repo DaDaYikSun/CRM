@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TextField } from "@/components/ui/TextField";
-import { getMetrics, getTrends, type Metrics } from "@/lib/api/dashboard";
+import { getMetrics, getReservationMetrics, getTrends, type Metrics } from "@/lib/api/dashboard";
 import { loadFailure, type Failure } from "@/lib/api/failure";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { METRICS_COPY, hasContacts, methodRows, resultRows, revisitCards, type ConversionRow } from "./metrics";
+import { reservationCells } from "./reservationMetrics";
 import { DistributionBars, TrendChart } from "./TrendSection";
 import { hasTrendData } from "./trendChart";
 import {
@@ -123,6 +124,9 @@ export function MetricsSection() {
   // 추이 · 분포는 큰 카드와 가운데 카드가 같이 쓴다. 한 번만 부른다 (#185 API)
   const trends = useQueryWithRetry(() => getTrends(period.from, period.to), [period.from, period.to]);
 
+  // 예약 지표 (#438): 같은 기간으로 센다
+  const reservation = useQueryWithRetry(() => getReservationMetrics(period.from, period.to), [period.from, period.to]);
+
   useEffect(() => {
     let stale = false;
     setMetrics(null);
@@ -184,6 +188,12 @@ export function MetricsSection() {
     return null;
   }
   const trendFallback = trendState();
+  const metricsLoading = metrics === null && error === null;
+  const cardSkeleton = (
+    <div aria-hidden="true">
+      <span className={styles.skeleton} />
+    </div>
+  );
 
   return (
     <>
@@ -270,30 +280,66 @@ export function MetricsSection() {
         {trendFallback ?? (trends.data && <DistributionBars data={trends.data} />)}
       </Card>
 
-      {metrics && (
-        <>
-          <Card id="result-heading" title="연락 결과별 재방문 전환" area={styles.areaResult}>
-            {hasContacts(metrics) ? (
-              <>
-                <ResultBars rows={resultRows(metrics)} />
-                <p className={styles.note}>{METRICS_COPY.resultNote}</p>
-              </>
-            ) : (
-              <p className={styles.empty}>{METRICS_COPY.empty}</p>
-            )}
-          </Card>
-          <Card id="method-heading" title="연락 방법별 전환" area={styles.areaMethod}>
-            {hasContacts(metrics) ? (
-              <>
-                <MethodBoxes rows={methodRows(metrics)} />
-                <p className={styles.note}>{METRICS_COPY.methodNote}</p>
-              </>
-            ) : (
-              <p className={styles.empty}>{METRICS_COPY.empty}</p>
-            )}
-          </Card>
-        </>
-      )}
+      {/* 지표를 불러오는 중에도 두 카드 자리를 남겨 가운데 세 카드 크기를 맞춘다 (#541).
+          불러오는 중에는 스켈레톤, 실패하면 비워 둔다 (실패 안내 · [다시 시도]는 큰 카드가 한다, PR #552 리뷰) */}
+      <Card id="result-heading" title="연락 결과별 재방문 전환" area={styles.areaResult} busy={metricsLoading}>
+        {metricsLoading && cardSkeleton}
+        {metrics &&
+          (hasContacts(metrics) ? (
+            <>
+              <ResultBars rows={resultRows(metrics)} />
+              <p className={styles.note}>{METRICS_COPY.resultNote}</p>
+            </>
+          ) : (
+            <p className={styles.empty}>{METRICS_COPY.empty}</p>
+          ))}
+      </Card>
+      <Card id="method-heading" title="연락 방법별 전환" area={styles.areaMethod} busy={metricsLoading}>
+        {metricsLoading && cardSkeleton}
+        {metrics &&
+          (hasContacts(metrics) ? (
+            <>
+              <MethodBoxes rows={methodRows(metrics)} />
+              <p className={styles.note}>{METRICS_COPY.methodNote}</p>
+            </>
+          ) : (
+            <p className={styles.empty}>{METRICS_COPY.empty}</p>
+          ))}
+      </Card>
+
+      <Card id="reservation-heading" title="예약 지표" area={styles.areaReservation} busy={reservation.loading}>
+        {reservation.failure && !reservation.data ? (
+          <ErrorState
+            message={reservation.failure.message}
+            onRetry={reservation.failure.retry ? reservation.retry : undefined}
+            retrying={reservation.loading}
+          />
+        ) : !reservation.data || reservation.loading ? (
+          // 기간을 바꾸면 훅이 옛 기간 값을 들고 있으므로, 다시 읽는 동안은 숫자 대신 스켈레톤 (PR #529 리뷰)
+          <>
+            <div className={styles.metricGrid}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className={styles.metricCell} aria-hidden="true">
+                  <span className={styles.skeleton} />
+                </div>
+              ))}
+            </div>
+            <p className={styles.status} role="status">
+              {LOADING}
+            </p>
+          </>
+        ) : (
+          <div className={styles.metricGrid}>
+            {reservationCells(reservation.data).map((c) => (
+              <div key={c.label} className={styles.metricCell}>
+                <span className={styles.metricLabel}>{c.label}</span>
+                <strong className={styles.metricValue}>{c.value ?? "-"}</strong>
+                <span className={styles.detail}>{c.detail}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </>
   );
 }
