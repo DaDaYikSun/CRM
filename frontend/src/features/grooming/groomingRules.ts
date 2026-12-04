@@ -4,11 +4,6 @@ import type { GroomingLine, GroomingTab } from "@/lib/api/grooming";
 export const GROOMING_COPY = {
   title: "미용",
   listTitle: "미용 예정 목록",
-  /** 정책 4-2 빈 목록 */
-  empty: {
-    today: "오늘 미용 예정인 아이가 없습니다. 이번 주 탭을 확인해 주세요.",
-    week: "이번 주 미용 예정인 아이가 없습니다.",
-  } satisfies Record<GroomingTab, string>,
   /** 정책 4-4 S-11 미용 기록 안내 */
   recordNote: "기록하면 다음 미용 예정일을 다시 계산합니다.",
   /** 정책 4-2 상태 배지 */
