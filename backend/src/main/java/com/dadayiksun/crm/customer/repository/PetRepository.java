@@ -26,6 +26,11 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     @Query("select p.guardianId from Pet p where p.petId = :petId")
     Optional<Long> findGuardianId(@Param("petId") Long petId);
 
+    /** 아이 한 마리를 잠그고 읽는다. 사진 바꾸기 · 지우기가 겹쳐도 커밋된 사진 이름을 차례로 보게 한다 (PR #531 리뷰) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Pet p where p.petId = :petId")
+    Optional<Pet> findLockedById(@Param("petId") Long petId);
+
     /** 같은 집 아이를 잠그고 읽는다. 같은 집의 되돌리기를 한 번에 하나씩 처리해 '남은 아이' 판단이 어긋나지 않게 한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Pet p where p.guardianId = :guardianId order by p.petId")
