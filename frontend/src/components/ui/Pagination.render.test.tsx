@@ -1,0 +1,25 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { Pagination } from "./Pagination";
+
+afterEach(cleanup);
+
+it("맨 앞 · 번호 5개 · 맨 뒤, 지금 쪽은 aria-current (#599)", async () => {
+  const onChange = vi.fn();
+  render(<Pagination page={5} total={70} size={10} onChange={onChange} />);
+  expect(screen.getByLabelText("5쪽, 지금 쪽").getAttribute("aria-current")).toBe("page");
+  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["맨 앞", "3", "4", "6", "7", "맨 뒤"]);
+  await userEvent.click(screen.getByRole("button", { name: "3쪽" }));
+  await userEvent.click(screen.getByRole("button", { name: "맨 앞 쪽" }));
+  await userEvent.click(screen.getByRole("button", { name: "맨 뒤 쪽" }));
+  expect(onChange.mock.calls).toEqual([[3], [1], [7]]);
+});
+
+it("첫 쪽이면 맨 앞, 마지막 쪽이면 맨 뒤를 누를 수 없다. 주소 화면은 링크로 간다", () => {
+  render(<Pagination page={1} total={25} size={10} href={(p) => `/x?page=${p}`} />);
+  expect(screen.getByLabelText("맨 앞 쪽").getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("link", { name: "3쪽" }).getAttribute("href")).toBe("/x?page=3");
+  expect(screen.getByRole("link", { name: "맨 뒤 쪽" }).getAttribute("href")).toBe("/x?page=3");
+});

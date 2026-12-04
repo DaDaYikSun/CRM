@@ -1,9 +1,8 @@
-/* 목록 쪽 넘기기 (#549) */
+/* 목록 쪽 넘기기 (#549). 버튼 묶음은 늘 가운데, 요약은 왼쪽 (#599) */
 .pager {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
   gap: var(--spacing-8);
   padding: var(--spacing-12) var(--spacing-16);
   color: var(--text-secondary);
@@ -11,12 +10,42 @@
 }
 
 .summary {
-  margin-right: auto;
+  justify-self: start;
   color: var(--text-muted);
   font-size: var(--font-size-12);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-4);
+}
+
+/* 쪽 번호는 한 자리여도 같은 너비로 */
+.num,
+.numWrap > * {
+  min-width: 36px;
+  justify-content: center;
+}
+
+.numWrap {
+  display: contents;
 }
 
 .off {
   opacity: 0.4;
   pointer-events: none;
+}
+
+/* 좁은 화면: 요약을 위 줄로 올리고 버튼은 아래 가운데 */
+@media (max-width: 1023px) {
+  .pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary {
+    justify-self: center;
+  }
 }
