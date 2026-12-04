@@ -17,7 +17,7 @@ import type { Role } from "@/types/common";
 import { GROOMING_COPY, intervalBasisLabel } from "./groomingRules";
 import styles from "./grooming.module.css";
 
-// S-11 오른쪽 '선택한 아이' (SCR-S11-02): 이름 · 설명, 보호자 주의 태그, 다음 미용 예정 · 개인 주기와 계산 근거,
+// S-11 '선택한 아이' (SCR-S11-02, 목록 오른쪽 누른 줄 높이에 펼침 #535): 이름 · 설명, 보호자 주의 태그, 다음 미용 예정 · 개인 주기와 계산 근거,
 // 접종 상태(보기만), 미용 이력, [미용 기록] → S-09. 미용사는 접종을 기록하지 못한다 (POL-ACC-011, 서버도 403).
 // 아이 이름 → S-07 (SCR-S11-07 [제안]). 미용 이력은 타임라인의 미용 줄 첫 쪽 (미용사도 읽을 수 있음).
 export function GroomingPanel({ petId, role, onSaved }: { petId: number; role: Role; onSaved: (message: string) => void }) {
@@ -89,61 +89,63 @@ export function GroomingPanel({ petId, role, onSaved }: { petId: number; role: R
         </div>
       )}
 
-      <section className={styles.section} aria-label="다음 미용 예정">
-        <h3 className={styles.sectionTitle}>다음 미용 예정</h3>
-        {grooming.length === 0 && <p className={styles.meta}>-</p>}
-        {grooming.map((s) => {
-          const badge = scheduleBadge(s.missed, s.dueDate, today);
-          return (
-            <div key={s.scheduleId} className={styles.line}>
-              <span className={badge === "missed" ? styles.missedDate : undefined}>{s.dueDate}</span>
-              {badge === "missed" && <Badge tone="danger">{PET_COPY.missed}</Badge>}
-              {badge === "late" && <Badge tone="warning">{PET_COPY.late}</Badge>}
-            </div>
-          );
-        })}
-        {pet.groomInterval && (
-          <p className={styles.meta}>
-            개인 미용 주기 {pet.groomInterval.days}일 · {intervalBasisLabel(pet.groomInterval.basis)}
-          </p>
-        )}
-      </section>
+      <div className={styles.sections}>
+        <section className={styles.section} aria-label="다음 미용 예정">
+          <h3 className={styles.sectionTitle}>다음 미용 예정</h3>
+          {grooming.length === 0 && <p className={styles.meta}>-</p>}
+          {grooming.map((s) => {
+            const badge = scheduleBadge(s.missed, s.dueDate, today);
+            return (
+              <div key={s.scheduleId} className={styles.line}>
+                <span className={badge === "missed" ? styles.missedDate : undefined}>{s.dueDate}</span>
+                {badge === "missed" && <Badge tone="danger">{PET_COPY.missed}</Badge>}
+                {badge === "late" && <Badge tone="warning">{PET_COPY.late}</Badge>}
+              </div>
+            );
+          })}
+          {pet.groomInterval && (
+            <p className={styles.meta}>
+              개인 미용 주기 {pet.groomInterval.days}일 · {intervalBasisLabel(pet.groomInterval.basis)}
+            </p>
+          )}
+        </section>
 
-      <section className={styles.section} aria-label="접종 상태">
-        <h3 className={styles.sectionTitle}>접종 상태 (보기만)</h3>
-        {vaccines.length === 0 && <p className={styles.meta}>-</p>}
-        {vaccines.map((s) => {
-          const badge = scheduleBadge(s.missed, s.dueDate, today);
-          return (
-            <div key={s.scheduleId} className={styles.line}>
-              <span>{s.vaccineType?.name ?? "접종"}</span>
-              <span className={badge === "missed" ? styles.missedDate : undefined}>{s.dueDate}</span>
-              {badge === "missed" && <Badge tone="danger">{PET_COPY.missed}</Badge>}
-              {badge === "late" && <Badge tone="warning">{PET_COPY.late}</Badge>}
-            </div>
-          );
-        })}
-      </section>
+        <section className={styles.section} aria-label="접종 상태">
+          <h3 className={styles.sectionTitle}>접종 상태 (보기만)</h3>
+          {vaccines.length === 0 && <p className={styles.meta}>-</p>}
+          {vaccines.map((s) => {
+            const badge = scheduleBadge(s.missed, s.dueDate, today);
+            return (
+              <div key={s.scheduleId} className={styles.line}>
+                <span>{s.vaccineType?.name ?? "접종"}</span>
+                <span className={badge === "missed" ? styles.missedDate : undefined}>{s.dueDate}</span>
+                {badge === "missed" && <Badge tone="danger">{PET_COPY.missed}</Badge>}
+                {badge === "late" && <Badge tone="warning">{PET_COPY.late}</Badge>}
+              </div>
+            );
+          })}
+        </section>
 
-      <section className={styles.section} aria-label="미용 이력">
-        <h3 className={styles.sectionTitle}>미용 이력</h3>
-        {history.length === 0 && <p className={styles.meta}>-</p>}
-        {history.length > 0 && (
-          <ul className={styles.history}>
-            {history.map((l) => (
-              <li key={l.id} className={styles.historyRow}>
-                <span>
-                  {l.date} · {l.summary}
-                </span>
-                {l.memo && <span className={styles.meta}>{l.memo}</span>}
-                <span className={styles.meta}>
-                  {l.staffName} · {recordedTime(l.recordedAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section className={styles.section} aria-label="미용 이력">
+          <h3 className={styles.sectionTitle}>미용 이력</h3>
+          {history.length === 0 && <p className={styles.meta}>-</p>}
+          {history.length > 0 && (
+            <ul className={styles.history}>
+              {history.map((l) => (
+                <li key={l.id} className={styles.historyRow}>
+                  <span>
+                    {l.date} · {l.summary}
+                  </span>
+                  {l.memo && <span className={styles.meta}>{l.memo}</span>}
+                  <span className={styles.meta}>
+                    {l.staffName} · {recordedTime(l.recordedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
       {/* 무지개다리 아이는 기록 버튼이 없다 (SCR-S09-03, POL-END-002) */}
       {!rainbow && (
