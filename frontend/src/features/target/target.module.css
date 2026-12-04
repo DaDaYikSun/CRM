@@ -16,7 +16,7 @@
   background: var(--bg-surface);
   border-radius: var(--radius-18);
   box-shadow: var(--shadow-card);
-  overflow: hidden;
+  overflow: clip; /* hidden이면 안의 연락 패널 sticky가 멈춘다 (#560) */
 }
 
 .tabs {

@@ -235,7 +235,7 @@ export function GroomingScreen({ role }: { role: Role }) {
             {panel && (
               <li
                 className={styles.slot}
-                style={selIdx >= 0 ? { gridRow: `${selIdx + 1} / -1`, order: selIdx * 2 + 1 } : { order: -1 }}
+                style={selIdx >= 0 ? { gridRow: "1 / -1", order: selIdx * 2 + 1 } : { order: -1 }}
               >
                 {panel}
               </li>
