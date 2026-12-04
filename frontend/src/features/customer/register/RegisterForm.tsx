@@ -297,12 +297,15 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
               maxLength={30}
             />
             {/* 동물 종류 (#414). 바꾸면 그 종류 품종만 보이므로 고른 품종을 비운다 */}
-            <SegmentedControl<Species>
-              label="동물 종류"
-              options={(Object.keys(SPECIES_LABEL) as Species[]).map((s) => ({ value: s, label: SPECIES_LABEL[s] }))}
-              value={form.species}
-              onChange={selectSpecies}
-            />
+            {/* 아이 이름 칸과 같은 높이 · 사각 표시 (#578). 공용 SegmentedControl 모양은 그대로 두고 이 화면에서만 맞춘다 */}
+            <div className={styles.species}>
+              <SegmentedControl<Species>
+                label="동물 종류"
+                options={(Object.keys(SPECIES_LABEL) as Species[]).map((s) => ({ value: s, label: SPECIES_LABEL[s] }))}
+                value={form.species}
+                onChange={selectSpecies}
+              />
+            </div>
             {form.species === "OTHER" && (
               <TextField
                 label={REQUIRED_LABELS.speciesOther}
