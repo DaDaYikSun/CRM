@@ -511,3 +511,20 @@
   display: inline-flex;
   gap: var(--spacing-4);
 }
+
+/* 주간 카드의 상태 글자 (방문함 · 취소 · 노쇼 · 확인 필요, PR #609 리뷰) */
+.blockMark {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-weight: var(--font-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blockMarkWarn {
+  padding: 0 var(--spacing-4);
+  border-radius: var(--radius-6);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}

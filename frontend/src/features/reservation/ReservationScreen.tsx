@@ -129,21 +129,25 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
   } = {}) {
     const inactive = r.status !== "BOOKED" && r.status !== "VISITED";
     const brief = !!place;
+    // 주간 카드는 좁아 배지 대신 상태 글자 한 줄만 (확인 필요가 먼저, POL-RSV-010 · CMP-R02, PR #609 리뷰)
+    const needsCheck = needsNoShowCheck(r, today, nowHhmm);
+    const mark = needsCheck ? NEEDS_CHECK_LABEL : r.status !== "BOOKED" ? STATUS_LABEL[r.status] : null;
     const badges = (
       <span className={styles.blockBadges}>
         {r.status !== "BOOKED" && <Badge tone="neutral">{STATUS_LABEL[r.status]}</Badge>}
-        {needsNoShowCheck(r, today, nowHhmm) && <Badge tone="warning">{NEEDS_CHECK_LABEL}</Badge>}
+        {needsCheck && <Badge tone="warning">{NEEDS_CHECK_LABEL}</Badge>}
       </span>
     );
     return (
       <button key={r.reservationId} type="button" style={place && { top: px(place.top), height: px(place.height) }}
-        title={`${r.startTime}~${r.endTime} ${blockLabel(r)}`} disabled={!!grooming && inactive}
+        title={`${r.startTime}~${r.endTime} ${blockLabel(r)}${mark ? ` · ${mark}` : ""}`} disabled={!!grooming && inactive}
         onClick={() => (grooming ? grooming.onPick(r) : setModal({ kind: "view", line: r }))}
         className={`${styles.block} ${place ? styles.placed : listed ? styles.listed : ""} ${row ? styles.shortRow : ""} ${grouped ? styles.grouped : ""} ${r.serviceType === "GROOMING" ? styles.grooming : styles.vaccine} ${inactive ? styles.inactive : ""}`}>
         <span className={styles.blockTime}>{r.startTime}~{r.endTime}</span>
         <span className={styles.blockLabel}>{blockLabel(r)}</span>
         {r.serviceType === "GROOMING" && !row && !brief && <span className={styles.blockSub}>{r.groomer?.name ?? "미정"}</span>}
         {!brief && badges}
+        {brief && mark && <span className={`${styles.blockMark} ${needsCheck ? styles.blockMarkWarn : ""}`}>{mark}</span>}
       </button>
     );
   }
