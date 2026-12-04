@@ -37,7 +37,7 @@ import contactStyles from "@/features/contact/contact.module.css";
 // 저장하면 목록 · 탭 숫자를 다시 부른다.
 // 패널에 저장하지 않은 입력이 있으면 다른 보호자 줄 · [닫기] · 링크에 나가기 경고 (FR-COM-003, #243).
 // 줄 클릭은 링크가 아니라 훅이 자동으로 못 잡으므로 confirmLeave로 감싼다.
-// 처리됨 탭 · 서비스 · 누락 기간 거르기 · 오늘 진행 · 저장 뒤 다음 보호자는 FR-TGT-005 (#440). 거르기는 ?service= · ?period= 로 남긴다.
+// 완료됨 탭 · 서비스 · 누락 기간 거르기 · 오늘 진행 · 저장 뒤 다음 보호자는 FR-TGT-005 (#440). 거르기는 ?service= · ?period= 로 남긴다.
 type Tab = TargetListTab | "all";
 type Service = NonNullable<TargetFilter["service"]> | "all";
 type Period = NonNullable<TargetFilter["period"]> | "all";
@@ -59,7 +59,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "today", label: "오늘" },
   { value: "week", label: "이번 주(월~일)" },
   { value: "missed", label: "누락" },
-  { value: "done", label: "처리됨" },
+  { value: "done", label: "완료됨" },
 ];
 
 function parseTab(raw: string | null): Tab {
