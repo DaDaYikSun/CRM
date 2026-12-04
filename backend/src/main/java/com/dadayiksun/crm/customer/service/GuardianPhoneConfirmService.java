@@ -30,7 +30,7 @@ public class GuardianPhoneConfirmService {
     /** 없는 보호자면 404. 확인한 날(오늘)을 돌려준다 */
     @Transactional
     public LocalDate confirm(long guardianId) {
-        Guardian g = guardians.findById(guardianId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        Guardian g = guardians.findLockedById(guardianId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         LocalDate today = clock.today();
         g.confirmPhone(today);
         return today;
