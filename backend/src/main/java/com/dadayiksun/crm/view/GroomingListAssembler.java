@@ -10,7 +10,11 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
-import com.dadayiksun.crm.common.response.PageResponse;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import com.dadayiksun.crm.common.error.ApiException;
+import com.dadayiksun.crm.common.error.ErrorCode;
+import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.common.web.PageQuery;
 import com.dadayiksun.crm.customer.dto.PetDetail;
@@ -24,6 +28,8 @@ import com.dadayiksun.crm.customer.dto.PetDetail;
  *   <li>누락 판정된 미용 주기도 넣고 {@code missed}로 알린다 (API 설계 7장 6번 [제안], 화면 '누락' 배지)</li>
  * </ul>
  * 한 페이지 20개, 마지막보다 큰 페이지는 빈 목록과 total (K16 ⑥).
+ * 이번 주 탭은 요일 탭으로 나눠 본다 (#542 [제안]): {@code day}로 하루만 거르고, {@code dayCounts}로 월~일 숫자를 준다.
+ * 아이가 보일 날은 예정일이 이번 주 월요일 이후면 그 날, 아니면(예정 지남 · 누락 · 예정일 없는 오늘 미용) 오늘이다 (류다연 결정 2026-12-04).
  */
 @Component
 public class GroomingListAssembler {
@@ -41,16 +47,68 @@ public class GroomingListAssembler {
         this.clock = clock;
     }
 
-    public PageResponse<Line> assemble(GroomingTab tab, PageQuery page) {
+    public GroomingPage assemble(GroomingTab tab, PageQuery page) {
+        return assemble(tab, page, null);
+    }
+
+    public GroomingPage assemble(GroomingTab tab, PageQuery page, String dayRaw) {
         LocalDate today = clock.today();
         // 이번 주 일요일도 같은 today에서 구한다: 시계를 두 번 읽으면 일요일 자정에 다음 주로 넘어갈 수 있다 (PR #237 리뷰)
-        LocalDate dueUntil = tab == GroomingTab.TODAY ? today : today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate dueUntil = tab == GroomingTab.TODAY ? today : monday.plusDays(6);
+        LocalDate day = parseDay(dayRaw, tab, monday);
         List<Line> lines = lines(query.find(dueUntil, today));
+
+        Map<LocalDate, Long> dayCounts = null;
+        if (tab == GroomingTab.WEEK) {
+            dayCounts = new LinkedHashMap<>();
+            for (int i = 0; i < 7; i++) {
+                dayCounts.put(monday.plusDays(i), 0L);
+            }
+            for (Line l : lines) {
+                dayCounts.merge(shownOn(l, monday, today), 1L, Long::sum);
+            }
+        }
+        if (day != null) {
+            lines = lines.stream().filter(l -> shownOn(l, monday, today).equals(day)).toList();
+        }
         long total = lines.size();
         List<Line> items = page.isBeyond(total)
                 ? List.of()
                 : lines.subList((int) page.offset(), (int) Math.min(total, page.offset() + page.limit()));
-        return PageResponse.of(items, page, total);
+        return new GroomingPage(items, page.page(), page.size(), total, dayCounts);
+    }
+
+    /** 요일 탭에서 이 아이가 보일 날: 예정일이 이번 주 월요일 이후면 그 날, 아니면 오늘 (#542 [제안]) */
+    static LocalDate shownOn(Line l, LocalDate monday, LocalDate today) {
+        return l.dueDate() != null && !l.dueDate().isBefore(monday) ? l.dueDate() : today;
+    }
+
+    /** {@code day}는 이번 주 탭에서만, 이번 주(월~일) 안의 날짜만 받는다. 아니면 400 (API 설계 3-5) */
+    private static LocalDate parseDay(String raw, GroomingTab tab, LocalDate monday) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        LocalDate day;
+        try {
+            day = LocalDate.parse(raw.trim());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw invalidDay();
+        }
+        if (tab != GroomingTab.WEEK || day.isBefore(monday) || day.isAfter(monday.plusDays(6))) {
+            throw invalidDay();
+        }
+        return day;
+    }
+
+    private static ApiException invalidDay() {
+        String message = ErrorCode.VALIDATION_FALLBACK_MESSAGE;
+        return new ApiException(ErrorCode.VALIDATION_FAILED, message, List.of(new ErrorResponse.FieldError("day", message)));
+    }
+
+    /** 공통 목록 모양 {@code items · page · size · total}에 이번 주 탭만 {@code dayCounts}(월~일 날짜별 아이 수)를 더한다 */
+    public record GroomingPage(List<Line> items, int page, int size, long total,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Map<LocalDate, Long> dayCounts) {
     }
 
     static List<Line> lines(List<GroomingRow> rows) {

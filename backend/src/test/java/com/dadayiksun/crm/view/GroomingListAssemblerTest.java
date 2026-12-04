@@ -1,6 +1,7 @@
 package com.dadayiksun.crm.view;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -10,7 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.dadayiksun.crm.common.response.PageResponse;
+import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.common.web.PageQuery;
 
@@ -89,13 +90,47 @@ class GroomingListAssemblerTest {
         }
         GroomingListAssembler a = new GroomingListAssembler((dueUntil, today) -> rows, CLOCK);
 
-        PageResponse<GroomingListAssembler.Line> p1 = a.assemble(GroomingTab.TODAY, PageQuery.parse("1"));
-        PageResponse<GroomingListAssembler.Line> p2 = a.assemble(GroomingTab.TODAY, PageQuery.parse("2"));
-        PageResponse<GroomingListAssembler.Line> p3 = a.assemble(GroomingTab.TODAY, PageQuery.parse("3"));
+        GroomingListAssembler.GroomingPage p1 = a.assemble(GroomingTab.TODAY, PageQuery.parse("1"));
+        GroomingListAssembler.GroomingPage p2 = a.assemble(GroomingTab.TODAY, PageQuery.parse("2"));
+        GroomingListAssembler.GroomingPage p3 = a.assemble(GroomingTab.TODAY, PageQuery.parse("3"));
 
         assertThat(p1.items()).hasSize(20);
         assertThat(p2.items()).hasSize(1);
         assertThat(p3.items()).isEmpty();
         assertThat(p3.total()).isEqualTo(21);
+    }
+
+    @Test
+    void 이번_주_탭은_월부터_일까지_날짜별_수를_주고_지난_예정과_예정일_없는_오늘_미용은_오늘에_센다() {
+        // 오늘 11-25(수), 이번 주 월요일 11-23. #542 [제안]: 월요일 전 예정은 오늘 요일 탭
+        GroomingListAssembler a = new GroomingListAssembler((dueUntil, today) -> List.of(
+                due(1, "2026-11-10"), due(2, "2026-11-23"), due(3, "2026-11-27"), due(4, "2026-11-25"),
+                groomed(5, null, null), groomed(6, 206L, "2026-11-27")), CLOCK);
+
+        GroomingListAssembler.GroomingPage week = a.assemble(GroomingTab.WEEK, PageQuery.parse(null));
+
+        assertThat(week.dayCounts()).containsExactly(
+                java.util.Map.entry(LocalDate.of(2026, 11, 23), 1L), java.util.Map.entry(LocalDate.of(2026, 11, 24), 0L),
+                java.util.Map.entry(LocalDate.of(2026, 11, 25), 3L), java.util.Map.entry(LocalDate.of(2026, 11, 26), 0L),
+                java.util.Map.entry(LocalDate.of(2026, 11, 27), 2L), java.util.Map.entry(LocalDate.of(2026, 11, 28), 0L),
+                java.util.Map.entry(LocalDate.of(2026, 11, 29), 0L));
+        assertThat(week.total()).isEqualTo(6);
+
+        GroomingListAssembler.GroomingPage wed = a.assemble(GroomingTab.WEEK, PageQuery.parse(null), "2026-11-25");
+        assertThat(wed.items()).extracting(GroomingListAssembler.Line::petId).containsExactly(1L, 4L, 5L);
+        assertThat(wed.total()).isEqualTo(3);
+        assertThat(wed.dayCounts().get(LocalDate.of(2026, 11, 27))).isEqualTo(2L); // 요일을 골라도 숫자는 그대로
+
+        assertThat(a.assemble(GroomingTab.TODAY, PageQuery.parse(null)).dayCounts()).isNull();
+    }
+
+    @Test
+    void 요일은_이번_주_탭에서_이번_주_날짜만_받는다() {
+        GroomingListAssembler a = new GroomingListAssembler((dueUntil, today) -> List.of(), CLOCK);
+        for (String[] bad : new String[][] {{"week", "2026-11-22"}, {"week", "2026-11-30"}, {"week", "11/25"}, {"today", "2026-11-25"}}) {
+            assertThatThrownBy(() -> a.assemble(GroomingTab.parse(bad[0]), PageQuery.parse(null), bad[1]))
+                    .isInstanceOf(ApiException.class);
+        }
+        assertThat(a.assemble(GroomingTab.WEEK, PageQuery.parse(null), " ").total()).isZero();
     }
 }

@@ -59,6 +59,22 @@ class GroomingControllerTest {
     }
 
     @Test
+    void 이번_주_탭은_요일별_수를_주고_day로_하루만_거른다() throws Exception {
+        // 오늘 11-25(수). 예정일 11-20은 이번 주 월요일(11-23) 전이라 오늘 요일 탭에 센다 (#542 [제안])
+        mvc.perform(get("/api/grooming").param("tab", "week"))
+                .andExpect(jsonPath("$.data.dayCounts['2026-11-25']").value(1))
+                .andExpect(jsonPath("$.data.dayCounts['2026-11-23']").value(0));
+        mvc.perform(get("/api/grooming").param("tab", "week").param("day", "2026-11-26"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/api/grooming").param("tab", "today"))
+                .andExpect(jsonPath("$.data.dayCounts").doesNotExist());
+        mvc.perform(get("/api/grooming").param("tab", "today").param("day", "2026-11-25"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
     void 탭이_없으면_오늘_탭() throws Exception {
         mvc.perform(get("/api/grooming")).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
     }

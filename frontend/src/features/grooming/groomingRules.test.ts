@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GroomingLine } from "@/lib/api/grooming";
-import { filterLines, groomingBadge, intervalBasisLabel } from "./groomingRules";
+import { dayTabLabel, filterLines, groomingBadge, intervalBasisLabel } from "./groomingRules";
 
 const TODAY = "2026-11-25";
 
@@ -47,5 +47,13 @@ describe("intervalBasisLabel (POL-CYC-002 · 003)", () => {
   it("중앙값 / 기본 간격", () => {
     expect(intervalBasisLabel("MEDIAN")).toBe("최근 미용 간격의 중앙값");
     expect(intervalBasisLabel("DEFAULT")).toBe("털 유형 기본 간격");
+  });
+});
+
+describe("dayTabLabel (#542 요일 탭)", () => {
+  it("요일과 월/일", () => {
+    expect(dayTabLabel("2026-11-23")).toBe("월 11/23");
+    expect(dayTabLabel("2026-11-29")).toBe("일 11/29");
+    expect(dayTabLabel("2026-12-04")).toBe("금 12/4");
   });
 });

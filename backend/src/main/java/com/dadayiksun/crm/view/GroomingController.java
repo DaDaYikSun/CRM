@@ -6,7 +6,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.dadayiksun.crm.common.response.ApiResponse;
-import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.web.PageQuery;
 
 /**
@@ -25,8 +24,8 @@ public class GroomingController {
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<GroomingListAssembler.Line>> list(@RequestParam(required = false) String tab,
-            @RequestParam(required = false) String page) {
-        return ApiResponse.of(assembler.assemble(GroomingTab.parse(tab), PageQuery.parse(page)));
+    public ApiResponse<GroomingListAssembler.GroomingPage> list(@RequestParam(required = false) String tab,
+            @RequestParam(required = false) String page, @RequestParam(required = false) String day) {
+        return ApiResponse.of(assembler.assemble(GroomingTab.parse(tab), PageQuery.parse(page), day));
     }
 }

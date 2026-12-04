@@ -24,6 +24,10 @@ export interface GroomingLine {
   groomedToday: boolean;
 }
 
-export function getGrooming(tab: GroomingTab, page = 1): Promise<PageData<GroomingLine>> {
-  return api.get<PageData<GroomingLine>>(`/api/grooming?tab=${tab}&page=${page}`);
+/** 이번 주 탭만 dayCounts: 월~일 'YYYY-MM-DD' → 그날 보일 아이 수 (#542 [제안]) */
+export type GroomingPage = PageData<GroomingLine> & { dayCounts?: Record<string, number> };
+
+/** day는 이번 주 탭의 요일 탭 ('YYYY-MM-DD'). 서버가 그날 보일 아이만 거른다 (#542) */
+export function getGrooming(tab: GroomingTab, page = 1, day?: string): Promise<GroomingPage> {
+  return api.get<GroomingPage>(`/api/grooming?tab=${tab}&page=${page}${day ? `&day=${day}` : ""}`);
 }
