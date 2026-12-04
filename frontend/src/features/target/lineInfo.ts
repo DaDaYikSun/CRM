@@ -15,7 +15,7 @@ export function tagText(tag: string, contactTimeNote: string | null): string {
   return tag === "CONTACT_TIME" && contactTimeNote ? `${label}: ${contactTimeNote}` : label;
 }
 
-/** '처리됨' 줄 뒤에 붙일 '결과 · 직원 시간' (SCR-S03-02 '처리됨 · 결과 · 직원'). 없는 값은 뺀다 */
+/** '완료됨' 줄 뒤에 붙일 '결과 · 직원 시간' (SCR-S03-02 '완료됨 · 결과 · 직원'). 없는 값은 뺀다 */
 export function processedDetail(p: NonNullable<TargetLine["processedToday"]>): string {
   const who = [p.staffName, p.time].filter(Boolean).join(" ");
   return [p.result ? RESULT_LABEL[p.result] : null, who || null].filter(Boolean).join(" · ");
@@ -46,8 +46,8 @@ export function missedGuide(missThresholdDays: number): string {
 
 /** 목록 편의 문구 (FR-TGT-005, #440, 정책 4-2 · 4-4 [제안]) */
 export const TARGET_LIST_COPY = {
-  emptyDone: "오늘 처리한 보호자가 없습니다.",
-  todayProgress: (h: { total: number; done: number }) => `오늘 ${h.total}집 중 ${h.done}집 처리`,
+  emptyDone: "오늘 완료한 보호자가 없습니다.",
+  todayProgress: (h: { total: number; done: number }) => `오늘 ${h.total}집 중 ${h.done}집 완료`,
   openNext: (name: string) => `다음 보호자 열기: ${name}`,
 } as const;
 
