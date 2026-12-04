@@ -103,3 +103,22 @@
   align-items: center;
   gap: var(--spacing-12);
 }
+
+/* S-08 동물 종류 (#578): 옆 아이 이름 입력칸과 같은 높이 · 모서리, 고른 항목은 사각 표시 */
+.species {
+  align-self: end;
+}
+
+.species [role="radiogroup"] {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height-md); /* 입력칸 높이. 공용 기본(바깥 여백 + 40px 버튼)은 48px라 맞춤 */
+  padding: var(--spacing-2);
+}
+
+.species [role="radio"] {
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-6);
+}
