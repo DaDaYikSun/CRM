@@ -40,6 +40,7 @@ public class RainbowHoldSettingService {
         if (days == null || days <= 0 || days > MAX_DAYS) {
             throw new ApiException(ErrorCode.RULE_VALUE_INVALID);
         }
+        settings.lockForUpdate(SettingKey.RAINBOW_HOLD_DAYS); // 동시 저장에서도 이력의 이전 값이 실제 직전 값이게 (#570)
         if (changeLog.log("SETTING", SettingKey.RAINBOW_HOLD_DAYS,
                 Map.of("value", rainbowHoldDays()), Map.of("value", days))) {
             settings.updateInt(SettingKey.RAINBOW_HOLD_DAYS, days, changeLog.currentStaffId());
