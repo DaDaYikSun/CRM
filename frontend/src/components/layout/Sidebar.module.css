@@ -20,7 +20,9 @@
   align-items: center;
   gap: var(--spacing-8);
   position: relative;
-  min-height: calc(var(--topbar-height) + 1px); /* 위쪽 바는 높이 64px + 아래 선 1px */
+  /* 위쪽 바 실제 높이에 맞춘다: 안쪽 여백 10 + 검색창 44 + 10 = 64px(--topbar-height) + 아래 선 1px.
+     검색창 높이나 위쪽 바 여백(TopBar.module.css)이 바뀌면 이 값도 같이 바꾼다 (PR #588 리뷰) */
+  min-height: calc(var(--topbar-height) + 1px);
   margin: 0 calc(-1 * var(--spacing-16));
   padding: 0 calc(var(--spacing-16) + var(--spacing-12));
   font-size: var(--font-size-19);
@@ -31,6 +33,12 @@
   text-decoration: none;
   /* 로고가 링크일 때 키보드 초점 테두리를 메뉴 링크(.link)와 같은 둥근 모양으로 (PR #418 리뷰) */
   border-radius: var(--radius-10);
+}
+
+/* 로고 줄이 사이드바 왼쪽 · 오른쪽 · 위 끝에 붙어 바깥쪽 초점 테두리(전역 outline-offset 2px)가 잘리므로
+   안쪽으로 그린다 (WCAG 2.4.7, PR #418 · #588 리뷰) */
+.brand:focus-visible {
+  outline-offset: -2px;
 }
 
 /* 가로선은 둥근 모서리에 휘지 않게 따로 곧게 긋는다 */
