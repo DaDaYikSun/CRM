@@ -146,6 +146,17 @@ function Targets() {
       setSelected(guardianId);
     });
 
+  // 탭을 바꾸면 연 패널을 닫는다 (#566): 이전 탭의 보호자가 새 탭 목록 위에 남지 않게. 입력 중이면 탭 링크에서 나가기 확인을 이미 거쳤다
+  const [shownTab, setShownTab] = useState(tab);
+  if (shownTab !== tab) {
+    setShownTab(tab);
+    setSelected(null);
+    setPanelDirty(false);
+    setPanelBusy(false);
+    setNext(null);
+    nextTicket.current++;
+  }
+
   // 탭을 바꾸면 거르기는 서비스만 남긴다 (누락 기간은 누락 탭에서만)
   const href = (t: Tab, p = 1, s: Service = service, per: Period = period) => {
     const q = new URLSearchParams({ tab: t });
