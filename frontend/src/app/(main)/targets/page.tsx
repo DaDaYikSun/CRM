@@ -171,6 +171,10 @@ function Targets() {
     }
   }
 
+  // 서비스 · 누락 기간 바꾸기 (#598). 입력 중이면 나가기 경고(FR-COM-003). 저장 · 문자 보내기 중이면 경고 없이 목록만 바꾸고
+  // 패널은 위 기준으로 남겨 결과 안내가 사라지지 않게 한다 (PR #600 CodeRabbit 리뷰)
+  const changeFilter = (to: string) => (panelBusy ? router.push(to) : confirmLeave(() => router.push(to)));
+
   // 탭을 바꾸면 거르기는 서비스만 남긴다 (누락 기간은 누락 탭에서만)
   const href = (t: Tab, p = 1, s: Service = service, per: Period = period) => {
     const q = new URLSearchParams({ tab: t });
@@ -250,7 +254,7 @@ function Targets() {
               { value: "grooming", label: "미용" },
             ]}
             value={service}
-            onChange={(s) => confirmLeave(() => router.push(href(tab, 1, s)))} // 입력 중이면 나가기 경고 (#598, FR-COM-003)
+            onChange={(s) => changeFilter(href(tab, 1, s))}
           />
           {tab === "missed" && (
             <SegmentedControl<Period>
@@ -261,7 +265,7 @@ function Targets() {
                 { value: "all", label: "전체" },
               ]}
               value={period}
-              onChange={(per) => confirmLeave(() => router.push(href(tab, 1, service, per)))}
+              onChange={(per) => changeFilter(href(tab, 1, service, per))}
             />
           )}
         </div>
