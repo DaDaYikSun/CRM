@@ -247,7 +247,7 @@
 }
 
 /* [이전] · [다음]: 작은 흰 버튼 모양 (터치 높이 44px, NFR-AVAIL-002) */
-/* '처리됨' 줄: 초록 바탕, 서버가 목록 맨 아래에 둔다 (CMP-U05 상태, POL-TGT-010) */
+/* '완료됨' 줄: 초록 바탕, 서버가 목록 맨 아래에 둔다 (CMP-U05 상태, POL-TGT-010) */
 .processed {
   background: var(--status-success-bg);
 }

@@ -4,7 +4,7 @@ import { api } from "./client";
 import type { ContactResult } from "./contact";
 
 export type TargetTab = "today" | "week" | "missed";
-/** 목록에서만 쓰는 '처리됨' 탭까지 (FR-TGT-005, #440). 요약 · 대시보드 카드는 TargetTab 세 개만 */
+/** 목록에서만 쓰는 '완료됨' 탭까지 (FR-TGT-005, #440). 요약 · 대시보드 카드는 TargetTab 세 개만 */
 export type TargetListTab = TargetTab | "done";
 
 /** 목록 거르기 (#440). 탭 숫자는 거르지 않은 값 */
@@ -29,7 +29,7 @@ export interface TargetPet {
   moreItems: TargetItem[]; // 펼치면 보일 나머지 접종
 }
 
-/** 한 줄 = 보호자 한 명. 선호 연락 방법 · 주의 태그 · 다음 연락 예정일 · 처리됨 (FR-TGT-004, #173) */
+/** 한 줄 = 보호자 한 명. 선호 연락 방법 · 주의 태그 · 다음 연락 예정일 · 완료됨 (FR-TGT-004, #173) */
 export interface TargetLine {
   guardianId: number;
   guardianName: string;

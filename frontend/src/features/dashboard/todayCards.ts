@@ -22,13 +22,13 @@ export function doneRatio(p: { total: number; done: number }): number {
   return p.total === 0 ? 0 : Math.min(1, p.done / p.total);
 }
 
-/** 대상이 0이어도 숫자로 보인다 ('0마리 중 0마리 처리', #156 결정) */
+/** 대상이 0이어도 숫자로 보인다 ('0마리 중 0마리 완료', #156 결정 · #592 문구) */
 export function todayCards(s: TargetSummary): TodayCard[] {
   return [
     {
       tab: "today",
       label: CARD_LABEL.today,
-      value: `${s.today.total}마리 중 ${s.today.done}마리 처리`,
+      value: `${s.today.total}마리 중 ${s.today.done}마리 완료`,
       linkLabel: "오늘 탭 열기",
       progress: doneRatio(s.today),
       note: null,
@@ -36,10 +36,10 @@ export function todayCards(s: TargetSummary): TodayCard[] {
     {
       tab: "week",
       label: CARD_LABEL.week,
-      value: `${s.week.total}마리 중 ${s.week.done}마리 처리`,
+      value: `${s.week.total}마리 중 ${s.week.done}마리 완료`,
       linkLabel: "이번 주 탭 열기",
       progress: doneRatio(s.week),
-      note: `이번 주 대상 ${s.weekHouseholds.total}집 중 ${s.weekHouseholds.done}집 처리`,
+      note: `이번 주 대상 ${s.weekHouseholds.total}집 중 ${s.weekHouseholds.done}집 완료`,
     },
     { tab: "missed", label: CARD_LABEL.missed, value: `${s.missed}마리`, linkLabel: "누락 탭 열기", progress: null, note: null },
   ];
