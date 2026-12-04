@@ -155,6 +155,10 @@ export function createClient(
     patch<T>(path: string, body?: unknown, options?: SaveOptions): Promise<T> {
       return send<T>("PATCH", path, body, options);
     },
+    /** 지우기. 저장처럼 자동으로 다시 부르지 않는다 (POL-ERR-002, #333에서 추가) */
+    delete<T>(path: string, options?: SaveOptions): Promise<T> {
+      return send<T>("DELETE", path, undefined, options);
+    },
   };
 }
 
