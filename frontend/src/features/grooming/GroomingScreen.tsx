@@ -13,12 +13,12 @@ import { loadFailure, type Failure } from "@/lib/api/failure";
 import { fetchMe } from "@/lib/api/auth";
 import { getGrooming, type GroomingPage, type GroomingTab } from "@/lib/api/grooming";
 import { getReservations, type ReservationLine } from "@/lib/api/reservation";
-import { todayKst } from "@/lib/utils/date";
+import { thisWeekKst, todayKst } from "@/lib/utils/date";
 import { TODAY_RESERVATION_COPY, countMine, groomingTimes } from "@/features/reservation/todayReservations";
 import { ageLabel } from "@/features/search/age";
 import type { Role } from "@/types/common";
 import { GroomingPanel } from "./GroomingPanel";
-import { GROOMING_COPY, TABS, dayTabLabel, filterLines, groomingBadge, type GroomingBadge } from "./groomingRules";
+import { GROOMING_COPY, TABS, dayTabLabel, parseDay, filterLines, groomingBadge, type GroomingBadge } from "./groomingRules";
 import styles from "./grooming.module.css";
 
 const BADGE_TONE: Record<NonNullable<GroomingBadge>, "brand" | "warning" | "danger" | "success"> = {
@@ -41,10 +41,6 @@ function parseTab(raw: string | null): GroomingTab {
 }
 
 /** 'YYYY-MM-DD' 모양만. 이번 주 밖이면 서버가 400 (#542) */
-function parseDay(raw: string | null): string | null {
-  return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
-}
-
 // S-11 미용 (FR-VIS-002, 화면 설계 SCR-S11, #155). 미용사의 로그인 뒤 첫 화면이고 데스크 · 관리자도 연다 (POL-ACC-007 · 011).
 // 오늘 · 이번 주 기준과 정렬은 서버가 한국 시간으로 정한다 (연락 대상과 같음). 오늘 미용한 아이는 '미용 완료'로 목록 아래에 남는다.
 // 줄을 누르면 목록 오른쪽에 그 줄 높이에서 선택한 아이가 펼쳐진다. 좁은 화면은 줄 바로 아래 (#535). 펼친 줄을 다시 누르면 닫는다.
@@ -57,7 +53,7 @@ export function GroomingScreen({ role }: { role: Role }) {
   const page = parsePage(params.get("page"));
   const today = todayKst();
   // 이번 주 탭은 늘 하루를 고른 채로 부른다. 주소에 없으면 오늘 (#542)
-  const day = tab === "week" ? (parseDay(params.get("day")) ?? today) : null;
+  const day = tab === "week" ? (parseDay(params.get("day"), thisWeekKst()) ?? today) : null;
   const [data, setData] = useState<GroomingPage | null>(null);
   const [counts, setCounts] = useState<Partial<Record<GroomingTab, number>>>({});
   const [error, setError] = useState<Failure | null>(null);

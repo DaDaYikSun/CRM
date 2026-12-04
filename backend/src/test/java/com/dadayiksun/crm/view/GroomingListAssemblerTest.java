@@ -131,6 +131,20 @@ class GroomingListAssemblerTest {
             assertThatThrownBy(() -> a.assemble(GroomingTab.parse(bad[0]), PageQuery.parse(null), bad[1]))
                     .isInstanceOf(ApiException.class);
         }
-        assertThat(a.assemble(GroomingTab.WEEK, PageQuery.parse(null), " ").total()).isZero();
+        for (String blank : new String[] {"", " "}) {
+            assertThatThrownBy(() -> a.assemble(GroomingTab.WEEK, PageQuery.parse(null), blank)).isInstanceOf(ApiException.class);
+        }
+        assertThat(a.assemble(GroomingTab.WEEK, PageQuery.parse(null), null).total()).isZero();
+    }
+
+    @Test
+    void 일요일_뒤_예정을_앞당겨_오늘_미용한_아이는_오늘에_센다() {
+        // 오늘 11-25(수), 이번 주 일요일 11-29. 12-02 예정을 오늘 미용했다
+        GroomingListAssembler a = new GroomingListAssembler((dueUntil, today) -> List.of(groomed(7, 207L, "2026-12-02")), CLOCK);
+
+        GroomingListAssembler.GroomingPage week = a.assemble(GroomingTab.WEEK, PageQuery.parse(null));
+
+        assertThat(week.dayCounts()).hasSize(7).containsEntry(LocalDate.of(2026, 11, 25), 1L);
+        assertThat(a.assemble(GroomingTab.WEEK, PageQuery.parse(null), "2026-11-25").total()).isEqualTo(1);
     }
 }

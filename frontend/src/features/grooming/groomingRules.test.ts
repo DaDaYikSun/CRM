@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GroomingLine } from "@/lib/api/grooming";
-import { dayTabLabel, filterLines, groomingBadge, intervalBasisLabel } from "./groomingRules";
+import { dayTabLabel, filterLines, groomingBadge, intervalBasisLabel, parseDay } from "./groomingRules";
 
 const TODAY = "2026-11-25";
 
@@ -55,5 +55,17 @@ describe("dayTabLabel (#542 요일 탭)", () => {
     expect(dayTabLabel("2026-11-23")).toBe("월 11/23");
     expect(dayTabLabel("2026-11-29")).toBe("일 11/29");
     expect(dayTabLabel("2026-12-04")).toBe("금 12/4");
+  });
+});
+
+describe("parseDay (PR #559 리뷰)", () => {
+  const week = { start: "2026-11-23", end: "2026-11-29" };
+  it("이번 주 안의 날짜만 받고, 지난 주 · 다음 주 · 모양이 다른 값은 null(오늘로)", () => {
+    expect(parseDay("2026-11-23", week)).toBe("2026-11-23");
+    expect(parseDay("2026-11-29", week)).toBe("2026-11-29");
+    expect(parseDay("2026-11-22", week)).toBeNull();
+    expect(parseDay("2026-11-30", week)).toBeNull();
+    expect(parseDay("11/25", week)).toBeNull();
+    expect(parseDay(null, week)).toBeNull();
   });
 });

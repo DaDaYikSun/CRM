@@ -61,3 +61,8 @@ export function filterLines(lines: GroomingLine[], query: string): GroomingLine[
       (digits && l.phoneLast4.includes(q)),
   );
 }
+
+/** 이번 주(월~일) 안의 날짜만. 지난 주 주소가 남아 있으면(새로고침 · 뒤로 가기) 오늘로 둔다. 서버는 400 (PR #559 리뷰) */
+export function parseDay(raw: string | null, week: { start: string; end: string }): string | null {
+  return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw >= week.start && raw <= week.end ? raw : null;
+}

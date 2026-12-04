@@ -29,7 +29,7 @@ import com.dadayiksun.crm.customer.dto.PetDetail;
  * </ul>
  * 한 페이지 10개, 마지막보다 큰 페이지는 빈 목록과 total (K16 ⑥).
  * 이번 주 탭은 요일 탭으로 나눠 본다 (#542 [제안]): {@code day}로 하루만 거르고, {@code dayCounts}로 월~일 숫자를 준다.
- * 아이가 보일 날은 예정일이 이번 주 월요일 이후면 그 날, 아니면(예정 지남 · 누락 · 예정일 없는 오늘 미용) 오늘이다 (류다연 결정 2026-12-04).
+ * 아이가 보일 날은 예정일이 이번 주(월~일) 안이면 그 날, 아니면(예정 지남 · 누락 · 예정일 없는 오늘 미용 · 일요일 뒤 예정인 오늘 미용) 오늘이다 (류다연 결정 2026-12-04).
  */
 @Component
 public class GroomingListAssembler {
@@ -79,19 +79,23 @@ public class GroomingListAssembler {
         return new GroomingPage(items, page.page(), page.size(), total, dayCounts);
     }
 
-    /** 요일 탭에서 이 아이가 보일 날: 예정일이 이번 주 월요일 이후면 그 날, 아니면 오늘 (#542 [제안]) */
+    /**
+     * 요일 탭에서 이 아이가 보일 날: 예정일이 이번 주(월~일) 안이면 그 날, 아니면 오늘 (#542 [제안]).
+     * 일요일 뒤 예정일은 오늘 미용 줄에서만 온다 (앞당겨 미용). 그대로 두면 dayCounts에 여덟째 날이 생긴다 (PR #559 리뷰)
+     */
     static LocalDate shownOn(Line l, LocalDate monday, LocalDate today) {
-        return l.dueDate() != null && !l.dueDate().isBefore(monday) ? l.dueDate() : today;
+        LocalDate due = l.dueDate();
+        return due != null && !due.isBefore(monday) && !due.isAfter(monday.plusDays(6)) ? due : today;
     }
 
     /** {@code day}는 이번 주 탭에서만, 이번 주(월~일) 안의 날짜만 받는다. 아니면 400 (API 설계 3-5) */
     private static LocalDate parseDay(String raw, GroomingTab tab, LocalDate monday) {
-        if (raw == null || raw.isBlank()) {
+        if (raw == null) { // 빈 값 · 공백은 날짜 모양이 아니라 400 (PR #559 리뷰)
             return null;
         }
         LocalDate day;
         try {
-            day = LocalDate.parse(raw.trim());
+            day = LocalDate.parse(raw);
         } catch (java.time.format.DateTimeParseException e) {
             throw invalidDay();
         }
@@ -106,7 +110,10 @@ public class GroomingListAssembler {
         return new ApiException(ErrorCode.VALIDATION_FAILED, message, List.of(new ErrorResponse.FieldError("day", message)));
     }
 
-    /** 공통 목록 모양 {@code items · page · size · total}에 이번 주 탭만 {@code dayCounts}(월~일 날짜별 아이 수)를 더한다 */
+    /**
+     * 공통 목록 모양 {@code items · page · size · total}에 이번 주 탭만 {@code dayCounts}(월~일 날짜별 아이 수)를 더한다.
+     * {@code PageResponse}와 칸을 따로 적었으니, 그쪽 모양이 바뀌면 여기도 같이 고친다 (PR #559 리뷰)
+     */
     public record GroomingPage(List<Line> items, int page, int size, long total,
             @JsonInclude(JsonInclude.Include.NON_NULL) Map<LocalDate, Long> dayCounts) {
     }
