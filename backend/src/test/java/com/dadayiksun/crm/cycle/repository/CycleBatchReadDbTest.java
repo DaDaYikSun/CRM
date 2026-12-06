@@ -63,8 +63,8 @@ class CycleBatchReadDbTest extends RealDbTest {
         long noInterval = pet(g, "밤이", desk);
         long gone = pet(g, "솜이", desk);
         long open = groomingSchedule(active, day.plusDays(20));
-        long done = vaccineSchedule(active, "DHPPL", day.minusDays(10), null);
-        jdbc.update("UPDATE schedule SET status = 'DONE' WHERE schedule_id = ?", done);
+        long closed = vaccineSchedule(active, "DHPPL", day.minusDays(10), null);
+        jdbc.update("UPDATE schedule SET status = 'VOID' WHERE schedule_id = ?", closed); // DONE은 완료 방문 · 완료일이 있어야 해서 (ck_schedule_done) VOID로
         groomingSchedule(gone, day.plusDays(20));
         schedules.saveGroomInterval(active, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
         schedules.saveGroomInterval(gone, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
