@@ -26,7 +26,14 @@ public interface CycleSourceQuery {
 
     Optional<VisitInfo> visit(long visitId);
 
-    List<Long> activePetIds();
+    /** 규칙 다시 계산용: 쓰는(ACTIVE) 아이 모두, pet_id 순 (#616 한 번에 읽기) */
+    List<PetProfile> activePetProfiles();
+
+    /** 규칙 다시 계산용: 쓰는 아이 모두의 방문 날짜, 아이 · 오래된 순 (#616 한 번에 읽기) */
+    List<VisitDate> activePetVisitDates();
+
+    record VisitDate(long petId, ServiceType serviceType, Long vaccineTypeId, LocalDate visitDate) {
+    }
 
     /** 쓰는 접종 종류(is_active)별 쓰는 규칙 행. 규칙이 없는 종류는 빠진다 (예정을 만들지 않음) */
     Map<Long, List<VaccineRule>> activeRulesByType();

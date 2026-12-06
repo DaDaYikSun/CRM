@@ -2,6 +2,7 @@ package com.dadayiksun.crm.cycle.repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.dadayiksun.crm.cycle.domain.GroomInterval;
@@ -20,6 +21,12 @@ public interface ScheduleRepository {
     Optional<Schedule> findOpen(long petId, ServiceType serviceType, Long vaccineTypeId);
 
     List<Schedule> findOpenByPet(long petId);
+
+    /** 규칙 다시 계산용: 쓰는(ACTIVE) 아이 모두의 진행 중(OPEN) 행 (#616 한 번에 읽기) */
+    List<Schedule> findOpenOfActivePets();
+
+    /** 규칙 다시 계산용: 쓰는 아이의 저장된 개인 미용 주기. 비어 있는 아이는 키가 없다 (#616 같은 값은 다시 쓰지 않음) */
+    Map<Long, GroomInterval> findGroomIntervalsOfActivePets();
 
     /** 아이의 모든 주기, 예정일 순 */
     List<Schedule> findByPet(long petId);

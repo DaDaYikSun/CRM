@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.dadayiksun.crm.common.setting.SettingKey;
 import com.dadayiksun.crm.common.setting.SettingService;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.cycle.domain.GroomInterval;
 import com.dadayiksun.crm.cycle.domain.MissJudgement;
 import com.dadayiksun.crm.cycle.domain.PetProfile;
 import com.dadayiksun.crm.cycle.domain.Schedule;
@@ -53,7 +55,7 @@ public class CycleService {
 
     /** '아이 등록됨' 뒤 첫 예정 일정 (접종 종류마다. 미용은 미용 기록이 있을 때만, POL-CYC-002) */
     public void createInitialSchedules(long petId) {
-        source.petProfile(petId).filter(PetProfile::active).ifPresent(pet -> plan(pet, false, null));
+        source.petProfile(petId).filter(PetProfile::active).ifPresent(pet -> plan(pet, false, null, loadRules(), live(petId)));
     }
 
     /**
@@ -123,7 +125,7 @@ public class CycleService {
                 completed = s.scheduleId();
             }
         }
-        source.petProfile(visit.petId()).filter(PetProfile::active).ifPresent(pet -> plan(pet, false, visit));
+        source.petProfile(visit.petId()).filter(PetProfile::active).ifPresent(pet -> plan(pet, false, visit, loadRules(), live(visit.petId())));
         return new VisitOutcome(completed, openId(visit));
     }
 
@@ -134,11 +136,6 @@ public class CycleService {
 
     /** '프로필 바뀜' 뒤: 아직 오지 않은 예정일만 다시 계산 (POL-CYC-005) */
     public void recalculatePet(long petId) {
-        recalculatePet(petId, null);
-    }
-
-    /** rules가 null이면 이 아이를 계산할 때 읽는다 */
-    private void recalculatePet(long petId, Rules rules) {
         Optional<PetProfile> profile = source.petProfile(petId);
         if (profile.isEmpty()) {
             return;
@@ -151,18 +148,88 @@ public class CycleService {
                     .forEach(s -> schedules.voidSchedule(s.scheduleId()));
             return;
         }
-        plan(pet, true, null, rules != null ? rules : loadRules());
+        plan(pet, true, null, loadRules(), live(petId));
     }
 
     /**
      * 규칙 저장 뒤: 쓰는 아이 모두 다시 계산하고 그 수를 돌려준다 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모).
-     * 규칙 · 선택 접종 · 누락 기준은 아이마다 같으니 한 번만 읽는다 (#330, PR #239 리뷰)
+     * 규칙 · 선택 접종 · 누락 기준은 아이마다 같으니 한 번만 읽는다 (#330, PR #239 리뷰).
+     * 아이 정보 · 방문일 · 열린 주기 · 미용 주기도 아이마다 묻지 않고 종류별로 한 번에 읽어 아이별로 나눈다 (#616: 394마리에 쿼리 약 7,500번).
+     * 계산 결과는 아이 한 마리 다시 계산과 같다: 같은 plan을 읽는 자리만 바꿔 부른다
      */
     public int recalculateByRule() {
-        List<Long> petIds = source.activePetIds();
         Rules rules = loadRules();
-        petIds.forEach(petId -> recalculatePet(petId, rules));
-        return petIds.size();
+        List<PetProfile> pets = source.activePetProfiles();
+        Map<Long, List<CycleSourceQuery.VisitDate>> visitsByPet = source.activePetVisitDates().stream()
+                .collect(Collectors.groupingBy(CycleSourceQuery.VisitDate::petId));
+        Map<Long, List<Schedule>> openByPet = schedules.findOpenOfActivePets().stream()
+                .collect(Collectors.groupingBy(Schedule::petId));
+        Map<Long, GroomInterval> savedGroom = schedules.findGroomIntervalsOfActivePets();
+        for (PetProfile pet : pets) {
+            plan(pet, true, null, rules, preloaded(pet.petId(), visitsByPet.getOrDefault(pet.petId(), List.of()),
+                    openByPet.getOrDefault(pet.petId(), List.of()), savedGroom.get(pet.petId())));
+        }
+        return pets.size();
+    }
+
+    /**
+     * 아이 한 마리를 계산할 때 읽고 쓰는 자리 (#616). 한 마리 계산은 그때 DB에서({@link #live}),
+     * 규칙 다시 계산은 미리 한 번에 읽은 값에서({@link #preloaded}) 읽는다.
+     * 미리 읽은 열린 주기는 계산 중에 다시 읽지 않는다: plan은 종류마다 한 번만 보고, 바꾼 행을 같은 종류로 다시 찾지 않는다
+     */
+    private interface PetData {
+        List<LocalDate> visitDates(ServiceType service, Long typeId);
+
+        Optional<Schedule> findOpen(ServiceType service, Long typeId);
+
+        List<Schedule> openSchedules();
+
+        void saveGroomInterval(GroomInterval interval);
+    }
+
+    private PetData live(long petId) {
+        return new PetData() {
+            public List<LocalDate> visitDates(ServiceType service, Long typeId) {
+                return source.visitDates(petId, service, typeId);
+            }
+
+            public Optional<Schedule> findOpen(ServiceType service, Long typeId) {
+                return schedules.findOpen(petId, service, typeId);
+            }
+
+            public List<Schedule> openSchedules() {
+                return schedules.findOpenByPet(petId);
+            }
+
+            public void saveGroomInterval(GroomInterval interval) {
+                schedules.saveGroomInterval(petId, interval);
+            }
+        };
+    }
+
+    private PetData preloaded(long petId, List<CycleSourceQuery.VisitDate> visits, List<Schedule> open, GroomInterval saved) {
+        return new PetData() {
+            public List<LocalDate> visitDates(ServiceType service, Long typeId) {
+                return visits.stream()
+                        .filter(v -> v.serviceType() == service && Objects.equals(v.vaccineTypeId(), typeId))
+                        .map(CycleSourceQuery.VisitDate::visitDate).toList();
+            }
+
+            public Optional<Schedule> findOpen(ServiceType service, Long typeId) {
+                return open.stream()
+                        .filter(s -> s.serviceType() == service && Objects.equals(s.vaccineTypeId(), typeId)).findFirst();
+            }
+
+            public List<Schedule> openSchedules() {
+                return open;
+            }
+
+            public void saveGroomInterval(GroomInterval interval) {
+                if (!Objects.equals(saved, interval)) { // 같은 값이면 쓰지 않는다 (#616)
+                    schedules.saveGroomInterval(petId, interval);
+                }
+            }
+        };
     }
 
     /** 아이 계산에 쓰는 공통 값: 종류별 규칙, 선택 접종 종류, 새 주기에 복사할 누락 기준 (POL-MISS-001) */
@@ -174,15 +241,11 @@ public class CycleService {
                 settings.getInt(SettingKey.MISS_THRESHOLD_DAYS));
     }
 
-    private void plan(PetProfile pet, boolean recalc, VisitInfo visit) {
-        plan(pet, recalc, visit, loadRules());
-    }
-
     /**
      * 열린 주기가 없는 종류는 새로 열고, recalc이면 아직 오지 않은 OPEN 행의 예정일을 고친다.
      * visit이 있으면 그 방문의 서비스 · 종류로 새로 여는 주기에 opened_by_visit_id를 남긴다.
      */
-    private void plan(PetProfile pet, boolean recalc, VisitInfo visit, Rules rules) {
+    private void plan(PetProfile pet, boolean recalc, VisitInfo visit, Rules rules, PetData data) {
         LocalDate today = clock.today();
         int threshold = rules.threshold();
         Map<Long, List<VaccineRule>> rulesByType = rules.byType();
@@ -190,30 +253,30 @@ public class CycleService {
 
         for (Map.Entry<Long, List<VaccineRule>> e : rulesByType.entrySet()) {
             Long typeId = e.getKey();
-            List<LocalDate> doses = source.visitDates(pet.petId(), ServiceType.VACCINE, typeId);
+            List<LocalDate> doses = data.visitDates(ServiceType.VACCINE, typeId);
             // 선택 접종은 그 종류의 접종 기록이 있는 아이만 예정한다 (#204, 접종 규칙 표 2장 8번).
             // 기록이 없으면 예정일 없음: 새로 열지 않고, 다시 계산이면 아직 오지 않은 열린 주기를 VOID한다
             // 고양이 · 기타는 접종 예정을 만들지 않는다: 새로 열지 않고, 다시 계산이면 아직 오지 않은 열린 주기를 VOID (#414)
             Optional<LocalDate> due = !pet.vaccinePlanned() || selective.contains(typeId) && doses.isEmpty()
                     ? Optional.empty()
                     : SchedulePlanner.nextVaccineDue(pet, e.getValue(), doses);
-            apply(pet.petId(), ServiceType.VACCINE, typeId, due, threshold, today, recalc, openerOf(visit, ServiceType.VACCINE, typeId));
+            apply(pet.petId(), data, ServiceType.VACCINE, typeId, due, threshold, today, recalc, openerOf(visit, ServiceType.VACCINE, typeId));
         }
         if (recalc) {
             // 규칙이 없어진(또는 쓰지 않는) 접종 종류의 아직 오지 않은 주기
-            schedules.findOpenByPet(pet.petId()).stream()
+            data.openSchedules().stream()
                     .filter(s -> s.serviceType() == ServiceType.VACCINE && !rulesByType.containsKey(s.vaccineTypeId()))
                     .filter(s -> s.dueDate().isAfter(today)) // 예정일이 오늘이면 이미 온 것 (POL-CYC-005, #338)
                     .forEach(s -> schedules.voidSchedule(s.scheduleId()));
         }
 
-        List<LocalDate> grooms = source.visitDates(pet.petId(), ServiceType.GROOMING, null);
+        List<LocalDate> grooms = data.visitDates(ServiceType.GROOMING, null);
         SchedulePlanner.GroomPlan groom = SchedulePlanner.nextGroom(pet, grooms);
         // 미용 기록이 없으면 개인 미용 주기도 비운다: 예정이 없는데 주기만 보이지 않게 (정책 7-3, POL-CYC-002, #363)
-        schedules.saveGroomInterval(pet.petId(), grooms.isEmpty() ? null : groom.interval());
+        data.saveGroomInterval(grooms.isEmpty() ? null : groom.interval());
         // 미용 예정은 이 병원 미용 기록이 1회 이상인 아이만 (POL-CYC-002, #328 · #338). 기록이 없으면 새로 열지 않고,
         // 다시 계산이면 아직 오지 않은 열린 미용 주기를 VOID한다 (선택 접종 #204와 같음)
-        apply(pet.petId(), ServiceType.GROOMING, null, grooms.isEmpty() ? Optional.empty() : Optional.of(groom.dueDate()),
+        apply(pet.petId(), data, ServiceType.GROOMING, null, grooms.isEmpty() ? Optional.empty() : Optional.of(groom.dueDate()),
                 threshold, today, recalc, openerOf(visit, ServiceType.GROOMING, null));
     }
 
@@ -222,11 +285,11 @@ public class CycleService {
                 ? visit.visitId() : null;
     }
 
-    private void apply(long petId, ServiceType service, Long typeId, Optional<LocalDate> computed, int threshold,
+    private void apply(long petId, PetData data, ServiceType service, Long typeId, Optional<LocalDate> computed, int threshold,
                        LocalDate today, boolean recalc, Long openedByVisitId) {
         // 다시 계산이 지난 날짜를 내면 오늘로 올린다. 다시 계산으로 지나간 누락이 생기지 않게 (POL-CYC-005, PR #202 리뷰 결정)
         Optional<LocalDate> due = recalc ? computed.map(d -> d.isBefore(today) ? today : d) : computed;
-        Optional<Schedule> open = schedules.findOpen(petId, service, typeId);
+        Optional<Schedule> open = data.findOpen(service, typeId);
         if (open.isEmpty()) {
             due.ifPresent(d -> schedules.insertOpen(petId, service, typeId, d, threshold, openedByVisitId));
             return;

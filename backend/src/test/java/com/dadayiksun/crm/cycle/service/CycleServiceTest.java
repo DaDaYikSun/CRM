@@ -493,6 +493,21 @@ class CycleServiceTest {
         }
 
         @Test
+        void 규칙_다시_계산은_아이마다_묻지_않고_같은_미용_주기는_다시_쓰지_않는다_616() {
+            source.pets.put(2L, new PetProfile(2, LocalDate.of(2026, 10, 1), true, 70, TODAY));
+            source.visits.add(new VisitInfo(60, 2, ServiceType.GROOMING, null, TODAY.minusDays(10)));
+            service.recalculateByRule(); // 아이 2의 미용 주기가 처음 저장된다
+            source.perPetReads = 0;
+            schedules.groomIntervalWrites = 0;
+
+            service.recalculateByRule();
+
+            assertThat(source.perPetReads).isZero();
+            assertThat(schedules.groomIntervalWrites).isZero(); // 이미 같은 값 (아이 1은 비어 있고 그대로 비어 있음)
+            assertThat(open(2, ServiceType.GROOMING, null).dueDate()).isEqualTo(TODAY.minusDays(10).plusDays(70));
+        }
+
+        @Test
         void 앱을_켤_때_마이그레이션으로_바뀐_규칙을_이미_있는_아이에게_반영한다() {
             // V4 전: 광견병 첫 예정 생후 90일로 열린 주기 (2026-10-01 + 90 = 2026-12-30), 종합백신 규칙 없음
             schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, LocalDate.of(2026, 12, 30), Schedule.Status.OPEN,

@@ -1,5 +1,7 @@
 package com.dadayiksun.crm.cycle.repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -28,20 +30,29 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
         this.jdbc = jdbc;
     }
 
+    private static final String PROFILE_SELECT = """
+            SELECT p.pet_id, p.birth_date, p.status, p.species, c.default_groom_weeks, DATE(p.created_at) AS registered_on
+              FROM pet p JOIN coat_type c ON c.coat_type_id = p.coat_type_id
+            """;
+
     @Override
     public Optional<PetProfile> petProfile(long petId) {
-        return jdbc.query("""
-                SELECT p.pet_id, p.birth_date, p.status, p.species, c.default_groom_weeks, DATE(p.created_at) AS registered_on
-                  FROM pet p JOIN coat_type c ON c.coat_type_id = p.coat_type_id
-                 WHERE p.pet_id = ?
-                """, (rs, i) -> new PetProfile(
-                        rs.getLong("pet_id"),
-                        rs.getDate("birth_date").toLocalDate(),
-                        "ACTIVE".equals(rs.getString("status")),
-                        rs.getInt("default_groom_weeks") * 7,
-                        rs.getDate("registered_on").toLocalDate(),
-                        "DOG".equals(rs.getString("species"))), petId)
-                .stream().findFirst();
+        return jdbc.query(PROFILE_SELECT + " WHERE p.pet_id = ?", (rs, i) -> profile(rs), petId).stream().findFirst();
+    }
+
+    @Override
+    public List<PetProfile> activePetProfiles() {
+        return jdbc.query(PROFILE_SELECT + " WHERE p.status = 'ACTIVE' ORDER BY p.pet_id", (rs, i) -> profile(rs));
+    }
+
+    private static PetProfile profile(ResultSet rs) throws SQLException {
+        return new PetProfile(
+                rs.getLong("pet_id"),
+                rs.getDate("birth_date").toLocalDate(),
+                "ACTIVE".equals(rs.getString("status")),
+                rs.getInt("default_groom_weeks") * 7,
+                rs.getDate("registered_on").toLocalDate(),
+                "DOG".equals(rs.getString("species")));
     }
 
     @Override
@@ -68,8 +79,17 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
     }
 
     @Override
-    public List<Long> activePetIds() {
-        return jdbc.queryForList("SELECT pet_id FROM pet WHERE status = 'ACTIVE' ORDER BY pet_id", Long.class);
+    public List<VisitDate> activePetVisitDates() {
+        return jdbc.query("""
+                SELECT v.pet_id, v.service_type, v.vaccine_type_id, v.visit_date
+                  FROM visit v JOIN pet p ON p.pet_id = v.pet_id
+                 WHERE p.status = 'ACTIVE'
+                 ORDER BY v.pet_id, v.visit_date, v.visit_id
+                """, (rs, i) -> new VisitDate(
+                        rs.getLong("pet_id"),
+                        ServiceType.valueOf(rs.getString("service_type")),
+                        rs.getObject("vaccine_type_id", Long.class),
+                        rs.getDate("visit_date").toLocalDate()));
     }
 
     @Override
