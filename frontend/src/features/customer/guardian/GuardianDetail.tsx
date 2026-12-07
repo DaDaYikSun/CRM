@@ -32,6 +32,7 @@ import {
   REVERTED_TOAST,
   TAG_LABELS,
   TAG_ORDER,
+  applyEdits,
   buildGuardianPatch,
   guardianFormErrors,
   holdLabel,
@@ -66,6 +67,8 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<GuardianFormState | null>(null);
+  // 수정을 열 때의 서버 값: 그 뒤 조회로 상세가 바뀌어도 사용자가 고친 칸만 구분한다
+  const [editBase, setEditBase] = useState<GuardianFormState | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reverting, setReverting] = useState(false);
@@ -102,7 +105,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
 
   const closeToast = useCallback(() => setToast(null), []);
   // 연락처 수정 중 바꾼 칸이 있으면 나가기 경고 (FR-COM-003, #184)
-  const dirty = editing && form !== null && detail !== null && JSON.stringify(form) !== JSON.stringify(toForm(detail));
+  const dirty = editing && form !== null && editBase !== null && JSON.stringify(form) !== JSON.stringify(editBase);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(dirty);
 
   // 다시 읽기만 실패하면 보던 상세는 두고 위에 오류와 [다시 시도]를 띄운다 (POL-ERR-001, #636)
@@ -111,6 +114,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const g = detail.guardian;
 
   function startEdit() {
+    setEditBase(toForm(detail!));
     setForm(toForm(detail!));
     setShowErrors(false);
     setSaveError(null);
@@ -119,7 +123,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
 
   async function save() {
     // 되돌리기 중에는 저장하지 않는다 (서로 막아, 저장 응답이 되돌리기 뒤 조회를 버리지 않게)
-    if (!form || !detail || reverting) return;
+    if (!form || !detail || !editBase || reverting) return;
     setShowErrors(true);
     if (Object.keys(guardianFormErrors(form)).length > 0) return;
     setSaving(true);
@@ -137,7 +141,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
         return;
       }
     }
-    const patch = buildGuardianPatch(toForm(base), form);
+    const patch = buildGuardianPatch(toForm(base), applyEdits(toForm(base), editBase ?? toForm(base), form));
     if (!patch) {
       saveKey.current = null;
       setSaving(false);

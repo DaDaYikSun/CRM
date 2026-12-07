@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GuardianDetailPet } from "@/lib/api/customer";
 import {
+  applyEdits,
   buildGuardianPatch,
   patchLanded,
   PHOTO_FORMAT_MESSAGE,
@@ -138,5 +139,23 @@ describe("보호자 상세 같은 집 다음 예정 · 응답 패턴 (#445, 정�
   it("응답 패턴은 서버가 준 값만 문장으로 쓴다", () => {
     expect(responsePatternText({ called: 5, answered: 1 })).toBe("전화 5번 중 1번 받음");
     expect(responsePatternText(null)).toBeNull();
+  });
+});
+
+describe("S-06 수정 중 서버 값이 바뀐 경우 (#636)", () => {
+  it("건드리지 않은 칸은 최신 서버 값을 쓰고 고친 칸만 저장한다", () => {
+    const current = { ...saved, phone: "01099998888" }; // 수정을 연 뒤 다른 직원이 번호를 고쳤다
+    const form = { ...saved, name: "김새이름" }; // 이름만 고쳤다
+    expect(buildGuardianPatch(current, applyEdits(current, saved, form))).toEqual({ name: "김새이름" });
+  });
+
+  it("같은 칸을 둘 다 고쳤으면 사용자 값이 이기고, 서버가 바뀌지 않았으면 예전과 같다", () => {
+    const current = { ...saved, phone: "01099998888" };
+    expect(buildGuardianPatch(current, applyEdits(current, saved, { ...saved, phone: "010-1111-2222" }))).toEqual({
+      phone: "01011112222",
+    });
+    expect(buildGuardianPatch(saved, applyEdits(saved, saved, { ...saved, preferredContact: "SMS" }))).toEqual({
+      preferredContact: "SMS",
+    });
   });
 });

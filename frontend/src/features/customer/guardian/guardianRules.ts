@@ -53,6 +53,22 @@ export interface GuardianFormState {
   contactTimeNote: string;
 }
 
+/**
+ * 수정을 연 뒤 서버 값(current)이 바뀌었을 수 있다. 사용자가 고친 칸(original과 다른 칸)만 form 값을 쓰고,
+ * 건드리지 않은 칸은 최신 서버 값을 그대로 둬 옛 값이 되돌아 저장되지 않게 한다. 같은 칸을 둘 다 고쳤으면 사용자 값이 이긴다.
+ */
+export function applyEdits(
+  current: GuardianFormState,
+  original: GuardianFormState,
+  form: GuardianFormState,
+): GuardianFormState {
+  const merged = { ...current } as Record<keyof GuardianFormState, unknown>;
+  for (const key of Object.keys(form) as (keyof GuardianFormState)[]) {
+    if (JSON.stringify(form[key]) !== JSON.stringify(original[key])) merged[key] = form[key];
+  }
+  return merged as unknown as GuardianFormState;
+}
+
 /** 저장된 값과 다른 칸만 담는다. 바뀐 것이 없으면 null (저장 요청을 보내지 않는다) */
 export function buildGuardianPatch(
   saved: GuardianFormState,
