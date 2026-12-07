@@ -1,21 +1,16 @@
-package com.dadayiksun.crm.reservation.domain;
+package com.dadayiksun.crm.contact.domain;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-import com.dadayiksun.crm.contact.domain.MessageFormat;
 import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * 예약 전날 안내 문자 문구 (정책 4-3 [제안], POL-RSV-017). 설정 없이 고정 문구다 (안 1, 정책 담당 결정 전).
  * {예약일}은 {예정일} 형식, {예약 시각}은 '오후 2시 30분'.
+ * 문자 문구는 contact가 맡아 여기 둔다. reservation은 {@code ReminderSms} 창구로만 부른다 (#620).
  */
 public final class ReservationReminderMessage {
-
-    /** 야간 경고 시간(POL-CNT-007): 21시 이상 또는 8시 전에는 보내지 않는다 */
-    public static boolean isNight(LocalTime now) {
-        return now.getHour() >= 21 || now.getHour() < 8;
-    }
 
     /** @param vaccineName 접종 종류가 하나일 때만 이름, 아니면 null */
     public static String build(String hospitalName, String petName, ServiceType serviceType, String vaccineName,
