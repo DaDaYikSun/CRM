@@ -78,11 +78,14 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const revertKey = useRef<string | null>(null);
 
   // 저장 · 되돌리기 뒤에도 부른다. 시작할 때 이전 오류를 비워 [다시 시도]로 돌아올 수 있게 한다 (#636)
+  // 응답 순서 확인: 저장 · 다른 조회가 더 나중에 시작됐으면 이 조회의 응답은 버린다 (옛 값이 저장 결과를 덮지 않게)
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     setLoadError(null);
     fetchGuardianDetail(guardianId)
-      .then(setDetail)
-      .catch((e: unknown) => setLoadError(loadFailure(e)));
+      .then((d) => seq === loadSeq.current && setDetail(d))
+      .catch((e: unknown) => seq === loadSeq.current && setLoadError(loadFailure(e)));
   }, [guardianId]);
 
   useEffect(load, [load]);
@@ -122,6 +125,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
       // 앞선 저장의 결과를 모른다(응답 유실): 서버가 이미 저장했을 수 있으니 서버 상태를 기준으로 바뀐 칸을 다시 가린다
       try {
         base = await fetchGuardianDetail(guardianId);
+        loadSeq.current++;
         setDetail(base);
       } catch {
         setSaveError(LOAD_FAILED_MESSAGE);
@@ -143,7 +147,9 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
       saveBody.current = body;
     }
     try {
-      setDetail(await updateGuardian(guardianId, patch, { idempotencyKey: saveKey.current }));
+      const updated = await updateGuardian(guardianId, patch, { idempotencyKey: saveKey.current });
+      loadSeq.current++; // 저장 전에 시작한 조회 응답은 이제 반영하지 않는다
+      setDetail(updated);
       saveKey.current = null;
       setEditing(false);
       setToast(GUARDIAN_SAVED_TOAST);
