@@ -36,9 +36,21 @@ class ContactSaveServiceTest {
     private ContactSaveService service;
     /** 예약 주인 인터페이스 가짜: 부른 값만 남긴다 (#434) */
     private final List<Object[]> reserved = new ArrayList<>();
-    private final ReservationCommands reservations = (draft, contactLogId, staffId) -> {
-        reserved.add(new Object[] {draft, contactLogId, staffId});
-        return new ReservationCommands.Created(500L + reserved.size(), draft.startTime().plusMinutes(30));
+    /** 연락 행을 넣기 전에 아이 잠금을 불렀는지 (#638): 부를 때 이미 들어간 연락 행 수도 남긴다 */
+    private final List<java.util.Collection<Long>> lockedPets = new ArrayList<>();
+    private final List<Integer> rowsWhenLocked = new ArrayList<>();
+    private final ReservationCommands reservations = new ReservationCommands() {
+        @Override
+        public void lockBeforeContact(java.util.Collection<Long> petIds) {
+            lockedPets.add(List.copyOf(petIds));
+            rowsWhenLocked.add(logs.rows.size());
+        }
+
+        @Override
+        public ReservationCommands.Created create(ReservationCommands.Draft draft, Long contactLogId, long staffId) {
+            reserved.add(new Object[] {draft, contactLogId, staffId});
+            return new ReservationCommands.Created(500L + reserved.size(), draft.startTime().plusMinutes(30));
+        }
     };
 
     @BeforeEach
@@ -258,6 +270,33 @@ class ContactSaveServiceTest {
         service.save(request("가".repeat(200), null, item(101, "BOOKED")), STAFF);
         assertThatThrownBy(() -> service.save(request("가".repeat(201), null, item(101, "BOOKED")), STAFF))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields()).extracting("field").contains("memo"));
+    }
+
+    @Test
+    void 메모_글자_수는_이모지도_한_글자로_센다() { // 예약 메모와 같은 codePointCount (#638)
+        service.save(request("🐶".repeat(200), null, item(101, "BOOKED")), STAFF);
+        assertThat(logs.rows).hasSize(1);
+        assertThatThrownBy(() -> service.save(request("🐶".repeat(201), null, item(101, "BOOKED")), STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields()).extracting("field").contains("memo"));
+    }
+
+    @Test
+    void 예약_없는_저장도_연락_행을_넣기_전에_아이를_잠근다() { // 아이 → 주기 순서, 교착 막기 (#638)
+        service.save(request(null, null, item(101, "NO_ANSWER"), item(103, "REFUSED")), STAFF);
+
+        assertThat(lockedPets).hasSize(1);
+        assertThat(lockedPets.get(0)).containsExactlyInAnyOrder(12L, 13L);
+        assertThat(rowsWhenLocked).containsExactly(0);
+    }
+
+    @Test
+    void 예약_없는_저장도_잠그는_사이_끝난_주기면_400이고_저장하지_않는다() { // #638
+        query.closedAfterLock.add(101L);
+
+        assertThatThrownBy(() -> service.save(request(null, null, item(101, "NO_ANSWER")), STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields())
+                        .extracting(ErrorResponse.FieldError::field).containsExactly("items"));
+        assertThat(logs.rows).isEmpty();
     }
 
     @Test

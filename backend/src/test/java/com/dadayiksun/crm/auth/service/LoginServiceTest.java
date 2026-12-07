@@ -45,6 +45,12 @@ class LoginServiceTest {
     }
 
     @Test
+    void 아이디_앞뒤_공백은_빼고_찾는다() { // 직원 추가도 trim한다 (#638)
+        when(repo.findByLoginId("desk")).thenReturn(Optional.of(staff(true)));
+        assertThat(service.login(" desk ", "Passw0rd!").role()).isEqualTo(Role.DESK);
+    }
+
+    @Test
     void 틀린_비밀번호_없는_아이디_비활성_계정은_모두_같은_LOGIN_FAILED() {
         when(repo.findByLoginId("desk")).thenReturn(Optional.of(staff(true)));
         when(repo.findByLoginId("off")).thenReturn(Optional.of(staff(false)));

@@ -32,7 +32,7 @@ public class LoginService {
     /** 없는 아이디 · 틀린 비밀번호 · 비활성 계정은 모두 같은 401 LOGIN_FAILED (POL-ACC-004, API 설계 1-6). */
     @Transactional
     public Staff login(String loginId, String password) {
-        Staff staff = staffRepository.findByLoginId(loginId).orElse(null);
+        Staff staff = staffRepository.findByLoginId(loginId.trim()).orElse(null); // 직원 추가처럼 앞뒤 공백을 뺀다 (#638)
         boolean matches = passwordEncoder.matches(password, staff != null ? staff.passwordHash() : dummyHash);
         if (staff == null || !matches || !staff.active()) {
             throw new ApiException(ErrorCode.LOGIN_FAILED);

@@ -94,7 +94,7 @@ public class ContactSaveService {
         // 통화한 사람은 전화 기록에만 남긴다 (POL-CNT-003, API 설계 3-6 '문자면 null', #361). 문자면 받은 값을 버린다
         String talkedWith = ContactEditRule.talkedWithEditable(method) ? req.talkedWith() : null;
         String memo = req.memo() == null || req.memo().isBlank() ? null : req.memo().strip();
-        if (memo != null && memo.length() > MEMO_MAX) {
+        if (memo != null && memo.codePointCount(0, memo.length()) > MEMO_MAX) {
             errors.add(invalid("memo"));
         }
         List<SaveContactRequest.Item> items = req.items() == null ? List.of() : req.items();
@@ -137,11 +137,9 @@ public class ContactSaveService {
             throwIfAny(List.of(invalid("items")));
         }
         List<ReservationCommands.Draft> drafts = reservationDrafts(req, items, results, open);
-        if (!drafts.isEmpty()) {
-            // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
-            // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래)
-            reservations.lockBeforeContact(drafts.stream().map(ReservationCommands.Draft::petId).toList());
-        }
+        // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
+        // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래). 예약 없는 평범한 저장도 같다 (#638)
+        reservations.lockBeforeContact(open.values().stream().map(ContactQuery.OpenSchedule::petId).toList());
         if (open.values().stream().anyMatch(s -> !s.petActive())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
@@ -161,7 +159,8 @@ public class ContactSaveService {
         // 잠금을 기다리는 사이 같은 아이의 방문 저장이 주기를 끝냈을 수 있다: 잠가 읽어 아직 열린 주기만 받는다.
         // 끝난 주기에 연락 기록과 예약을 잇지 않는다 (PR #487 리뷰). 같은 집 주기 잠금 뒤에 해야 두 저장이 주기 행을
         // 같은 순서(같은 집 → 요청)로 잡아 교착하지 않는다 (PR #481 CodeRabbit 리뷰)
-        if (!drafts.isEmpty() && query.lockOpenScheduleIds(seen).size() != seen.size()) {
+        // 평범한 저장도 INSERT 전에 주기를 잠근다: 뒤 후속 처리의 FOR UPDATE가 INSERT의 공유 잠금을 올리다 두 저장이 서로 기다리지 않게 (#638)
+        if (query.lockOpenScheduleIds(seen).size() != seen.size()) {
             throwIfAny(List.of(invalid("items")));
         }
         Map<Long, Long> logIdBySchedule = new HashMap<>();
