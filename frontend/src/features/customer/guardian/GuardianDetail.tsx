@@ -5,12 +5,13 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Notice } from "@/components/ui/Notice";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TextField } from "@/components/ui/TextField";
 import { Toast } from "@/components/ui/Toast";
-import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
-import { saveFailure } from "@/lib/api/failure";
+import { LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
+import { loadFailure, saveFailure, type Failure } from "@/lib/api/failure";
 import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 import {
   fetchCurrentRole,
@@ -61,7 +62,7 @@ const PREFERRED_LABEL = { PHONE: "전화", SMS: "문자" } as const;
 // 연락 기록 표는 #158이 이 페이지에 추가한다.
 export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Failure | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<GuardianFormState | null>(null);
@@ -76,10 +77,12 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const saveBody = useRef<string | null>(null);
   const revertKey = useRef<string | null>(null);
 
+  // 저장 · 되돌리기 뒤에도 부른다. 시작할 때 이전 오류를 비워 [다시 시도]로 돌아올 수 있게 한다 (#636)
   const load = useCallback(() => {
+    setLoadError(null);
     fetchGuardianDetail(guardianId)
       .then(setDetail)
-      .catch((e: unknown) => setLoadError(e instanceof ApiError ? e.message : LOAD_FAILED_MESSAGE));
+      .catch((e: unknown) => setLoadError(loadFailure(e)));
   }, [guardianId]);
 
   useEffect(load, [load]);
@@ -96,8 +99,9 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const dirty = editing && form !== null && detail !== null && JSON.stringify(form) !== JSON.stringify(toForm(detail));
   const { leaveDialog, confirmLeave } = useLeaveConfirm(dirty);
 
-  if (loadError) return <Notice tone="danger">{loadError}</Notice>;
-  if (!detail) return null;
+  // 다시 읽기만 실패하면 보던 상세는 두고 위에 오류와 [다시 시도]를 띄운다 (POL-ERR-001, #636)
+  const loadNotice = loadError && <ErrorState message={loadError.message} onRetry={loadError.retry ? load : undefined} />;
+  if (!detail) return loadNotice || null;
   const g = detail.guardian;
 
   function startEdit() {
@@ -171,6 +175,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
 
   return (
     <div className={styles.page}>
+      {loadNotice}
       {leaveDialog}
       <header className={styles.header}>
         <h1 className={styles.title}>{g.name}</h1>

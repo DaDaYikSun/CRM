@@ -5,9 +5,10 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CautionTag } from "@/components/ui/CautionTag";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Notice } from "@/components/ui/Notice";
 import { Toast } from "@/components/ui/Toast";
-import { ApiError, LOAD_FAILED_MESSAGE } from "@/lib/api/client";
+import { loadFailure, type Failure } from "@/lib/api/failure";
 import { confirmPhone } from "@/lib/api/customer";
 import { fetchPetDetail, type PetDetailResponse } from "@/lib/api/pet";
 import { useSave } from "@/lib/hooks/useSave";
@@ -29,7 +30,7 @@ import styles from "./pet.module.css";
 // 무지개다리 아이는 기록 버튼을 숨긴다 (#148). 회색 처리 등 나머지 정리는 초안 21이 맡는다.
 export function PetDetail({ petId, role }: { petId: number; role: Role }) {
   const [detail, setDetail] = useState<PetDetailResponse | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Failure | null>(null);
   const [editing, setEditing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [rainbowOpen, setRainbowOpen] = useState(false);
@@ -48,7 +49,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
         if (seq === requestSeq.current) setDetail(r);
       })
       .catch((e: unknown) => {
-        if (seq === requestSeq.current) setLoadError(e instanceof ApiError ? e.message : LOAD_FAILED_MESSAGE);
+        if (seq === requestSeq.current) setLoadError(loadFailure(e));
       });
   }, [petId]);
 
@@ -61,7 +62,9 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
 
   const closeToast = useCallback(() => setToast(null), []);
 
-  if (loadError) return <Notice tone="danger">{loadError}</Notice>;
+  // 다시 읽기만 실패하면 보던 상세는 두고 위에 오류와 [다시 시도]를 띄운다 (POL-ERR-001, #636)
+  const loadNotice = loadError && <ErrorState message={loadError.message} onRetry={loadError.retry ? load : undefined} />;
+  if (!detail && loadNotice) return loadNotice;
   // 아이 상세의 로딩 문구는 정책에 없다: 글자 없이 스켈레톤과 aria-busy만 둔다 (문구를 지어내지 않는다)
   if (!detail) return <div className={styles.skeleton} aria-busy="true" />;
   const { pet, guardian, siblings, schedules, vaccineProgress } = detail;
@@ -73,6 +76,7 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
 
   return (
     <div className={styles.page}>
+      {loadNotice}
       {siblings.length > 0 && (
         <nav className={styles.tabs} aria-label="같은 집 아이">
           {/* 같은 집 아이는 늘 등록 순(pet_id)으로 두고 지금 아이만 표시한다: 누를 때마다 순서가 바뀌지 않게 (QA) */}
