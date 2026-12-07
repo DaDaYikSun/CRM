@@ -58,13 +58,25 @@ public class JdbcVisitRepository implements VisitRepository {
     }
 
     @Override
+    public Optional<Saved> findByRequestKey(String requestKey) {
+        return jdbc.query("""
+                SELECT visit_id, pet_id, service_type, vaccine_type_id, visit_date, memo, brought_by_phone
+                  FROM visit WHERE request_key = :key
+                """, Map.of("key", requestKey),
+                (rs, i) -> new Saved(rs.getLong("visit_id"), rs.getLong("pet_id"),
+                        ServiceType.valueOf(rs.getString("service_type")), (Long) rs.getObject("vaccine_type_id"),
+                        rs.getDate("visit_date").toLocalDate(), rs.getString("memo"), rs.getString("brought_by_phone")))
+                .stream().findFirst();
+    }
+
+    @Override
     public long insert(Row r) {
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.getJdbcTemplate().update(con -> {
             PreparedStatement ps = con.prepareStatement("""
                     INSERT INTO visit (pet_id, service_type, vaccine_type_id, visit_date, memo, created_by, created_at,
-                                       brought_by_phone)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                       brought_by_phone, request_key)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, r.petId());
             ps.setString(2, r.serviceType().name());
@@ -78,6 +90,7 @@ public class JdbcVisitRepository implements VisitRepository {
             ps.setLong(6, r.createdBy());
             ps.setTimestamp(7, Timestamp.valueOf(r.createdAt()));
             ps.setString(8, r.broughtByPhone());
+            ps.setString(9, r.requestKey());
             return ps;
         }, keys);
         return keys.getKey().longValue();

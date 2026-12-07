@@ -24,6 +24,7 @@ import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.reservation.domain.ReservationBookedEvent;
+import com.dadayiksun.crm.reservation.domain.ReservationCanceledEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
 import com.dadayiksun.crm.reservation.domain.ReservationRules;
 import com.dadayiksun.crm.reservation.domain.ReservationSettings;
@@ -163,10 +164,16 @@ public class ReservationService implements ReservationCommands {
         return end;
     }
 
-    /** 취소. 예약 날짜가 오늘(한국 날짜)이면 '당일 취소' (POL-RSV-009) */
-    @Transactional
+    /**
+     * 취소. 예약 날짜가 오늘(한국 날짜)이면 '당일 취소' (POL-RSV-009). '예약 취소됨'을 내면 contact가 '예약함'으로 빠져 있던 주기를
+     * '연락 전'으로 되돌린다. 같은 서비스(접종이면 같은 종류)로 다른 '예약됨' 예약이 있으면 그대로 둔다 (#634 류다연 결정).
+     * 잠금 · 격리는 노쇼와 같다: 아이 → 예약 행, READ COMMITTED
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public String cancel(long reservationId, long staffId) {
-        ReservationRepository.Current cur = reservations.lockById(reservationId)
+        long petId = reservations.petIdOf(reservationId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        lockSafe(() -> reservations.pet(petId));
+        ReservationRepository.Current cur = lockSafe(() -> reservations.lockById(reservationId))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         if (cur.status() != ReservationStatus.BOOKED) {
             throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
@@ -175,7 +182,40 @@ public class ReservationService implements ReservationCommands {
         ReservationStatus status = cur.reservedOn().equals(now.toLocalDate())
                 ? ReservationStatus.CANCELED_SAME_DAY : ReservationStatus.CANCELED;
         reservations.cancel(reservationId, status, now, staffId);
+        StillBooked still = stillBooked(cur, now.toLocalDate());
+        // 리스너가 주기 행을 잠그므로 교착 · 잠금 대기 초과도 다른 잠금처럼 409로 (PR #652 CodeRabbit 리뷰)
+        publishLocked(new ReservationCanceledEvent(reservationId, cur.petId(), cur.serviceType(), still.types(),
+                still.grooming(), still.vaccineTypes()));
         return status.name(); // 응답 글자 그대로
+    }
+
+    /**
+     * 노쇼 · 취소한 예약의 접종 종류와, 같은 아이에게 오늘 이후 남은 다른 '예약됨' 예약 (그 주기는 '예약함' 그대로 둔다).
+     * 접종 주기는 종류마다 따로라 종류마다 본다: A · B 중 B만 다른 예약에 있으면 A만 움직인다 (PR #461 · #465 · #466 리뷰)
+     *
+     * @param types 이 예약의 접종 종류 (미용이면 빈 목록)
+     * @param grooming 미용: 다른 '예약됨' 미용 예약이 있음
+     * @param vaccineTypes 접종: types 중 다른 '예약됨' 예약이 가진 종류
+     */
+    private record StillBooked(List<Long> types, boolean grooming, List<Long> vaccineTypes) {
+
+        /** 움직일 주기가 남았나: 미용은 다른 예약이 없을 때, 접종은 다른 예약에 없는 종류가 있을 때 */
+        boolean leavesAny(ServiceType serviceType) {
+            return serviceType == ServiceType.GROOMING ? !grooming : vaccineTypes.size() < types.size();
+        }
+    }
+
+    private StillBooked stillBooked(ReservationRepository.Current cur, LocalDate today) {
+        long reservationId = cur.reservationId();
+        if (cur.serviceType() == ServiceType.GROOMING) {
+            return new StillBooked(List.of(), reservations.hasOtherBooked(cur.petId(), cur.serviceType(), today, reservationId),
+                    List.of());
+        }
+        List<Long> types = reservations.vaccineTypes(List.of(reservationId)).stream()
+                .map(ReservationRepository.VaccineTypeName::vaccineTypeId).toList();
+        List<Long> rebooked = reservations.bookedVaccineTypesFrom(cur.petId(), today, reservationId).stream()
+                .filter(types::contains).toList();
+        return new StillBooked(types, false, rebooked);
     }
 
     /** 보호자의 노쇼 수 (POL-RSV-022). 읽기만 한다 */
@@ -207,22 +247,11 @@ public class ReservationService implements ReservationCommands {
             throwIfAny(List.of(new ErrorResponse.FieldError("startTime", NO_SHOW_TOO_EARLY)));
         }
         reservations.markNoShow(reservationId, now, staffId);
-        List<Long> types = cur.serviceType() == ServiceType.VACCINE
-                ? reservations.vaccineTypes(List.of(reservationId)).stream()
-                        .map(ReservationRepository.VaccineTypeName::vaccineTypeId).toList()
-                : List.of();
         LocalDate today = now.toLocalDate();
-        // 접종 주기는 종류마다 따로라, 다시 잡혔는지도 종류마다 본다: A · B 노쇼 뒤 B만 다시 잡혔으면 A는 다음 날 올린다 (PR #461 · #465 · #466 리뷰)
-        List<Long> rebooked = cur.serviceType() == ServiceType.VACCINE
-                ? reservations.bookedVaccineTypesFrom(cur.petId(), today, reservationId).stream()
-                        .filter(types::contains).toList()
-                : List.of();
-        boolean stillBooked = cur.serviceType() == ServiceType.GROOMING
-                && reservations.hasOtherBooked(cur.petId(), cur.serviceType(), today, reservationId);
-        events.publishEvent(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), types,
-                today, stillBooked, rebooked));
-        boolean requeues = cur.serviceType() == ServiceType.GROOMING ? !stillBooked : rebooked.size() < types.size();
-        return requeues ? today.plusDays(1) : null;
+        StillBooked still = stillBooked(cur, today);
+        publishLocked(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), still.types(),
+                today, still.grooming(), still.vaccineTypes()));
+        return still.leavesAny(cur.serviceType()) ? today.plusDays(ReservationRules.NO_SHOW_NEXT_CONTACT_DAYS) : null;
     }
 
     /** 예약표 (취소 · 노쇼 포함, 날짜 · 시작 순). from ~ to는 7일까지 */
@@ -334,6 +363,14 @@ public class ReservationService implements ReservationCommands {
         } catch (PessimisticLockingFailureException e) {
             throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
         }
+    }
+
+    /** 주기 행을 잠그는 리스너가 듣는 이벤트. 잠금 예외는 RESERVATION_CONFLICT로 (트랜잭션 전체가 되돌아간다) */
+    private void publishLocked(Object event) {
+        lockSafe(() -> {
+            events.publishEvent(event);
+            return null;
+        });
     }
 
     private void lockWrites() {

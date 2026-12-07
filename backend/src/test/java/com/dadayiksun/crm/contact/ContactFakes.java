@@ -32,12 +32,41 @@ public final class ContactFakes {
         public final List<Long> noShowSchedules = new ArrayList<>();
         /** 마지막으로 물은 접종 종류 (노쇼 뒤 종류마다 올리는지 보려고) */
         public final List<Long> askedNoShowTypes = new ArrayList<>();
+        /** 예약 없는 연락 저장이 잠근 아이 id (#638) */
+        public final List<Collection<Long>> lockedPets = new ArrayList<>();
+
+        @Override
+        public void lockPets(Collection<Long> petIds) {
+            lockedPets.add(List.copyOf(petIds));
+        }
+
+        /** 일괄 적용 범위에 주기가 있는 아이 id. 비어 있으면 household에 든 아이로 (#657) */
+        public final List<Long> householdPets = new ArrayList<>();
+
+        @Override
+        public List<Long> householdPetIds(long guardianId, java.time.LocalDate weekEnd) {
+            return householdPets.isEmpty()
+                    ? household.stream().map(HouseholdRule.Schedule::petId).distinct().sorted().toList()
+                    : householdPets;
+        }
 
         @Override
         public List<Long> openScheduleIdsOf(long petId, com.dadayiksun.crm.visit.domain.ServiceType serviceType, Collection<Long> vaccineTypeIds) {
             askedNoShowTypes.clear();
             askedNoShowTypes.addAll(vaccineTypeIds);
             return noShowSchedules;
+        }
+
+        /** 취소 리스너가 찾을 '예약함' 열린 주기 id (#634) */
+        public final List<Long> bookedSchedules = new ArrayList<>();
+        public final List<Long> askedCanceledTypes = new ArrayList<>();
+
+        @Override
+        public List<Long> bookedOpenScheduleIdsOf(long petId, com.dadayiksun.crm.visit.domain.ServiceType serviceType,
+                Collection<Long> vaccineTypeIds) {
+            askedCanceledTypes.clear();
+            askedCanceledTypes.addAll(vaccineTypeIds);
+            return bookedSchedules;
         }
 
         public ContactPanelResponse.Guardian guardian;
@@ -130,8 +159,9 @@ public final class ContactFakes {
         public final List<HouseholdRule.Schedule> household = new ArrayList<>();
 
         @Override
-        public List<HouseholdRule.Schedule> householdSchedules(long guardianId, java.time.LocalDate weekEnd) {
-            return household;
+        public List<HouseholdRule.Schedule> householdSchedules(long guardianId, java.time.LocalDate weekEnd,
+                Collection<Long> petIds) {
+            return household.stream().filter(s -> petIds.contains(s.petId())).toList();
         }
     }
 

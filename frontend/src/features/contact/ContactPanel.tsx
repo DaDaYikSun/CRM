@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/contact";
 import { todayKst } from "@/lib/utils/date";
 import { formatPhone } from "@/lib/utils/phone";
+import { clipChars } from "@/lib/utils/text";
 import type { PageData } from "@/types/common";
 import {
   canSave,
@@ -486,7 +487,7 @@ export function ContactPanel({
               />
               <label className={styles.memo}>
                 <span>메모</span>
-                <textarea value={memo} maxLength={MEMO_MAX} rows={3} onChange={(e) => setMemo(e.target.value)} />
+                <textarea value={memo} rows={3} onChange={(e) => setMemo(clipChars(memo, e.target.value, MEMO_MAX))} />
                 <span className={styles.hint}>{COPY.memoGuide}</span>
               </label>
 

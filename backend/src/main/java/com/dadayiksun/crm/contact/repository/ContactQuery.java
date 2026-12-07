@@ -41,11 +41,23 @@ public interface ContactQuery {
     /** 아직 열린(OPEN) 주기 id를 잠가 읽는다 (FOR UPDATE). 예약을 함께 잡는 연락 저장이 잠금 뒤 다시 확인할 때 */
     List<Long> lockOpenScheduleIds(Collection<Long> scheduleIds);
 
+    /** 아이 행을 id 순서로 잠근다 (FOR UPDATE, 쓰지 않음). 예약 없는 연락 저장이 주기보다 먼저 잡는다 (아이 → 주기, #638) */
+    void lockPets(Collection<Long> petIds);
+
+    /**
+     * 같은 집 일괄 적용 범위({@link #householdSchedules}와 같은 조건)에 진행 중 주기가 있는 이 보호자의 아이 id (잠그지 않음).
+     * 일괄 적용이 이 아이들만 먼저 잠근다: 넣을 주기가 없는 형제까지 기다리지 않게 (#657, PR #648 리뷰)
+     */
+    List<Long> householdPetIds(long guardianId, LocalDate weekEnd);
+
     /**
      * 노쇼 → 다음 날 연락 대상 (#436, POL-RSV-010): 그 아이 · 서비스의 열린(OPEN) 주기 id.
      * 접종이면 vaccineTypeIds에 든 종류만 (예약한 종류). 미용이면 vaccineTypeIds는 비어 있다
      */
     List<Long> openScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds);
+
+    /** 예약 취소 → 되돌릴 주기 (#634): {@link #openScheduleIdsOf}와 같고, 연락 상태가 '예약함'(BOOKED)인 것만 */
+    List<Long> bookedOpenScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds);
 
     /**
      * 한 번 저장한 연락 결과 행들과 그 주기 · 아이 · 보호자 값 (후속 처리 C14). 결과가 있는 행만 읽는다: 문자로 남긴 결과는 들어가고, 2일차 자동 문자처럼 결과 없는 모의 발송 행은 빠진다 (#240).
@@ -112,9 +124,10 @@ public interface ContactQuery {
      * 같은 집 일괄 적용(FR-CNT-006, #179)에 쓸 이 보호자 아이들의 진행 중(OPEN) 예정. 아이 상태와 저장된 보류 마감을 함께 준다.
      * 범위는 예정일이 이번 주 일요일({@code weekEnd})까지이거나 누락 판정된 주기만이다 (정책 담당 결정, API 설계 3-6 · 7장 19번, PR #312).
      * 다른 저장과 겹쳐도 안 받은 횟수를 최신 값으로 보도록 행을 잠근다 (PR #310 리뷰).
-     * 무지개다리 · 보류 아이를 빼는 판단은 {@code HouseholdRule}이 한다
+     * 무지개다리 · 보류 아이를 빼는 판단은 {@code HouseholdRule}이 한다.
+     * {@code petIds}(먼저 잠근 아이) 밖의 주기는 잠그지도 돌려주지도 않는다: 아이 → 주기 잠금 순서를 지키려고 (#657)
      */
-    List<HouseholdRule.Schedule> householdSchedules(long guardianId, LocalDate weekEnd);
+    List<HouseholdRule.Schedule> householdSchedules(long guardianId, LocalDate weekEnd, Collection<Long> petIds);
 
     /** 진행 중(OPEN)인 예정만 문자 문구 값과 함께 돌려준다 ([문자 보내기], #174). 없거나 끝난 예정은 빠진다 */
     List<SmsTarget> smsTargets(Collection<Long> scheduleIds);

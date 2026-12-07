@@ -22,6 +22,7 @@ import {
   type ReservationSettings,
 } from "@/lib/api/reservation";
 import { searchPreview, type SearchItem } from "@/lib/api/search";
+import { clipChars } from "@/lib/utils/text";
 import { availableStarts, BOOKING_MONTHS, plusMonths, SLOT_MINUTES } from "@/features/contact/reservation/reservationSlots";
 import { isRepeatNoShow, needsNoShowCheck, repeatNoShowMessage } from "./noShow";
 import { blockLabel, NEEDS_CHECK_LABEL, STATUS_LABEL } from "./reservationView";
@@ -329,7 +330,7 @@ export function ReservationModal({
                   value={value.groomerStaffId} onChange={(groomerStaffId) => set({ groomerStaffId })} disabled={busy} />
               )}
             </div>
-            <TextField label="예약 메모" value={value.memo} onChange={(memo) => set({ memo })} maxLength={200} disabled={busy} />
+            <TextField label="예약 메모" value={value.memo} onChange={(memo) => set({ memo: clipChars(value.memo, memo, 200) })} disabled={busy} />
 
             <div className={styles.actions}>
               <Button type="submit" loading={busy} disabled={!canSave}>저장</Button>

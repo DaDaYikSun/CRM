@@ -26,7 +26,8 @@ import org.hibernate.annotations.DynamicUpdate;
  */
 @Entity
 @Table(name = "pet")
-// 바뀐 칸만 UPDATE한다: 프로필 PATCH가 동시에 올린 사진 경로(photo_url)를 옛 값으로 덮지 않게 (PR #283 리뷰)
+// 바뀐 칸만 UPDATE한다: ① 프로필 PATCH가 동시에 올린 사진 경로(photo_url)를 옛 값으로 덮지 않게 (PR #283 리뷰)
+// ② cycle이 JDBC로 쓰는 미용 주기 칸을 덮지 않게. 그 칸은 매핑하지 않는다 (K17, PetColumnOwnerGuardTest, #646)
 @DynamicUpdate
 public class Pet extends AuditEntity {
 

@@ -28,6 +28,9 @@ public interface VisitRepository {
     /** 같은 아이 · 같은 날 · 같은 서비스(접종이면 같은 종류) 기록이 이미 있는지 (#148 결정) */
     boolean existsSameDay(long petId, ServiceType serviceType, Long vaccineTypeId, LocalDate visitDate);
 
+    /** 같은 요청 번호로 이미 저장된 방문 (#625). 없으면 빈 값. 번호 칸이 NULL인 방문은 찾지 않는다 */
+    Optional<Saved> findByRequestKey(String requestKey);
+
     /** 새 visit_id */
     long insert(Row row);
 
@@ -43,9 +46,17 @@ public interface VisitRepository {
      */
     void updateEdited(long visitId, String memo, String broughtByPhone, long staffId);
 
-    /** @param broughtByPhone 데려온 사람 번호, 숫자만 (FR-VIS-004, POL-REG-006). 없으면 null */
+    /**
+     * @param broughtByPhone 데려온 사람 번호, 숫자만 (FR-VIS-004, POL-REG-006). 없으면 null
+     * @param requestKey 저장 요청 번호 (#625). 번호 없이 온 요청이면 null
+     */
     record Row(long petId, ServiceType serviceType, Long vaccineTypeId, LocalDate visitDate, String memo, long createdBy,
-               LocalDateTime createdAt, String broughtByPhone) {
+               LocalDateTime createdAt, String broughtByPhone, String requestKey) {
+    }
+
+    /** 요청 번호로 찾은 저장된 방문. 같은 요청의 재전송인지 내용을 맞춰 보는 데 쓴다 (#625) */
+    record Saved(long visitId, long petId, ServiceType serviceType, Long vaccineTypeId, LocalDate visitDate, String memo,
+                 String broughtByPhone) {
     }
 
     /** @param createdBy 기록한 직원 ([수정]을 보일지 판단, POL-DATA-006) */
