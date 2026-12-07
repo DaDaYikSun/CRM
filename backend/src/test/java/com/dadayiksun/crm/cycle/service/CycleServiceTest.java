@@ -40,6 +40,7 @@ class CycleServiceTest {
     void setUp() {
         schedules = new CycleFakes.Schedules();
         source = new CycleFakes.Source();
+        source.savedGroom = schedules.groomIntervals;
         source.rules.put(RABIES, RABIES_RULES);
         schedules.activePet = petId -> source.petProfile(petId).map(PetProfile::active).orElse(false);
         service = new CycleService(schedules, source, CycleFakes.settings(14), CycleFakes.clockAt(TODAY));
@@ -491,6 +492,32 @@ class CycleServiceTest {
             assertThat(source.ruleReads).isEqualTo(1);
             assertThat(source.selectiveReads).isEqualTo(1);
             assertThat(schedules.findOpen(3, ServiceType.VACCINE, RABIES)).isPresent(); // 미용은 미용 기록이 있어야 열린다 (POL-CYC-002)
+        }
+
+        @Test
+        void 규칙_다시_계산은_아이마다_묻지_않고_같은_미용_주기는_다시_쓰지_않는다_616() {
+            source.pets.put(2L, new PetProfile(2, LocalDate.of(2026, 10, 1), true, 70, TODAY));
+            source.visits.add(new VisitInfo(60, 2, ServiceType.GROOMING, null, TODAY.minusDays(10)));
+            service.recalculateByRule(); // 아이 2의 미용 주기가 처음 저장된다
+            source.perPetReads = 0;
+            schedules.groomIntervalWrites = 0;
+
+            service.recalculateByRule();
+
+            assertThat(source.perPetReads).isZero();
+            assertThat(schedules.groomIntervalWrites).isZero(); // 이미 같은 값 (아이 1은 비어 있고 그대로 비어 있음)
+            assertThat(open(2, ServiceType.GROOMING, null).dueDate()).isEqualTo(TODAY.minusDays(10).plusDays(70));
+        }
+
+        @Test
+        void 미용_주기_두_칸이_어긋난_아이는_계산값이_비어도_다시_써서_바로잡는다_621() {
+            source.brokenGroom.add(1L); // 아이 1: 미용 기록 없음, days만 남은 행
+            schedules.groomIntervalWrites = 0;
+
+            service.recalculateByRule();
+
+            assertThat(schedules.groomIntervalWrites).isEqualTo(1);
+            assertThat(schedules.groomIntervals).containsEntry(1L, null);
         }
 
         @Test

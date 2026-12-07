@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Notice } from "@/components/ui/Notice";
 import { Toast } from "@/components/ui/Toast";
+import { ApiError } from "@/lib/api/client";
 import {
   createBreed,
   listBreeds,
@@ -78,6 +79,9 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
   const [newBreed, setNewBreed] = useState<{ name: string; coat: string; species: Species }>({ name: "", coat: "", species: "DOG" });
   const [toast, setToast] = useState<string | null>(null);
   const breedSave = useSave();
+  // 품종 추가는 새로 만드는 저장(POST)이라 입력을 넘기지 않는다: 성공할 때까지 고쳐도 같은 키 (#635, PR #656 리뷰).
+  // 고친 입력을 새 키로 보내면 응답만 잃은 첫 추가에 더해 품종이 하나 더 생긴다
+  const breedAdd = useSave();
   const coatSave = useSave();
 
   // 다시 불러와도 다른 줄의 저장 안 한 입력은 남긴다 (PR #256 리뷰)
@@ -135,10 +139,22 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
     event.preventDefault();
     const input: BreedInput = { species: newBreed.species, name: newBreed.name.trim(), ...(newBreed.coat ? { defaultCoatTypeId: Number(newBreed.coat) } : {}) };
     if (!input.name) return;
-    const created = await breedSave.save((key) => createBreed(input, { idempotencyKey: key }), input);
+    const result = { alreadySaved: false };
+    const created = await breedAdd.save((key) =>
+      createBreed(input, { idempotencyKey: key }).catch((error: unknown) => {
+        result.alreadySaved = error instanceof ApiError && error.code === "IDEMPOTENCY_BODY_CHANGED";
+        throw error;
+      }),
+    );
     if (created) {
       setNewBreed((n) => ({ name: "", coat: "", species: n.species }));
       setToast(savedToast(created));
+      breedQuery.retry();
+    } else if (result.alreadySaved) {
+      // 처음 추가가 이미 저장됐다 (응답만 잃음, 409). 서버 문구(정책 4-2)대로 목록을 새로 불러와 보이고, 입력을 비운다.
+      // 다음 추가는 새 품종이니 새 키로
+      setNewBreed((n) => ({ name: "", coat: "", species: n.species }));
+      breedAdd.renewKey();
       breedQuery.retry();
     }
   }
@@ -203,23 +219,24 @@ export function OptionSettings({ onDirtyChange }: { onDirtyChange: (dirty: boole
 
       <h3 className={styles.subTitle}>품종</h3>
       {breedSave.failure && <Notice tone="danger">{breedSave.failure.message}</Notice>}
+      {breedAdd.failure && <Notice tone="danger">{breedAdd.failure.message}</Notice>}
       <form className={styles.addRow} onSubmit={(e) => void addBreed(e)}>
-        <select className={styles.text} aria-label="새 품종 동물 종류" value={newBreed.species} disabled={breedSave.saving}
+        <select className={styles.text} aria-label="새 품종 동물 종류" value={newBreed.species} disabled={breedSave.saving || breedAdd.saving}
           onChange={(e) => setNewBreed((n) => ({ ...n, species: e.target.value as Species }))}>
           {(Object.keys(SPECIES_LABEL) as Species[]).map((sp) => (
             <option key={sp} value={sp}>{SPECIES_LABEL[sp]}</option>
           ))}
         </select>
         <input className={styles.text} aria-label="새 품종 이름" placeholder="새 품종 이름" maxLength={50} value={newBreed.name}
-          disabled={breedSave.saving} onChange={(e) => setNewBreed((n) => ({ ...n, name: e.target.value }))} />
-        <select className={styles.text} aria-label="새 품종 기본 털 유형" value={newBreed.coat} disabled={breedSave.saving}
+          disabled={breedSave.saving || breedAdd.saving} onChange={(e) => setNewBreed((n) => ({ ...n, name: e.target.value }))} />
+        <select className={styles.text} aria-label="새 품종 기본 털 유형" value={newBreed.coat} disabled={breedSave.saving || breedAdd.saving}
           onChange={(e) => setNewBreed((n) => ({ ...n, coat: e.target.value }))}>
           <option value="">기본 털 유형 없음</option>
           {coatBase.filter((c) => c.isActive).map((c) => (
             <option key={c.coatTypeId} value={c.coatTypeId}>{c.name}</option>
           ))}
         </select>
-        <Button type="submit" size="sm" disabled={!newBreed.name.trim()} loading={breedSave.saving}>품종 추가</Button>
+        <Button type="submit" size="sm" disabled={!newBreed.name.trim()} loading={breedAdd.saving}>품종 추가</Button>
       </form>
       <div className={styles.card} aria-busy={!breeds}>
         <table className={styles.table}>

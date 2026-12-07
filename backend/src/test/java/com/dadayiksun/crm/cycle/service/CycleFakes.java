@@ -46,6 +46,8 @@ final class CycleFakes {
     static final class Schedules implements ScheduleRepository {
         final List<Schedule> rows = new ArrayList<>();
         final Map<Long, GroomInterval> groomIntervals = new HashMap<>();
+        /** 미용 주기를 쓴 횟수 (같은 값이면 다시 쓰지 않는지, #616) */
+        int groomIntervalWrites;
         private long seq = 100;
         /** 판정 작업이 보는 아이 상태 (실제 SQL은 pet.status = 'ACTIVE'만 판정). 없는 아이는 판정하지 않는다 */
         java.util.function.LongPredicate activePet = petId -> false;
@@ -64,6 +66,11 @@ final class CycleFakes {
         @Override
         public List<Schedule> findOpenByPet(long petId) {
             return rows.stream().filter(s -> s.status() == Schedule.Status.OPEN && s.petId() == petId).toList();
+        }
+
+        @Override
+        public List<Schedule> findOpenOfActivePets() {
+            return rows.stream().filter(s -> s.status() == Schedule.Status.OPEN).toList();
         }
 
         @Override
@@ -143,6 +150,7 @@ final class CycleFakes {
 
         @Override
         public void saveGroomInterval(long petId, GroomInterval interval) {
+            groomIntervalWrites++;
             groomIntervals.put(petId, interval);
         }
 
@@ -169,14 +177,22 @@ final class CycleFakes {
         /** 규칙 · 선택 접종 조회 횟수 (규칙 저장 한 번에 한 번만 읽는지, #330) */
         int ruleReads;
         int selectiveReads;
+        /** 저장된 개인 미용 주기 (실제는 pet 행의 칸). 테스트에서 Schedules.groomIntervals를 넣는다 */
+        Map<Long, GroomInterval> savedGroom = new HashMap<>();
+        /** 미용 주기 두 칸이 어긋난 아이 (실제는 days · basis 중 하나만 찬 pet 행) */
+        java.util.Set<Long> brokenGroom = new java.util.HashSet<>();
+        /** 아이 한 마리씩 읽은 횟수 (규칙 다시 계산은 한 번에 읽고 아이마다 묻지 않는지, #616) */
+        int perPetReads;
 
         @Override
         public Optional<PetProfile> petProfile(long petId) {
+            perPetReads++;
             return Optional.ofNullable(pets.get(petId));
         }
 
         @Override
         public List<LocalDate> visitDates(long petId, ServiceType serviceType, Long vaccineTypeId) {
+            perPetReads++;
             return visits.stream()
                     .filter(v -> v.petId() == petId && v.serviceType() == serviceType
                             && Objects.equals(v.vaccineTypeId(), vaccineTypeId))
@@ -189,8 +205,18 @@ final class CycleFakes {
         }
 
         @Override
-        public List<Long> activePetIds() {
-            return pets.values().stream().filter(PetProfile::active).map(PetProfile::petId).sorted().toList();
+        public List<ActivePet> activePets() {
+            return pets.values().stream().filter(PetProfile::active)
+                    .sorted(Comparator.comparingLong(PetProfile::petId))
+                    .map(p -> new ActivePet(p, savedGroom.get(p.petId()), brokenGroom.contains(p.petId()))).toList();
+        }
+
+        @Override
+        public List<VisitDate> activePetVisitDates() {
+            return visits.stream()
+                    .filter(v -> pets.containsKey(v.petId()) && pets.get(v.petId()).active())
+                    .sorted(Comparator.comparingLong(VisitInfo::petId).thenComparing(VisitInfo::visitDate))
+                    .map(v -> new VisitDate(v.petId(), v.serviceType(), v.vaccineTypeId(), v.visitDate())).toList();
         }
 
         @Override

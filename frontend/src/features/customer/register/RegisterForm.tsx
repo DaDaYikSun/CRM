@@ -8,7 +8,8 @@ import { Notice } from "@/components/ui/Notice";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
-import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
+import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey, SAVE_FAILED_MESSAGE } from "@/lib/api/client";
+import { isTransient } from "@/lib/api/failure";
 import {
   addPetToGuardian,
   checkPhone,
@@ -51,6 +52,9 @@ import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 
 const PHONE_CHECK_DELAY_MS = 400;
 
+/** 등록 저장 결과: 새 보호자면 서버가 준 보호자, 있는 보호자에 아이 추가면 그 보호자 */
+type Saved = { guardianId: number; petId: number };
+
 // S-08 보호자 · 아이 등록 (#145, FR-CUS-001 · 002). 관리자 · 데스크만 쓴다 (POL-ACC-011, 서버도 막는다).
 export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState> } = {}) {
   const router = useRouter();
@@ -74,9 +78,14 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  // 폼 하나에 저장 키 하나. 저장이 끝날 때까지 같은 키, 성공하면 다음 저장에 새 키 (K15, frontend/README.md)
+  // 폼 하나에 저장 키 하나. 저장이 성공할 때까지 입력을 고쳐도 같은 키 (K15, frontend/README.md). 응답만 잃은 뒤 고쳐 다시 보내면
+  // 서버가 409 IDEMPOTENCY_BODY_CHANGED로 막아 두 번 등록되지 않는다 (#475, #635). 입력 오류(4xx)는 서버가 기억하지 않아 같은 키로 다시 보내도 된다
   const idempotencyKey = useRef<string | null>(null);
-  const sentBody = useRef<string | null>(null);
+  // 이 키로 보냈는데 응답을 잃은(네트워크 · 서버 오류) 요청. 409 뒤에는 이것을 같은 키 · 같은 본문으로 다시 보내 서버가 기억한
+  // 처음 저장 결과(보호자 · 아이)를 받는다. 번호로 찾으면 고친 번호나 같은 번호의 다른 보호자로 갈 수 있다 (PR #656 리뷰)
+  // target은 보낸 주소: 서버는 키를 주소마다 따로 기억하니, 409가 온 주소의 요청만 다시 보낸다. 다른 주소의 것을 보내면
+  // 서버가 처음 보는 요청으로 받아 새로 만든다 (새 보호자 ↔ 있는 보호자에 아이 추가를 오간 경우, PR #656 리뷰)
+  const lostSends = useRef<Array<{ target: string; send: () => Promise<Saved> }>>([]);
 
   useEffect(() => {
     Promise.all([fetchBreeds(), fetchCoatTypes()])
@@ -147,25 +156,47 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   async function save() {
     // 저장이 끝나 이동 중이면 다시 보내지 않는다 (키를 비워 새 등록이 되므로, K15)
     if (!canSave(form, mode) || saving || saved) return;
-    // 응답 없이 끊긴 뒤 본문을 고쳐 다시 저장하면 같은 키로 처음 응답이 돌아오므로, 본문이 바뀌면 키를 새로 만든다
-    const body = JSON.stringify([mode, toRegisterInput(form)]);
-    if (idempotencyKey.current === null || sentBody.current !== body) {
-      idempotencyKey.current = newIdempotencyKey();
-      sentBody.current = body;
+    idempotencyKey.current ??= newIdempotencyKey();
+    const options = { idempotencyKey: idempotencyKey.current };
+    let send: () => Promise<Saved>;
+    const target = mode.kind === "existing" ? `guardians/${mode.guardianId}/pets` : "guardians";
+    if (mode.kind === "existing") {
+      const guardianId = mode.guardianId;
+      const input = toPetInput(form);
+      send = () => addPetToGuardian(guardianId, input, options).then((r) => ({ guardianId, petId: r.petId }));
+    } else {
+      const input = toRegisterInput(form);
+      send = () => registerGuardian(input, options);
     }
     setSaving(true);
     setSaveError(null);
     try {
-      const options = { idempotencyKey: idempotencyKey.current };
-      const petId =
-        mode.kind === "existing"
-          ? (await addPetToGuardian(mode.guardianId, toPetInput(form), options)).petId
-          : (await registerGuardian(toRegisterInput(form), options)).petId;
+      const { petId } = await send();
       idempotencyKey.current = null;
+      lostSends.current = [];
       setSaved(true);
       // 저장 → 새 아이 S-07 (SCR-S08-07). 토스트 · 저장 뒤 문구는 S-07에서 띄운다 (RegisteredNotice)
       router.push(`/pets/${petId}?registered=1`);
     } catch (error) {
+      if (error instanceof ApiError && error.code === "IDEMPOTENCY_BODY_CHANGED") {
+        // 처음 등록이 이미 끝났다 (응답만 잃음). 고친 입력은 보내지 않고, 응답을 잃은 요청을 같은 키로 다시 보내 서버가 기억한
+        // 결과를 받아 그 보호자 상세를 새로 불러와 보인 뒤 알린다 (API 설계 1-2 409)
+        let first: Saved | null = null;
+        for (const lost of lostSends.current.filter((l) => l.target === target)) {
+          first = await lost.send().catch(() => null);
+          if (first) break;
+        }
+        if (first) {
+          setSaved(true);
+          setServerErrors({});
+          router.push(`/guardians/${first.guardianId}?resaved=1`);
+          return;
+        }
+        // 처음 결과를 받지 못했다 (다시 끊김 등). 저장 실패로 두고 [다시 시도]를 남긴다: 같은 키라 다시 409 → 다시 받아 본다
+        setSaveError(SAVE_FAILED_MESSAGE);
+        return;
+      }
+      if (isTransient(error)) lostSends.current.push({ target, send });
       if (error instanceof ApiError) {
         const next: Partial<Record<RequiredField, string>> = {};
         for (const f of error.fields) {
@@ -409,9 +440,12 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
           <Notice
             tone="danger"
             actions={
-              <Button size="sm" variant="danger" onClick={() => void save()} disabled={!canSave(form, mode)}>
-                다시 시도
-              </Button>
+              // 이미 등록됨(409 IDEMPOTENCY_BODY_CHANGED)이면 다시 보내지 않는다: 정책 4-2 문구만 보인다 (#635)
+              saved ? undefined : (
+                <Button size="sm" variant="danger" onClick={() => void save()} disabled={!canSave(form, mode)}>
+                  다시 시도
+                </Button>
+              )
             }
           >
             {saveError}

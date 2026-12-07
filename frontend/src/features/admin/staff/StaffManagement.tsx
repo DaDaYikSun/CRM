@@ -125,10 +125,12 @@ export function StaffManagement() {
       await load();
     } catch (e) {
       // 저장 실패: 입력은 그대로 둔다 (SCR-B01-03, POL-ERR-002). 같은 아이디는 칸 아래에 (정책 4-2)
-      // 키는 그대로 둔다: 응답만 잃었으면 같은 키로 다시 보내 서버가 처음 응답(임시 비밀번호)을 돌려준다 (K15, #150 리뷰).
+      // 서버는 임시 비밀번호가 든 응답을 기억하지 않는다 (K25). 그래서 응답만 잃은 뒤 다시 보내면 '이미 있는 아이디'가 온다:
+      // 목록을 다시 불러 방금 만든 직원이 보이게 하고, 관리자는 [비밀번호 초기화]로 이어간다 (#635).
       // 입력 오류 · 중복(4xx)은 서버가 기억하지 않아 고쳐서 같은 키로 보내도 새로 처리된다
       if (e instanceof ApiError && e.code === "LOGIN_ID_TAKEN") {
         setLoginIdError(e.message);
+        void load();
       } else {
         setAddError(e instanceof ApiError ? e.message : SAVE_FAILED_MESSAGE);
       }

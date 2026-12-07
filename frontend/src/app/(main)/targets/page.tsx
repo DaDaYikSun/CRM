@@ -8,6 +8,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Pagination } from "@/components/ui/Pagination";
 import { PageGuide } from "@/components/ui/PageGuide";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Toast } from "@/components/ui/Toast";
 import {
   getTargetSummary,
   getTargets,
@@ -23,7 +24,7 @@ import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
 import { GuardianRow } from "@/features/target/GuardianRow";
-import { TARGET_LIST_COPY, missedGuide, nextGuardian, pagerSummary } from "@/features/target/lineInfo";
+import { TARGET_LIST_COPY, closesAfterSave, missedGuide, nextGuardian, pagerSummary } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -126,8 +127,13 @@ function Targets() {
     counts.retry();
   };
   const [selected, setSelected] = useState<number | null>(null);
-  // 저장 뒤 열 수 있는 다음 보호자 (#440). 자동으로 바꾸지 않는다: 패널의 저장 안내(다음 연락일 등)를 읽을 수 있게
+  // 저장 응답이 늦게 와도 지금 열린 패널을 보고 닫을지 정한다: 콜백이 잡은 selected는 옛 값일 수 있다 (PR #681 리뷰)
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  // 저장 뒤 열 수 있는 다음 보호자 (#440). 자동으로 열지 않는다: 저장 안내를 읽을 수 있게. 저장하면 패널은 닫고 버튼만 남긴다 (#680)
   const [next, setNext] = useState<{ guardianId: number; guardianName: string; key: string } | null>(null);
+  // 연락 결과 저장 안내 (정책 4-2). 패널을 닫아도 보이게 페이지에 둔다 (#680)
+  const [toast, setToast] = useState<string | null>(null);
   // 다음 보호자 조회의 세대: 보호자를 고르거나 목록 조건이 바뀌면 옛 응답을 버린다 (PR #517 CodeRabbit 리뷰)
   const nextTicket = useRef(0);
   const listKey = `${tab}|${page}|${service}|${period}`;
@@ -207,8 +213,20 @@ function Targets() {
       <ContactPanel
         key={selected}
         guardianId={selected}
-        onSaved={() => {
+        onSaved={(savedMessage) => {
+          // 저장 응답이 왔을 때 저장한 보호자의 패널이 아직 열려 있는지. 닫기 전에 읽는다 (PR #681 리뷰)
+          const openGuardian = selectedRef.current;
           setReload((n) => n + 1);
+          // 연락 결과 저장이면 안내는 페이지 알림으로 (#680). 다음 보호자 버튼은 아래에서 남긴다
+          if (savedMessage !== undefined) setToast(savedMessage);
+          // 패널은 저장한 보호자의 것이 아직 열려 있을 때만 닫는다. 그 사이 연 다른 보호자의 입력은 지킨다 (FR-COM-003, PR #681 리뷰)
+          if (closesAfterSave(savedMessage, selected, openGuardian)) {
+            setPanelDirty(false);
+            setPanelBusy(false);
+            setSelected(null);
+          }
+          // 그 사이 다른 보호자를 열었거나 패널을 닫았으면 다음 보호자 버튼을 다시 띄우지 않는다 (PR #681 CodeRabbit 리뷰)
+          if (openGuardian !== selected) return;
           // 저장한 보호자 다음의 아직 처리 안 한 줄 (#440). 이 쪽에 없고 다음 쪽이 있으면 다음 쪽 맨 앞부터 (PR #517 CodeRabbit 리뷰)
           const r = loaded?.kind === "targets" ? loaded.result : null;
           const here = r ? nextGuardian(r.items, selected) : null;
@@ -292,7 +310,7 @@ function Targets() {
           />
         </div>
       )}
-      {next && next.key === listKey && selected !== null && (
+      {next && next.key === listKey && (
         <div className={styles.nextGuardian}>
           <Button size="sm" variant="secondary" onClick={() => select(next.guardianId)}>
             {TARGET_LIST_COPY.openNext(next.guardianName)}
@@ -383,6 +401,7 @@ function Targets() {
       {title}
       {list}
       {leaveDialog}
+      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
     </div>
   );
 }
