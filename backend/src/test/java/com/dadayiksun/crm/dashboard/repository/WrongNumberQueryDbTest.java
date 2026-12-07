@@ -80,6 +80,7 @@ class WrongNumberQueryDbTest extends RealDbTest {
     void 기록이_없는_보호자는_기록이_있는_모든_보호자_뒤에_온다() {
         long desk = staff("데스크가");
         long none = guardian(desk, "WRONG");
+        pet(none, "두부", desk); // 활성 아이가 있어야 모음에 나온다 (#639)
         long some = guardian(desk, "WRONG");
         long schedule = groomingSchedule(pet(some, "보리", desk), LocalDate.of(2020, 1, 1));
         // 아주 오래전 기록이어도 기록이 있으면 null보다 앞

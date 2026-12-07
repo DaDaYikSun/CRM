@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -38,11 +39,11 @@ class DashboardRevisitQueryDbTest extends RealDbTest {
 
     @Test
     void 아이마다_결과_하나로_세고_추이의_주는_월요일에_시작한다() {
-        // 다른 DB 테스트가 남긴 행이 있어도 맞게, 아무도 쓰지 않을 먼 기간으로 본다
-        LocalDate from = LocalDate.of(2033, 2, 1);
-        LocalDate to = LocalDate.of(2033, 3, 31);
-        LocalDate wednesday = LocalDate.of(2033, 3, 2);
-        LocalDate monday = LocalDate.of(2033, 2, 28);
+        // 테스트는 행을 지우지 않으므로, 같은 DB로 다시 돌려도 이전 실행과 겹치지 않게 실행마다 먼 주를 무작위로 고른다
+        LocalDate monday = LocalDate.of(2040, 1, 2).plusWeeks(ThreadLocalRandom.current().nextInt(2000));
+        LocalDate wednesday = monday.plusDays(2);
+        LocalDate from = monday;
+        LocalDate to = monday.plusDays(13);
         assertThat(wednesday.getDayOfWeek()).isEqualTo(DayOfWeek.WEDNESDAY);
 
         long desk = staff("데스크지표");
@@ -87,7 +88,7 @@ class DashboardRevisitQueryDbTest extends RealDbTest {
         assertThat(dist.missed()).isEqualTo(1);
 
         // 기간 밖이면 비어 있다
-        assertThat(metrics.revisit(LocalDate.of(2033, 5, 1), LocalDate.of(2033, 5, 31))).isEmpty();
+        assertThat(metrics.revisit(to.plusDays(1), to.plusDays(30))).isEmpty();
     }
 
     /** 누락 판정이 저장된 진행 중 미용 주기 */
