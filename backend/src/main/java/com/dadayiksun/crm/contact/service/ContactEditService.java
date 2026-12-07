@@ -87,7 +87,7 @@ public class ContactEditService {
         Map<String, Object> after = new LinkedHashMap<>();
         if (patch.has(MEMO)) {
             String memo = patch.get(MEMO) == null || patch.get(MEMO).isBlank() ? null : patch.get(MEMO).strip();
-            if (memo != null && memo.length() > ContactSaveService.MEMO_MAX) {
+            if (memo != null && memo.codePointCount(0, memo.length()) > ContactSaveService.MEMO_MAX) {
                 throw invalid(MEMO);
             }
             after.put(MEMO, memo);

@@ -174,21 +174,16 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
 
       <div className={styles.toolbar}>
         <div className={styles.dateNav}>
-          {grooming ? (
-            // 미용 화면은 오늘 기준 어제 · 오늘 · 내일로 바로 간다 (#573)
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(today, -1))}>어제</Button>
-              <Button variant="secondary" size="sm" onClick={() => setDate(today)}>오늘</Button>
-              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(today, 1))}>내일</Button>
-            </>
-          ) : (
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(date, -step))}>이전</Button>
-              <Button variant="secondary" size="sm" onClick={() => setDate(today)}>오늘</Button>
-              <Button variant="secondary" size="sm" onClick={() => setDate(addDays(date, step))}>다음</Button>
-            </>
-          )}
+          {/* 날짜 고르기를 맨 앞에 (#672) */}
           <TextField label="날짜" type="date" value={date} onChange={(d) => d && setDate(d)} />
+          {/* 이전 · 다음은 화살표로, 이름은 화면 읽기용으로 남긴다 (#672). 미용 화면도 같다 (#675, #573의 어제 · 내일 대신) */}
+          <Button variant="secondary" size="sm" aria-label="이전" title="이전" onClick={() => setDate(addDays(date, -step))}>
+            <ChevronLeft size={16} aria-hidden="true" />
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setDate(today)}>오늘</Button>
+          <Button variant="secondary" size="sm" aria-label="다음" title="다음" onClick={() => setDate(addDays(date, step))}>
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
         </div>
         {/* 보기 · 서비스는 B-03 탭처럼 밑줄 탭 모양 (#604) */}
         <SegmentedControl<View> variant="underline" label="보기" options={[{ value: "DAY", label: "일간" }, { value: "WEEK", label: "주간" }]}

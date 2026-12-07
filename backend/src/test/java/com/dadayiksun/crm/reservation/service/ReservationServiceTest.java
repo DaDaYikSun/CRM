@@ -127,6 +127,56 @@ class ReservationServiceTest {
     }
 
     @Test
+    void 취소는_아이_행부터_잠그고_다른_예약에_없는_접종_종류를_담아_취소_이벤트를_낸다_634() {
+        LocalDate today = LocalDate.of(2026, 12, 3);
+        when(repo.lockById(44L)).thenReturn(Optional.of(new ReservationRepository.Current(44L, 12L, ServiceType.VACCINE, FRI,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), null, ReservationStatus.BOOKED)));
+        when(repo.vaccineTypes(List.of(44L))).thenReturn(List.of(new ReservationRepository.VaccineTypeName(44L, 1L, "종합백신"),
+                new ReservationRepository.VaccineTypeName(44L, 4L, "심장사상충")));
+        when(repo.bookedVaccineTypesFrom(12L, today, 44L)).thenReturn(Set.of(4L, 9L));
+
+        assertThat(service.cancel(44L, 3L)).isEqualTo("CANCELED");
+
+        assertThat(published).containsExactly(new com.dadayiksun.crm.reservation.domain.ReservationCanceledEvent(
+                44L, 12L, ServiceType.VACCINE, List.of(1L, 4L), false, List.of(4L)));
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(repo);
+        order.verify(repo).pet(12L);
+        order.verify(repo).lockById(44L);
+        order.verify(repo).cancel(eq(44L), eq(ReservationStatus.CANCELED), any(), eq(3L));
+    }
+
+    @Test
+    void 취소_리스너에서_잠금이_실패하면_예약_충돌_409로_알린다_634() {
+        // 같은 집 일괄 연락 저장과 겹쳐 리스너가 주기 행에서 교착하면 500이 아니라 다시 시도할 수 있는 충돌 (PR #652 CodeRabbit 리뷰)
+        ReservationService locked = new ReservationService(repo, settings, clock, e -> {
+            throw new org.springframework.dao.CannotAcquireLockException("deadlock");
+        });
+        when(repo.lockById(48L)).thenReturn(Optional.of(new ReservationRepository.Current(48L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(15, 0), LocalTime.of(16, 0), null, ReservationStatus.BOOKED)));
+
+        assertThatThrownBy(() -> locked.cancel(48L, 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_CONFLICT));
+    }
+
+    @Test
+    void 미용_취소는_다른_미용_예약이_있으면_이벤트에_알리고_예약됨이_아니면_이벤트를_내지_않는다_634() {
+        LocalDate today = LocalDate.of(2026, 12, 3);
+        when(repo.lockById(45L)).thenReturn(Optional.of(new ReservationRepository.Current(45L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(15, 0), LocalTime.of(16, 0), null, ReservationStatus.BOOKED)));
+        when(repo.hasOtherBooked(12L, ServiceType.GROOMING, today, 45L)).thenReturn(true);
+
+        service.cancel(45L, 3L);
+        assertThat(published).singleElement().satisfies(e -> assertThat(
+                ((com.dadayiksun.crm.reservation.domain.ReservationCanceledEvent) e).stillBooked()).isTrue());
+
+        published.clear();
+        when(repo.lockById(46L)).thenReturn(Optional.of(new ReservationRepository.Current(46L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(15, 0), LocalTime.of(16, 0), null, ReservationStatus.NO_SHOW)));
+        assertThatThrownBy(() -> service.cancel(46L, 3L)).isInstanceOf(ApiException.class);
+        assertThat(published).isEmpty();
+    }
+
+    @Test
     void 고치기는_자기_자신과는_겹치지_않고_끝_시각을_다시_계산한다() {
         when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, ServiceType.GROOMING, FRI,
                 LocalTime.of(11, 0), LocalTime.of(13, 0), 5L, ReservationStatus.BOOKED)));

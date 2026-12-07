@@ -36,9 +36,21 @@ class ContactSaveServiceTest {
     private ContactSaveService service;
     /** 예약 주인 인터페이스 가짜: 부른 값만 남긴다 (#434) */
     private final List<Object[]> reserved = new ArrayList<>();
-    private final ReservationCommands reservations = (draft, contactLogId, staffId) -> {
-        reserved.add(new Object[] {draft, contactLogId, staffId});
-        return new ReservationCommands.Created(500L + reserved.size(), draft.startTime().plusMinutes(30));
+    /** 연락 행을 넣기 전에 아이 잠금을 불렀는지 (#638): 부를 때 이미 들어간 연락 행 수도 남긴다 */
+    private final List<java.util.Collection<Long>> lockedPets = new ArrayList<>();
+    private final List<Integer> rowsWhenLocked = new ArrayList<>();
+    private final ReservationCommands reservations = new ReservationCommands() {
+        @Override
+        public void lockBeforeContact(java.util.Collection<Long> petIds) {
+            lockedPets.add(List.copyOf(petIds));
+            rowsWhenLocked.add(logs.rows.size());
+        }
+
+        @Override
+        public ReservationCommands.Created create(ReservationCommands.Draft draft, Long contactLogId, long staffId) {
+            reserved.add(new Object[] {draft, contactLogId, staffId});
+            return new ReservationCommands.Created(500L + reserved.size(), draft.startTime().plusMinutes(30));
+        }
     };
 
     @BeforeEach
@@ -261,6 +273,45 @@ class ContactSaveServiceTest {
     }
 
     @Test
+    void 메모_글자_수는_이모지도_한_글자로_센다() { // 예약 메모와 같은 codePointCount (#638)
+        service.save(request("🐶".repeat(200), null, item(101, "BOOKED")), STAFF);
+        assertThat(logs.rows).hasSize(1);
+        assertThatThrownBy(() -> service.save(request("🐶".repeat(201), null, item(101, "BOOKED")), STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields()).extracting("field").contains("memo"));
+    }
+
+    @Test
+    void 예약_없는_저장도_연락_행을_넣기_전에_아이를_잠근다() { // 아이 → 주기 순서, 교착 막기 (#638)
+        List<Integer> rowsAtPetLock = new ArrayList<>();
+        ContactFakes.Query recording = new ContactFakes.Query() {
+            @Override
+            public void lockPets(java.util.Collection<Long> petIds) {
+                super.lockPets(petIds);
+                rowsAtPetLock.add(logs.rows.size());
+            }
+        };
+        recording.open.addAll(query.open);
+        service = new ContactSaveService(recording, logs, followUp, ContactFakes.clock(), reservations);
+
+        service.save(request(null, null, item(101, "NO_ANSWER"), item(103, "REFUSED")), STAFF);
+
+        assertThat(recording.lockedPets).hasSize(1);
+        assertThat(recording.lockedPets.get(0)).containsExactlyInAnyOrder(12L, 13L);
+        assertThat(rowsAtPetLock).containsExactly(0);
+        assertThat(lockedPets).isEmpty(); // 예약이 없으면 예약 설정 행 잠금(lockBeforeContact)은 걸지 않는다 (PR #648 리뷰)
+    }
+
+    @Test
+    void 예약_없는_저장도_잠그는_사이_끝난_주기면_400이고_저장하지_않는다() { // #638
+        query.closedAfterLock.add(101L);
+
+        assertThatThrownBy(() -> service.save(request(null, null, item(101, "NO_ANSWER")), STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields())
+                        .extracting(ErrorResponse.FieldError::field).containsExactly("items"));
+        assertThat(logs.rows).isEmpty();
+    }
+
+    @Test
     void 연락_방법_통화한_사람도_정해진_값만() {
         SaveContactRequest bad = new SaveContactRequest(GUARDIAN, "KAKAO", "FRIEND", null, null,
                 List.of(item(101, "BOOKED")), false);
@@ -280,6 +331,27 @@ class ContactSaveServiceTest {
                 new HouseholdRule.Schedule(201, 14, true, null), new HouseholdRule.Schedule(202, 15, false, null),
                 new HouseholdRule.Schedule(203, 16, true, LocalDate.of(2026, 11, 25)),
                 new HouseholdRule.Schedule(204, 17, true, LocalDate.of(2026, 11, 24))));
+    }
+
+    @Test
+    void 같은_집_일괄_적용이면_형제_아이까지_먼저_잠근다() { // 형제 주기만 잠그면 형제 평범한 저장과 교착 (PR #648 리뷰)
+        household();
+
+        service.save(householdRequest(true, item(101, "BOOKED")), STAFF);
+
+        assertThat(query.lockedPets).containsExactly(List.of(12L, 13L, 14L, 15L, 16L, 17L));
+    }
+
+    @Test
+    void 일괄_적용_범위에_주기가_없는_형제는_잠그지도_연락을_넣지도_않는다() { // #657
+        household();
+        query.householdPets.addAll(List.of(13L, 14L)); // 12는 요청한 아이, 15~17은 이번 저장이 범위에서 못 본 형제
+
+        service.save(householdRequest(true, item(101, "NO_ANSWER")), STAFF);
+
+        assertThat(query.lockedPets).containsExactly(List.of(12L, 13L, 14L));
+        // 잠그지 않은 아이(17)의 주기 204에는 연락 행을 넣지 않는다
+        assertThat(logs.rows).extracting(Row::petId).containsExactly(12L, 13L, 14L);
     }
 
     private static SaveContactRequest householdRequest(Boolean apply, SaveContactRequest.Item... items) {

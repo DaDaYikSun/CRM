@@ -24,33 +24,6 @@ class MissJudgementTest {
     }
 
     @Nested
-    @DisplayName("판정 작업: 예정일 + 14일 당일은 누락이 아니고 다음 날 누락")
-    class DailyJudgement {
-
-        @Test
-        void 예정일_14일_뒤_당일은_누락이_아니다() {
-            assertThat(MissJudgement.judge(DUE, THRESHOLD, mar(15))).isEmpty();
-        }
-
-        @Test
-        void 그_다음_날_누락이고_원래_판정일을_저장한다() {
-            assertThat(MissJudgement.judge(DUE, THRESHOLD, mar(16))).contains(JUDGE_DATE);
-        }
-
-        @Test
-        void 판정_작업을_건너뛰고_늦게_돌려도_같은_판정일() {
-            assertThat(MissJudgement.judge(DUE, THRESHOLD, mar(20))).contains(JUDGE_DATE);
-        }
-
-        @Test
-        void 주기마다_복사한_기준을_쓴다() {
-            // 이 주기를 만들 때 기준이 21일이었다면 03-22까지 제때, 03-23이 판정일
-            assertThat(MissJudgement.judge(DUE, 21, mar(22))).isEmpty();
-            assertThat(MissJudgement.judge(DUE, 21, mar(23))).contains(mar(23));
-        }
-    }
-
-    @Nested
     @DisplayName("방문 완료 때 missed_at: 판정 전/뒤 × 기준 안/밖 (K20, T16)")
     class Completion {
 
@@ -113,13 +86,7 @@ class MissJudgementTest {
 
         @Test
         void 누락_기준은_1_이상() {
-            assertThatThrownBy(() -> MissJudgement.judge(DUE, 0, mar(20)))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
-        @Test
-        void 오늘_날짜가_비면_판정하지_않는다() {
-            assertThatThrownBy(() -> MissJudgement.judge(DUE, THRESHOLD, null))
+            assertThatThrownBy(() -> MissJudgement.onTimeDeadline(DUE, 0))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

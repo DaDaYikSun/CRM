@@ -126,10 +126,10 @@ Railway 프로젝트 하나에 서비스 3개를 둔다 (K1). 아래 순서대�
 | --- | --- | --- |
 | `response` | 공통 응답 C1: `ApiResponse`(`{ data }`), `PageResponse`(`{ items, page, size, total }`), `ErrorResponse`(`{ error: { code, message, fields? } }`) | Controller는 `ApiResponse.of(...)`를 돌려준다 |
 | `error` | `ErrorCode`(API 설계 1-5 코드 · 정책 4-2 문구), `ApiException`, `GlobalExceptionHandler`(오류 응답을 만드는 한 곳) | 업무 오류는 `throw new ApiException(ErrorCode.X)`. 필수 칸 검사는 `@NotBlank(message = "칸 이름")`처럼 칸 이름만 적으면 "{항목}을(를) 입력해 주세요."가 된다 |
-| `web` | `PageQuery`(20개 고정 · page 규칙, K16 ⑥), `IdempotencyFilter`(저장 두 번 막기, K15), `RequestTraceFilter`(요청 추적 ID · 요청 한 줄 로그, #641) | 목록 Controller는 `page`를 `String`으로 받아 `PageQuery.parse(page)` |
-| `time` | `KstClock`: `today()`, `weekStart()`/`weekEnd()`(월~일), `nowWithOffset()`(+09:00) | '오늘'은 이 값을 쿼리 `:today`로 넘긴다 |
+| `web` | `PageQuery`(10개 고정 · page 규칙, K16 ⑥, NFR-PERF-002), `IdempotencyFilter`(저장 두 번 막기, K15), `RequestTraceFilter`(요청 추적 ID · 요청 한 줄 로그, #641) | 목록 Controller는 `page`를 `String`으로 받아 `PageQuery.parse(page)` |
+| `time` | `KstClock`: `today()`, `now()`, `weekEnd()`(이번 주 일요일) | '오늘'은 이 값을 쿼리 `:today`로 넘긴다 |
 | `audit` | `AuditEntity`(created_by · created_at · updated_by · updated_at 자동 채움), `SessionKeys.STAFF_ID` | Entity가 `AuditEntity`를 상속. #143 로그인이 세션에 `SessionKeys.STAFF_ID`를 넣으면 '기록한 직원'이 채워진다 |
-| `setting` | `SettingService.getInt/getString/getDate`, `SettingKey` (계약 C2) | `settingService.getInt(SettingKey.MISS_THRESHOLD_DAYS)` |
+| `setting` | `SettingService.getInt/getString`, `SettingKey` (계약 C2) | `settingService.getInt(SettingKey.MISS_THRESHOLD_DAYS)` |
 | `security` | `SecurityConfig`(CSRF, `PasswordEncoder` = BCrypt), 보안 필터 오류도 C1 형식 | 로그인 · 역할 검사는 #143이 더한다 |
 | `seed` | 시드 계정 넣기 (POL-ACC-009) | 환경 변수 `SEED_*_PASSWORD` |
 | (초안 25) | `RuleChangeLogWriter` (K22) | 초안 25가 `common`에 더한다 |
@@ -138,7 +138,7 @@ Railway 프로젝트 하나에 서비스 3개를 둔다 (K1). 아래 순서대�
 
 1. 화면이 첫 저장 요청 전에 `GET /api/csrf`를 부른다. 응답과 함께 쿠키 `XSRF-TOKEN`이 내려간다 (쿠키가 없으면 어느 응답에든 같이 내려간다).
 2. 저장 요청(`POST` · `PUT` · `PATCH` · `DELETE`)마다 쿠키 `XSRF-TOKEN` 값을 헤더 `X-XSRF-TOKEN`에 싣는다.
-3. 로그인하면 토큰이 바뀐다. 화면은 요청마다 쿠키를 새로 읽는다.
+3. 로그인해도 토큰은 바뀌지 않는다 (직접 만든 로그인 `AuthController`라 Spring Security 로그인 처리를 거치지 않는다). 그래도 화면은 요청마다 쿠키를 새로 읽는다.
 4. 토큰이 없거나 틀리면 `403 FORBIDDEN` (C1 형식).
 5. 로그인 요청(`POST /api/auth/login`)도 같은 방법이다.
 
