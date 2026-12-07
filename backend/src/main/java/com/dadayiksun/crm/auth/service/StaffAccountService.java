@@ -2,6 +2,7 @@ package com.dadayiksun.crm.auth.service;
 
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,8 @@ import com.dadayiksun.crm.auth.domain.PasswordRule;
 import com.dadayiksun.crm.auth.domain.Role;
 import com.dadayiksun.crm.auth.domain.Staff;
 import com.dadayiksun.crm.auth.domain.StaffAccount;
+import com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent;
+import com.dadayiksun.crm.auth.domain.StaffDeactivatingEvent;
 import com.dadayiksun.crm.auth.repository.StaffRepository;
 import com.dadayiksun.crm.common.audit.CurrentStaffAuditor;
 import com.dadayiksun.crm.common.error.ApiException;
@@ -34,14 +37,17 @@ public class StaffAccountService {
     private final StaffSessionTerminator sessionTerminator;
     private final KstClock clock;
     private final CurrentStaffAuditor currentStaff;
+    private final ApplicationEventPublisher events;
 
     public StaffAccountService(StaffRepository staffRepository, PasswordEncoder passwordEncoder,
-            StaffSessionTerminator sessionTerminator, KstClock clock, CurrentStaffAuditor currentStaff) {
+            StaffSessionTerminator sessionTerminator, KstClock clock, CurrentStaffAuditor currentStaff,
+            ApplicationEventPublisher events) {
         this.staffRepository = staffRepository;
         this.passwordEncoder = passwordEncoder;
         this.sessionTerminator = sessionTerminator;
         this.clock = clock;
         this.currentStaff = currentStaff;
+        this.events = events;
     }
 
     /**
@@ -88,6 +94,12 @@ public class StaffAccountService {
         if (role != null || active != null) {
             rejectSelf(staffId);
         }
+        boolean deactivating = Boolean.FALSE.equals(active) && staff.active();
+        if (deactivating) {
+            // 잠금 순서 설정 행 → 직원 행 → 예약 행: 직원 행을 바꾸는 어떤 UPDATE(역할 포함)보다 먼저 예약 쓰기 잠금을 잡는다.
+            // 예약 저장 · 방문 저장과 서로 기다려 교착하지 않게 (POL-RSV-020, #633)
+            events.publishEvent(new StaffDeactivatingEvent(staffId));
+        }
         boolean endSessions = false;
         if (role != null && role != staff.role()) {
             staffRepository.updateRole(staffId, role);
@@ -97,7 +109,9 @@ public class StaffAccountService {
             if (active) {
                 staffRepository.reactivate(staffId);
             } else {
+                // 직원 행을 바꾼 뒤 맡은 예약을 담당 미정으로 (POL-RSV-020, #633). 예약 쓰기 잠금은 위에서 먼저 잡았다
                 staffRepository.deactivate(staffId, clock.now());
+                events.publishEvent(new StaffDeactivatedEvent(staffId));
                 endSessions = true;
             }
         }

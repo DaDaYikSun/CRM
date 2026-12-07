@@ -161,8 +161,11 @@ public class JdbcReservationRepository implements ReservationRepository {
     @Override
     public void updateTime(long reservationId, LocalDate reservedOn, LocalTime start, LocalTime end,
             Long groomerStaffId, String memo, long staffId) {
+        // 날짜가 바뀌면 전날 안내를 다시 보낼 수 있게 보낸 표시를 지운다 (POL-RSV-017, #633). MySQL은 SET을 왼쪽부터 처리해
+        // reserved_on을 바꾸기 전에 둬야 옛 날짜와 비교한다
         jdbc.update("""
-                UPDATE reservation SET reserved_on = :date, start_time = :start, end_time = :end,
+                UPDATE reservation SET reminder_sent_at = IF(reserved_on <> :date, NULL, reminder_sent_at),
+                       reserved_on = :date, start_time = :start, end_time = :end,
                        groomer_staff_id = :groomer, memo = :memo, updated_by = :staff
                  WHERE reservation_id = :id
                 """, new MapSqlParameterSource("id", reservationId).addValue("date", Date.valueOf(reservedOn))
@@ -177,6 +180,22 @@ public class JdbcReservationRepository implements ReservationRepository {
                  WHERE reservation_id = :id
                 """, new MapSqlParameterSource("id", reservationId).addValue("status", status.name())
                 .addValue("at", Timestamp.valueOf(at)).addValue("staff", staffId));
+    }
+
+    @Override
+    public int cancelBookedOfPet(long petId, LocalDateTime at) {
+        return jdbc.update("""
+                UPDATE reservation SET status = 'CANCELED', canceled_at = :at, canceled_by = NULL
+                 WHERE pet_id = :pet AND status = 'BOOKED' AND reserved_on >= :today
+                """, new MapSqlParameterSource("pet", petId).addValue("at", Timestamp.valueOf(at))
+                .addValue("today", Date.valueOf(at.toLocalDate())));
+    }
+
+    @Override
+    public int unassignGroomer(long staffId, LocalDate today) {
+        return jdbc.update("UPDATE reservation SET groomer_staff_id = NULL"
+                + " WHERE groomer_staff_id = :staff AND status = 'BOOKED' AND reserved_on >= :today",
+                new MapSqlParameterSource("staff", staffId).addValue("today", Date.valueOf(today)));
     }
 
     @Override
@@ -278,7 +297,7 @@ public class JdbcReservationRepository implements ReservationRepository {
                 + "   JOIN vaccine_type vt ON vt.vaccine_type_id = rv.vaccine_type_id"
                 + "   WHERE rv.reservation_id = r.reservation_id) AS vaccine_name"
                 + " FROM reservation r JOIN pet p ON p.pet_id = r.pet_id JOIN guardian g ON g.guardian_id = r.guardian_id"
-                + " WHERE r.status = 'BOOKED' AND r.reserved_on = :on AND r.reminder_sent_at IS NULL"
+                + " WHERE r.status = 'BOOKED' AND r.reserved_on = :on AND r.reminder_sent_at IS NULL AND p.status = 'ACTIVE'"
                 + " AND r.created_at <= :before AND g.sms_agreed = 1"
                 + " ORDER BY r.reservation_id",
                 new MapSqlParameterSource("on", Date.valueOf(reservedOn)).addValue("before",

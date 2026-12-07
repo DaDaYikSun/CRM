@@ -66,6 +66,16 @@ public interface ReservationRepository {
 
     void cancel(long reservationId, ReservationStatus status, LocalDateTime at, long staffId);
 
+    /**
+     * 무지개다리 → 그 아이의 남은(오늘 이후, at의 한국 날짜 포함) '예약됨' 예약을 취소 (POL-RSV-019, #633). 지난 날짜의 '예약됨'은
+     * 데스크가 노쇼 · 방문으로 정리하게 둔다. 자동 취소라 canceled_by는 비우고, 오늘 예약도 'CANCELED'다 (보호자의 당일 취소가 아니라
+     * 당일 취소율에 넣지 않음). 바꾼 행 수
+     */
+    int cancelBookedOfPet(long petId, LocalDateTime at);
+
+    /** 미용사 비활성화 → 그 미용사의 남은(오늘 이후) '예약됨' 예약을 담당 미정으로 (POL-RSV-020, #633). 지난 기록은 그대로. 바꾼 행 수 */
+    int unassignGroomer(long staffId, LocalDate today);
+
     /** 노쇼 표시 (POL-RSV-010, #436). 데스크가 직접 하고 자동으로 바꾸지 않는다 */
     void markNoShow(long reservationId, LocalDateTime at, long staffId);
 
@@ -111,7 +121,7 @@ public interface ReservationRepository {
             LocalTime start, String phone, String vaccineName) {
     }
 
-    /** 그 날짜 '예약됨' · 아직 안 보냄 · createdBefore 이전(같은 시각 포함)에 만든 예약 · 수신 동의 보호자 (POL-RSV-017) */
+    /** 그 날짜 '예약됨' · 아직 안 보냄 · createdBefore 이전(같은 시각 포함)에 만든 예약 · 수신 동의 보호자 · 활성 아이 (POL-RSV-017 · 019) */
     List<ReminderTarget> findReminderTargets(LocalDate reservedOn, LocalDateTime createdBefore);
 
     /** 보내기 직전에 잡는다: 아직 '예약됨'이고 안 보냈을 때만 표시하고 true (그 사이 취소됐거나 이미 보냈으면 false) */

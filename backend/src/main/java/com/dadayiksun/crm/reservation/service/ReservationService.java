@@ -92,7 +92,7 @@ public class ReservationService implements ReservationCommands {
         } else if (service == null) {
             errors.add(invalid("serviceType"));
         }
-        String memo = checkFields(d, service, errors);
+        String memo = checkFields(d, service, null, errors);
         throwIfAny(errors);
 
         // 아이 행 잠금 시간 초과도 500이 아니라 겹침으로 (PR #481 CodeRabbit 리뷰)
@@ -131,7 +131,9 @@ public class ReservationService implements ReservationCommands {
             throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
         }
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
-        String memo = checkFields(d, cur.serviceType(), errors);
+        // 날짜 · 시작 시각까지 그대로일 때만 지금 담당의 활성 검사를 건너뛴다: 옮기면 비활성 미용사가 새 자리를 차지하지 않게 (PR #654 리뷰)
+        boolean sameTime = java.util.Objects.equals(d.reservedOn(), cur.reservedOn()) && java.util.Objects.equals(d.startTime(), cur.start());
+        String memo = checkFields(d, cur.serviceType(), sameTime ? cur.groomerStaffId() : null, errors);
         throwIfAny(errors);
         if (pet.status() == PetStatus.RAINBOW) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
@@ -141,7 +143,6 @@ public class ReservationService implements ReservationCommands {
         // 날짜 · 시작 시각이 그대로면 저장된 끝 시각을 둔다: 메모 · 담당 미용사만 고쳐도 지금 설정으로 끝 시각이 바뀌지 않게
         // (POL-RSV-006, PR #458 CodeRabbit 리뷰). 담당 미용사까지 그대로면 차지한 자리가 안 바뀌어 겹침 · 정원도 다시 보지 않는다:
         // 정원을 줄인 뒤에도 이미 잡힌 예약의 메모 · 접종 종류는 고칠 수 있다 (POL-RSV-006, PR #466 CodeRabbit 리뷰)
-        boolean sameTime = d.reservedOn().equals(cur.reservedOn()) && d.startTime().equals(cur.start());
         boolean samePlace = sameTime && java.util.Objects.equals(groomerOf(cur.serviceType(), fixed), cur.groomerStaffId());
         LocalTime end = samePlace ? cur.end()
                 : checkTime(cur.serviceType(), pet.coatCode(), cur.petId(), d.reservedOn(), d.startTime(),
@@ -294,8 +295,12 @@ public class ReservationService implements ReservationCommands {
         return HHMM.format(t);
     }
 
-    /** 칸 검사 (만들기 · 고치기 공통). 다듬은 메모를 돌려준다 */
-    private String checkFields(Draft d, ServiceType serviceType, List<ErrorResponse.FieldError> errors) {
+    /**
+     * 칸 검사 (만들기 · 고치기 공통). 다듬은 메모를 돌려준다.
+     * keptGroomer: 고치기에서 날짜 · 시작 시각이 그대로일 때의 지금 담당. 그대로 두면 활성인지 다시 보지 않는다
+     * (비활성화 전에 잡힌 지난 예약도 메모는 고치게, #633). 옮기면 null이라 다시 본다 (PR #654 리뷰)
+     */
+    private String checkFields(Draft d, ServiceType serviceType, Long keptGroomer, List<ErrorResponse.FieldError> errors) {
         if (d.reservedOn() == null) {
             errors.add(new ErrorResponse.FieldError("reservedOn", ErrorCode.required("예약 날짜")));
         }
@@ -317,7 +322,8 @@ public class ReservationService implements ReservationCommands {
             if (!types.isEmpty()) {
                 errors.add(invalid("vaccineTypeIds"));
             }
-            if (d.groomerStaffId() != null && !reservations.isActiveGroomer(d.groomerStaffId())) {
+            if (d.groomerStaffId() != null && !d.groomerStaffId().equals(keptGroomer)
+                    && !reservations.isActiveGroomer(d.groomerStaffId())) {
                 errors.add(invalid("groomerStaffId"));
             }
         }

@@ -190,6 +190,24 @@ class ReservationServiceTest {
     }
 
     @Test
+    void 고치기는_지금_담당이_비활성이어도_그대로_두면_저장하고_다른_비활성_미용사로는_못_바꾼다_633() {
+        // 8 · 9는 비활성 미용사 (isActiveGroomer는 5만 true)
+        when(repo.lockById(47L)).thenReturn(Optional.of(new ReservationRepository.Current(47L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(11, 0), LocalTime.of(13, 0), 8L, ReservationStatus.BOOKED)));
+        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(47, ServiceType.GROOMING, LocalTime.of(11, 0),
+                LocalTime.of(13, 0), 8L)));
+
+        assertThat(service.update(47L, grooming("11:00", 8L), 3L)).isEqualTo(LocalTime.of(13, 0));
+        verify(repo).updateTime(47L, FRI, LocalTime.of(11, 0), LocalTime.of(13, 0), 8L, "엉킴", 3L);
+
+        assertThatThrownBy(() -> service.update(47L, grooming("11:00", 9L), 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        // 시각을 옮기면 담당이 그대로여도 활성인지 다시 본다: 비활성 미용사가 새 자리를 차지하지 않게 (PR #654 리뷰)
+        assertThatThrownBy(() -> service.update(47L, grooming("12:00", 8L), 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+    }
+
+    @Test
     void 노쇼는_예약됨만_표시하고_예약한_접종_종류를_담아_이벤트를_내고_다음_날을_돌려준다() {
         LocalDate today = LocalDate.of(2026, 12, 3);
         // 지금 09:00, 08:00 예약이라 시작 + 30분(08:30)이 지났다

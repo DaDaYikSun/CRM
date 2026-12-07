@@ -40,7 +40,8 @@ class StaffAccountServiceTest {
     private final StaffSessionTerminator terminator = mock(StaffSessionTerminator.class);
     private final KstClock clock = new KstClock(Clock.fixed(Instant.parse("2026-11-27T00:00:00Z"), ZoneId.of("UTC")));
     private final CurrentStaffAuditor current = mock(CurrentStaffAuditor.class);
-    private final StaffAccountService service = new StaffAccountService(repo, encoder, terminator, clock, current);
+    private final java.util.List<Object> published = new java.util.ArrayList<>();
+    private final StaffAccountService service = new StaffAccountService(repo, encoder, terminator, clock, current, published::add);
 
     @BeforeEach
     void 로그인한_관리자는_1번() {
@@ -81,6 +82,35 @@ class StaffAccountServiceTest {
         service.update(7L, null, false);
         verify(repo).deactivate(7L, LocalDateTime.of(2026, 11, 27, 9, 0));
         verify(terminator).terminateAll(7L);
+        // 맡은 예약을 담당 미정으로 돌리게 알린다 (POL-RSV-020, #633)
+        org.assertj.core.api.Assertions.assertThat(published).containsExactly(
+                new com.dadayiksun.crm.auth.domain.StaffDeactivatingEvent(7L), new com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent(7L));
+    }
+
+    @Test
+    void 비활성화는_직전_이벤트_직원_행_비활성화됨_이벤트_순서다_PR654() {
+        // 잠금 순서 설정 행(직전 이벤트) → 직원 행 → 예약 행(비활성화됨 이벤트): 예약 저장 · 방문 저장과 교착하지 않는다
+        org.springframework.context.ApplicationEventPublisher events = org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class);
+        StaffAccountService ordered = new StaffAccountService(repo, encoder, terminator, clock, current, events);
+        when(repo.findById(7L)).thenReturn(Optional.of(desk(true)));
+        ordered.update(7L, null, false);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(events, repo);
+        order.verify(events).publishEvent(new com.dadayiksun.crm.auth.domain.StaffDeactivatingEvent(7L));
+        order.verify(repo).deactivate(7L, LocalDateTime.of(2026, 11, 27, 9, 0));
+        order.verify(events).publishEvent(new com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent(7L));
+    }
+
+    @Test
+    void 역할과_비활성화를_함께_받아도_직전_이벤트를_역할_UPDATE보다_먼저_낸다_PR654() {
+        org.springframework.context.ApplicationEventPublisher events = org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class);
+        StaffAccountService ordered = new StaffAccountService(repo, encoder, terminator, clock, current, events);
+        when(repo.findById(7L)).thenReturn(Optional.of(desk(true)));
+        ordered.update(7L, Role.GROOMER, false);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(events, repo);
+        order.verify(events).publishEvent(new com.dadayiksun.crm.auth.domain.StaffDeactivatingEvent(7L));
+        order.verify(repo).updateRole(7L, Role.GROOMER);
+        order.verify(repo).deactivate(7L, LocalDateTime.of(2026, 11, 27, 9, 0));
+        order.verify(events).publishEvent(new com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent(7L));
     }
 
     @Test
