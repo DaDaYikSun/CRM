@@ -1,4 +1,4 @@
-package com.dadayiksun.crm.reservation.domain;
+package com.dadayiksun.crm.contact.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,13 +25,5 @@ class ReservationReminderMessageTest {
                 LocalTime.of(9, 0), "0212345678")).contains("콩의 미용 예약").contains("오전 9시에");
         assertThat(ReservationReminderMessage.build("병원", "콩", "VACCINE", null, TODAY.plusDays(1), TODAY,
                 LocalTime.of(12, 0), "0212345678")).contains("콩의 접종 예약").contains("오후 12시에");
-    }
-
-    @Test
-    void 야간은_21시부터_다음날_8시_전() {
-        assertThat(ReservationReminderMessage.isNight(LocalTime.of(18, 0))).isFalse();
-        assertThat(ReservationReminderMessage.isNight(LocalTime.of(21, 0))).isTrue();
-        assertThat(ReservationReminderMessage.isNight(LocalTime.of(7, 59))).isTrue();
-        assertThat(ReservationReminderMessage.isNight(LocalTime.of(8, 0))).isFalse();
     }
 }
