@@ -112,7 +112,9 @@ class ContactRepositoryDbTest extends RealDbTest {
         long otherGuardian = guardian(desk, "OK");
         groomingSchedule(pet(otherGuardian, "콩이", desk), LocalDate.of(2026, 12, 2));
 
-        List<HouseholdRule.Schedule> rows = query.householdSchedules(guardian, weekEnd);
+        // 범위에 주기가 있는 아이: 보리 · 구름 (#657)
+        assertThat(query.householdPetIds(guardian, weekEnd)).containsExactly(bori, gureum);
+        List<HouseholdRule.Schedule> rows = query.householdSchedules(guardian, weekEnd, List.of(bori, gureum));
 
         assertThat(rows).containsExactly(
                 new HouseholdRule.Schedule(boriEarly, bori, true, LocalDate.of(2026, 12, 20), 1),
@@ -129,7 +131,7 @@ class ContactRepositoryDbTest extends RealDbTest {
         long schedule = groomingSchedule(pet, DUE);
 
         Boolean[] locks = tx().execute(status -> {
-            assertThat(query.householdSchedules(guardian, DUE.plusDays(5)))
+            assertThat(query.householdSchedules(guardian, DUE.plusDays(5), List.of(pet)))
                     .extracting(HouseholdRule.Schedule::scheduleId).containsExactly(schedule);
             return new Boolean[] {
                     lockedElsewhere("schedule", "schedule_id", schedule),
@@ -140,6 +142,30 @@ class ContactRepositoryDbTest extends RealDbTest {
         assertThat(locks).containsExactly(true, false, false);
         // 트랜잭션이 끝나면 풀린다
         assertThat(lockedElsewhere("schedule", "schedule_id", schedule)).isFalse();
+    }
+
+    @Test
+    void 범위에_주기가_없는_형제는_아이_목록에_없고_넘기지_않은_아이의_주기는_잠그지_않는다() { // #657
+        long desk = staff("데스크가");
+        long guardian = guardian(desk, "OK");
+        long bori = pet(guardian, "보리", desk);
+        long boriGroom = groomingSchedule(bori, DUE);
+        long gureum = pet(guardian, "구름", desk);
+        long gureumGroom = groomingSchedule(gureum, DUE);
+        long dubu = pet(guardian, "두부", desk);
+        groomingSchedule(dubu, DUE.plusDays(30)); // 이번 주 뒤, 누락 아님 → 범위 밖
+
+        assertThat(query.householdPetIds(guardian, DUE.plusDays(5))).containsExactly(bori, gureum);
+
+        Boolean[] locks = tx().execute(status -> {
+            assertThat(query.householdSchedules(guardian, DUE.plusDays(5), List.of(bori)))
+                    .extracting(HouseholdRule.Schedule::scheduleId).containsExactly(boriGroom);
+            return new Boolean[] {
+                    lockedElsewhere("schedule", "schedule_id", boriGroom),
+                    lockedElsewhere("schedule", "schedule_id", gureumGroom)};
+        });
+
+        assertThat(locks).containsExactly(true, false);
     }
 
     // ---------------------------------------------------------------- scheduleState (NOT EXISTS, FOR UPDATE OF s) · forEdit
