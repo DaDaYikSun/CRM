@@ -34,7 +34,7 @@ export function Sidebar({ items = [], homeHref }: SidebarProps) {
       <span className={styles.mark}>
         <Image src="/brand/dolaolgae-mark.png" alt="" width={28} height={28} priority />
       </span>
-      돌아올개 CRM
+      돌아올개
     </>
   );
   return (
