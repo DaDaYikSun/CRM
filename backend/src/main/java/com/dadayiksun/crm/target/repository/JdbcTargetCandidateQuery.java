@@ -12,11 +12,12 @@ import java.util.Map;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import com.dadayiksun.crm.target.domain.TargetCandidate;
+import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.target.domain.TargetCandidate.ContactState;
 import com.dadayiksun.crm.target.domain.TargetCandidate.GuardianDisplay;
 import com.dadayiksun.crm.target.domain.TargetCandidate.ServiceType;
 import com.dadayiksun.crm.target.domain.TargetCandidate.TodayContact;
+import com.dadayiksun.crm.target.domain.TargetCandidate;
 
 /**
  * {@link TargetCandidateQuery}의 MySQL 조회. 날짜는 백엔드가 한국 시간으로 정해 넘기고 {@code CURDATE()}는 쓰지 않는다
@@ -84,7 +85,7 @@ public class JdbcTargetCandidateQuery implements TargetCandidateQuery {
                 date(rs, "missed_at"),
                 ContactState.valueOf(rs.getString("contact_state")),
                 date(rs, "next_contact_date"),
-                "ACTIVE".equals(rs.getString("pet_status")),
+                PetStatus.valueOf(rs.getString("pet_status")) == PetStatus.ACTIVE,
                 date(rs, "contact_hold_until"),
                 rs.getBoolean("tag_no_contact"),
                 guardian(rs),

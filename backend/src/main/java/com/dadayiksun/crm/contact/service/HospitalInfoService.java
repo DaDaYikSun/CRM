@@ -15,6 +15,7 @@ import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.setting.SettingKey;
 import com.dadayiksun.crm.common.setting.SettingService;
 import com.dadayiksun.crm.contact.dto.HospitalInfo;
+import com.dadayiksun.crm.customer.domain.PhoneNumber;
 
 /**
  * B-04 병원 이름 · 전화번호 (계약 C18, FR-ADM-008, POL-RPT-001, DB 4-8, #180). 문자 {병원 이름} · {병원 전화번호}와 리포트가 같은 값을 쓴다.
@@ -31,7 +32,6 @@ public class HospitalInfoService {
 
     /** 컬럼 길이 (DB 4-8 setting_value VARCHAR(100)) */
     static final int VALUE_MAX = 100;
-    private static final Pattern SEPARATORS = Pattern.compile("[-\\s]");
     private static final Pattern DIGITS = Pattern.compile("^[0-9]+$");
 
     private final SettingService settings;
@@ -67,7 +67,8 @@ public class HospitalInfoService {
     /** 이름은 앞뒤 공백을 지우고, 번호는 숫자만 남긴다. 비면 '{항목}을(를) 입력해 주세요.', 형식 · 길이가 틀리면 공통 문구 (정책 4-2) */
     static HospitalInfo validate(HospitalInfo input) {
         String name = input == null || input.name() == null ? "" : input.name().strip();
-        String phone = input == null || input.phone() == null ? "" : SEPARATORS.matcher(input.phone()).replaceAll("");
+        // 하이픈 · 띄어쓰기 지우기는 보호자 번호와 같은 규칙 한 곳 (#619)
+        String phone = PhoneNumber.normalize(input == null ? null : input.phone());
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
         if (name.isEmpty()) {
             errors.add(new ErrorResponse.FieldError("name", ErrorCode.required("병원 이름")));

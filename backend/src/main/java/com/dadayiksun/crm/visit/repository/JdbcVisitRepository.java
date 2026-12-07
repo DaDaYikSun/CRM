@@ -16,6 +16,9 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
+import com.dadayiksun.crm.customer.domain.PetStatus;
+import com.dadayiksun.crm.visit.domain.ServiceType;
+
 /** {@link VisitRepository}의 MySQL 구현. 날짜 · 시각은 백엔드가 한국 시간으로 정해 넘긴다 (DB 설계 1장). */
 @Repository
 public class JdbcVisitRepository implements VisitRepository {
@@ -31,7 +34,7 @@ public class JdbcVisitRepository implements VisitRepository {
         // FOR UPDATE: 같은 아이의 방문 저장을 트랜잭션 끝까지 한 줄로 세워, 동시에 온 같은 날 같은 종류 두 건이
         // 둘 다 existsSameDay를 통과하지 않게 한다 (PR #220 리뷰). 다른 아이 저장은 기다리지 않는다
         return jdbc.query("SELECT status, birth_date FROM pet WHERE pet_id = :id FOR UPDATE", Map.of("id", petId),
-                (rs, i) -> new Pet(rs.getString("status"), rs.getDate("birth_date").toLocalDate())).stream().findFirst();
+                (rs, i) -> new Pet(PetStatus.valueOf(rs.getString("status")), rs.getDate("birth_date").toLocalDate())).stream().findFirst();
     }
 
     @Override
@@ -43,12 +46,12 @@ public class JdbcVisitRepository implements VisitRepository {
     }
 
     @Override
-    public boolean existsSameDay(long petId, String serviceType, Long vaccineTypeId, LocalDate visitDate) {
+    public boolean existsSameDay(long petId, ServiceType serviceType, Long vaccineTypeId, LocalDate visitDate) {
         Integer n = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM visit
                  WHERE pet_id = :petId AND service_type = :service AND visit_date = :date
                    AND vaccine_type_id <=> :typeId
-                """, new MapSqlParameterSource("petId", petId).addValue("service", serviceType)
+                """, new MapSqlParameterSource("petId", petId).addValue("service", serviceType.name())
                 .addValue("date", Date.valueOf(visitDate)).addValue("typeId", vaccineTypeId, Types.BIGINT),
                 Integer.class);
         return n != null && n > 0;
@@ -64,7 +67,7 @@ public class JdbcVisitRepository implements VisitRepository {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """, Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, r.petId());
-            ps.setString(2, r.serviceType());
+            ps.setString(2, r.serviceType().name());
             if (r.vaccineTypeId() == null) {
                 ps.setNull(3, Types.BIGINT);
             } else {
@@ -93,7 +96,7 @@ public class JdbcVisitRepository implements VisitRepository {
                   LEFT JOIN vaccine_type vt ON vt.vaccine_type_id = v.vaccine_type_id
                  WHERE v.pet_id = :petId AND v.service_type IN (:types)
                 """, new MapSqlParameterSource("petId", petId).addValue("types", serviceTypes),
-                (rs, i) -> new LineRow(rs.getLong("visit_id"), rs.getString("service_type"),
+                (rs, i) -> new LineRow(rs.getLong("visit_id"), ServiceType.valueOf(rs.getString("service_type")),
                         rs.getString("vaccine_type_name"), rs.getDate("visit_date").toLocalDate(), rs.getString("memo"),
                         rs.getString("staff_name"), rs.getTimestamp("created_at").toLocalDateTime(),
                         rs.getBoolean("is_edited"), rs.getLong("created_by"), rs.getString("brought_by_phone")));
@@ -105,7 +108,7 @@ public class JdbcVisitRepository implements VisitRepository {
                 SELECT visit_id, service_type, memo, brought_by_phone, created_by, created_at, is_edited
                   FROM visit WHERE visit_id = :id FOR UPDATE
                 """, Map.of("id", visitId),
-                (rs, i) -> new EditTarget(rs.getLong("visit_id"), rs.getString("service_type"), rs.getString("memo"),
+                (rs, i) -> new EditTarget(rs.getLong("visit_id"), ServiceType.valueOf(rs.getString("service_type")), rs.getString("memo"),
                         rs.getString("brought_by_phone"), rs.getLong("created_by"),
                         rs.getTimestamp("created_at").toLocalDateTime(), rs.getBoolean("is_edited")))
                 .stream().findFirst();

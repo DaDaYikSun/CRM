@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.dadayiksun.crm.customer.dto.OptionResponses.VaccineTypeOption;
 import com.dadayiksun.crm.customer.service.OptionQueryService;
 import com.dadayiksun.crm.cycle.domain.Schedule;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.service.CycleQueryService;
 
 /** 아이 상세 schedules (C4, API 설계 3-3): 예정일 순, 접종 종류 이름, 저장된 누락만 */

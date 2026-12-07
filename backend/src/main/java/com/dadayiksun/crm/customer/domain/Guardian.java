@@ -10,6 +10,8 @@ import com.dadayiksun.crm.common.audit.AuditEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -49,11 +51,13 @@ public class Guardian extends AuditEntity {
 
     /** PHONE 또는 SMS, 없으면 null. */
     @Column(name = "preferred_contact", length = 5, columnDefinition = "enum('PHONE','SMS')")
-    private String preferredContact;
+    @Enumerated(EnumType.STRING)
+    private PreferredContact preferredContact;
 
     /** OK 또는 WRONG(번호 오류). 번호를 바꾸면 OK로 돌아간다 (POL-REG-008). */
     @Column(name = "phone_status", nullable = false, length = 5, columnDefinition = "enum('OK','WRONG')")
-    private String phoneStatus = "OK";
+    @Enumerated(EnumType.STRING)
+    private PhoneStatus phoneStatus = PhoneStatus.OK;
 
     /** 번호 마지막 확인일. 등록할 때 한국 날짜 오늘 (DB 설계 4-2, POL-REG-008). */
     @Column(name = "phone_checked_at", nullable = false)
@@ -116,18 +120,18 @@ public class Guardian extends AuditEntity {
     public void changePhone(String phone, LocalDate today) {
         this.phone = phone;
         this.phoneCheckedAt = today;
-        this.phoneStatus = "OK";
+        this.phoneStatus = PhoneStatus.OK;
     }
 
     /** 연락 결과 '번호 오류' (FR-CNT-003). 번호를 고치면 changePhone이 OK로 되돌린다 */
     public void markPhoneWrong() {
-        this.phoneStatus = "WRONG";
+        this.phoneStatus = PhoneStatus.WRONG;
     }
 
     /** 번호 확인 배너 [확인함]: 번호는 그대로 두고 확인 날짜는 오늘, 상태는 OK (FR-CUS-006, API 설계 3-3 phone-confirm) */
     public void confirmPhone(LocalDate today) {
         this.phoneCheckedAt = today;
-        this.phoneStatus = "OK";
+        this.phoneStatus = PhoneStatus.OK;
     }
 
     /**
@@ -135,7 +139,7 @@ public class Guardian extends AuditEntity {
      * '지났으면'이라 정확히 1년인 날은 아직 아니고 그다음 날부터다.
      */
     public boolean phoneCheckNeeded(LocalDate today) {
-        return "WRONG".equals(phoneStatus) || phoneCheckedAt.plus(PHONE_CHECK_PERIOD).isBefore(today);
+        return phoneStatus == PhoneStatus.WRONG || phoneCheckedAt.plus(PHONE_CHECK_PERIOD).isBefore(today);
     }
 
     /** POL-REG-008 고정값: 마지막 확인 후 1년이 지나면 '오래됨' (접종이 1년 주기라 그 사이 한 번은 방문한다) */
@@ -145,7 +149,7 @@ public class Guardian extends AuditEntity {
         this.subPhone = subPhone;
     }
 
-    public void changePreferredContact(String preferredContact) {
+    public void changePreferredContact(PreferredContact preferredContact) {
         this.preferredContact = preferredContact;
     }
 
@@ -195,11 +199,11 @@ public class Guardian extends AuditEntity {
     }
 
     public String getPreferredContact() {
-        return preferredContact;
+        return preferredContact == null ? null : preferredContact.name(); // 응답 · DB 값은 글자 그대로
     }
 
     public String getPhoneStatus() {
-        return phoneStatus;
+        return phoneStatus.name();
     }
 
     public LocalDate getPhoneCheckedAt() {

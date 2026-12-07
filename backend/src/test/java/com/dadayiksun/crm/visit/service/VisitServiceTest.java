@@ -1,5 +1,7 @@
 package com.dadayiksun.crm.visit.service;
 
+import com.dadayiksun.crm.customer.domain.PetStatus;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -75,7 +77,7 @@ class VisitServiceTest {
         long id = service.record(PET, vaccine(COMBO, LocalDate.of(2026, 11, 24)), DESK);
 
         VisitRepository.Row row = visits.rows.get(0);
-        assertThat(row.serviceType()).isEqualTo("VACCINE");
+        assertThat(row.serviceType()).isEqualTo(ServiceType.VACCINE);
         assertThat(row.vaccineTypeId()).isEqualTo(COMBO);
         assertThat(row.visitDate()).isEqualTo(LocalDate.of(2026, 11, 24));
         assertThat(row.createdBy()).isEqualTo(3L);
@@ -179,9 +181,9 @@ class VisitServiceTest {
 
     @Test
     void 타임라인_줄은_접종이면_종류_이름_미용이면_미용() {
-        visits.lines.add(new VisitRepository.LineRow(1, "VACCINE", "종합백신", TODAY, null, "데스크",
+        visits.lines.add(new VisitRepository.LineRow(1, ServiceType.VACCINE, "종합백신", TODAY, null, "데스크",
                 LocalDateTime.of(2026, 11, 25, 9, 0), false, 3L, null));
-        visits.lines.add(new VisitRepository.LineRow(2, "GROOMING", null, TODAY, "전체", "미용사",
+        visits.lines.add(new VisitRepository.LineRow(2, ServiceType.GROOMING, null, TODAY, "전체", "미용사",
                 LocalDateTime.of(2026, 11, 25, 9, 30), true, 4L, "01000000000"));
 
         assertThat(service.lines(PET, Set.of("VACCINE", "GROOMING")))
@@ -204,11 +206,11 @@ class VisitServiceTest {
 
     @Test
     void 타임라인_수정_버튼은_본인이_오늘_남긴_기록이고_역할이_쓸_수_있을_때만() {
-        visits.lines.add(new VisitRepository.LineRow(1, "VACCINE", "종합백신", TODAY, null, "데스크",
+        visits.lines.add(new VisitRepository.LineRow(1, ServiceType.VACCINE, "종합백신", TODAY, null, "데스크",
                 LocalDateTime.of(2026, 11, 25, 9, 0), false, 3L, null)); // 데스크(3)가 오늘
-        visits.lines.add(new VisitRepository.LineRow(2, "GROOMING", null, TODAY, null, "미용사",
+        visits.lines.add(new VisitRepository.LineRow(2, ServiceType.GROOMING, null, TODAY, null, "미용사",
                 LocalDateTime.of(2026, 11, 25, 0, 0), false, 4L, null)); // 미용사(4)가 오늘 0시
-        visits.lines.add(new VisitRepository.LineRow(3, "GROOMING", null, TODAY.minusDays(1), null, "미용사",
+        visits.lines.add(new VisitRepository.LineRow(3, ServiceType.GROOMING, null, TODAY.minusDays(1), null, "미용사",
                 LocalDateTime.of(2026, 11, 24, 23, 59), false, 4L, null)); // 미용사(4)가 어제 23:59 (자정 경계)
 
         Set<String> both = Set.of("VACCINE", "GROOMING");
@@ -224,8 +226,8 @@ class VisitServiceTest {
     static class FakeVisits implements VisitRepository {
         final List<Row> rows = new ArrayList<>();
         final List<LineRow> lines = new ArrayList<>();
-        private final Map<Long, Pet> pets = new HashMap<>(Map.of(PET, new Pet("ACTIVE", BIRTH),
-                RAINBOW_PET, new Pet("RAINBOW", BIRTH)));
+        private final Map<Long, Pet> pets = new HashMap<>(Map.of(PET, new Pet(PetStatus.ACTIVE, BIRTH),
+                RAINBOW_PET, new Pet(PetStatus.RAINBOW, BIRTH)));
 
         @Override
         public Optional<Pet> pet(long petId) {
@@ -238,8 +240,8 @@ class VisitServiceTest {
         }
 
         @Override
-        public boolean existsSameDay(long petId, String serviceType, Long vaccineTypeId, LocalDate visitDate) {
-            return rows.stream().anyMatch(r -> r.petId() == petId && r.serviceType().equals(serviceType)
+        public boolean existsSameDay(long petId, ServiceType serviceType, Long vaccineTypeId, LocalDate visitDate) {
+            return rows.stream().anyMatch(r -> r.petId() == petId && r.serviceType() == serviceType
                     && Objects.equals(r.vaccineTypeId(), vaccineTypeId) && r.visitDate().equals(visitDate));
         }
 
@@ -251,7 +253,7 @@ class VisitServiceTest {
 
         @Override
         public List<LineRow> lines(long petId, Collection<String> serviceTypes) {
-            return lines.stream().filter(l -> serviceTypes.contains(l.serviceType())).toList();
+            return lines.stream().filter(l -> serviceTypes.contains(l.serviceType().name())).toList();
         }
 
         /** 고칠 방문 (#178) */

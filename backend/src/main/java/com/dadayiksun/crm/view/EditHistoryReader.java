@@ -15,6 +15,7 @@ import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -48,12 +49,12 @@ public class EditHistoryReader {
 
     @Transactional(readOnly = true)
     public List<Item> read(String targetTypeRaw, String targetIdRaw, CurrentStaff staff) {
-        String targetType = parseType(targetTypeRaw);
+        TargetType targetType = parseType(targetTypeRaw);
         long targetId = parseId(targetIdRaw);
-        if ("VISIT".equals(targetType)) {
+        if (targetType == TargetType.VISIT) {
             List<String> service = jdbc.queryForList("SELECT service_type FROM visit WHERE visit_id = ?",
                     String.class, targetId);
-            if (staff.role() == Role.GROOMER && !service.isEmpty() && !"GROOMING".equals(service.get(0))) {
+            if (staff.role() == Role.GROOMER && !service.isEmpty() && ServiceType.parse(service.get(0)).orElse(null) != ServiceType.GROOMING) {
                 throw new ApiException(ErrorCode.FORBIDDEN); // 접종 기록 거부 (POL-ACC-011)
             }
             if (service.isEmpty()) {
@@ -76,7 +77,7 @@ public class EditHistoryReader {
                 """, (rs, i) -> new Item(read(rs.getString("before_json")), read(rs.getString("after_json")),
                 rs.getString("staff_name"),
                 rs.getTimestamp("created_at").toLocalDateTime().atZone(KstClock.ZONE).toOffsetDateTime()),
-                targetType, String.valueOf(targetId));
+                targetType.name(), String.valueOf(targetId));
         return rows.stream()
                 .map(r -> new Item(mask(r.before(), staff.role()), mask(r.after(), staff.role()), r.staffName(),
                         r.changedAt()))
@@ -104,13 +105,17 @@ public class EditHistoryReader {
         }
     }
 
-    private static String parseType(String raw) {
+    /** change_log.target_type 중 수정 이력이 있는 것 (RecordEditLogWriter) */
+    private enum TargetType { VISIT, CONTACT_LOG }
+
+    private static TargetType parseType(String raw) {
         String type = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
         // 없거나 정해진 값 밖이면 400 (RoleAccessRules 설명의 '수정 이력 targetType 없음'). 화면은 늘 값을 보낸다
-        if (!type.equals("VISIT") && !type.equals("CONTACT_LOG")) {
+        try {
+            return TargetType.valueOf(type);
+        } catch (IllegalArgumentException e) {
             throw invalid("targetType");
         }
-        return type;
     }
 
     private static long parseId(String raw) {

@@ -1,5 +1,6 @@
 package com.dadayiksun.crm.reservation.domain;
 
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.DayOfWeek;
@@ -29,9 +30,9 @@ class ReservationRulesTest {
 
     @Test
     void 걸리는_시간은_접종_설정값_미용은_털_유형별() {
-        assertThat(ReservationRules.durationMinutes(S, "VACCINE", "LONG")).isEqualTo(30);
-        assertThat(ReservationRules.durationMinutes(S, "GROOMING", "MEDIUM")).isEqualTo(60);
-        assertThat(ReservationRules.durationMinutes(S, "GROOMING", "CURLY")).isEqualTo(120);
+        assertThat(ReservationRules.durationMinutes(S, ServiceType.VACCINE, "LONG")).isEqualTo(30);
+        assertThat(ReservationRules.durationMinutes(S, ServiceType.GROOMING, "MEDIUM")).isEqualTo(60);
+        assertThat(ReservationRules.durationMinutes(S, ServiceType.GROOMING, "CURLY")).isEqualTo(120);
     }
 
     @Test
@@ -56,40 +57,40 @@ class ReservationRulesTest {
 
     @Test
     void 미용은_같은_미용사와_겹치면_막고_미정은_세지_않는다() {
-        List<Booked> day = List.of(new Booked(1, "GROOMING", t("10:00"), t("12:00"), 5L),
-                new Booked(2, "GROOMING", t("10:00"), t("11:00"), null));
-        assertThat(ReservationRules.conflicts(day, "GROOMING", 5L, t("11:00"), t("12:00"), 2, null)).isTrue();
-        assertThat(ReservationRules.conflicts(day, "GROOMING", 5L, t("12:00"), t("13:00"), 2, null)).isFalse(); // 끝과 맞닿음
-        assertThat(ReservationRules.conflicts(day, "GROOMING", 6L, t("10:00"), t("11:00"), 2, null)).isFalse(); // 다른 미용사
-        assertThat(ReservationRules.conflicts(day, "GROOMING", null, t("10:00"), t("11:00"), 2, null)).isFalse(); // 미정
-        assertThat(ReservationRules.conflicts(day, "GROOMING", 5L, t("10:00"), t("12:00"), 2, 1L)).isFalse(); // 자기 자신
+        List<Booked> day = List.of(new Booked(1, ServiceType.GROOMING, t("10:00"), t("12:00"), 5L),
+                new Booked(2, ServiceType.GROOMING, t("10:00"), t("11:00"), null));
+        assertThat(ReservationRules.conflicts(day, ServiceType.GROOMING, 5L, t("11:00"), t("12:00"), 2, null)).isTrue();
+        assertThat(ReservationRules.conflicts(day, ServiceType.GROOMING, 5L, t("12:00"), t("13:00"), 2, null)).isFalse(); // 끝과 맞닿음
+        assertThat(ReservationRules.conflicts(day, ServiceType.GROOMING, 6L, t("10:00"), t("11:00"), 2, null)).isFalse(); // 다른 미용사
+        assertThat(ReservationRules.conflicts(day, ServiceType.GROOMING, null, t("10:00"), t("11:00"), 2, null)).isFalse(); // 미정
+        assertThat(ReservationRules.conflicts(day, ServiceType.GROOMING, 5L, t("10:00"), t("12:00"), 2, 1L)).isFalse(); // 자기 자신
     }
 
     @Test
     void 접종은_한_칸에_설정한_수까지() {
-        List<Booked> one = List.of(new Booked(1, "VACCINE", t("10:00"), t("10:30"), null));
-        assertThat(ReservationRules.conflicts(one, "VACCINE", null, t("10:00"), t("10:30"), 2, null)).isFalse();
-        List<Booked> two = List.of(one.get(0), new Booked(2, "VACCINE", t("10:00"), t("10:30"), null));
-        assertThat(ReservationRules.conflicts(two, "VACCINE", null, t("10:00"), t("10:30"), 2, null)).isTrue();
-        assertThat(ReservationRules.conflicts(two, "VACCINE", null, t("10:30"), t("11:00"), 2, null)).isFalse();
+        List<Booked> one = List.of(new Booked(1, ServiceType.VACCINE, t("10:00"), t("10:30"), null));
+        assertThat(ReservationRules.conflicts(one, ServiceType.VACCINE, null, t("10:00"), t("10:30"), 2, null)).isFalse();
+        List<Booked> two = List.of(one.get(0), new Booked(2, ServiceType.VACCINE, t("10:00"), t("10:30"), null));
+        assertThat(ReservationRules.conflicts(two, ServiceType.VACCINE, null, t("10:00"), t("10:30"), 2, null)).isTrue();
+        assertThat(ReservationRules.conflicts(two, ServiceType.VACCINE, null, t("10:30"), t("11:00"), 2, null)).isFalse();
     }
 
     @Test
     void 접종_정원은_칸마다_센다() {
         // 접종 60분 설정에서 10:00~10:30, 10:30~11:00이 있으면 새 10:00~11:00은 칸마다 2건 → 정원 2면 허용, 1이면 막힘 (PR #458 리뷰)
-        List<Booked> split = List.of(new Booked(1, "VACCINE", t("10:00"), t("10:30"), null),
-                new Booked(2, "VACCINE", t("10:30"), t("11:00"), null));
-        assertThat(ReservationRules.conflicts(split, "VACCINE", null, t("10:00"), t("11:00"), 2, null)).isFalse();
-        assertThat(ReservationRules.conflicts(split, "VACCINE", null, t("10:00"), t("11:00"), 1, null)).isTrue();
+        List<Booked> split = List.of(new Booked(1, ServiceType.VACCINE, t("10:00"), t("10:30"), null),
+                new Booked(2, ServiceType.VACCINE, t("10:30"), t("11:00"), null));
+        assertThat(ReservationRules.conflicts(split, ServiceType.VACCINE, null, t("10:00"), t("11:00"), 2, null)).isFalse();
+        assertThat(ReservationRules.conflicts(split, ServiceType.VACCINE, null, t("10:00"), t("11:00"), 1, null)).isTrue();
     }
 
     @Test
     void 같은_아이_같은_서비스는_시간이_겹칠_때만() {
-        List<Booked> day = List.of(new Booked(1, "GROOMING", t("10:00"), t("11:00"), null, 12L));
-        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", t("10:30"), t("11:30"), null)).isTrue();
-        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", t("11:00"), t("12:00"), null)).isFalse();
-        assertThat(ReservationRules.duplicateForPet(day, 12L, "VACCINE", t("10:00"), t("10:30"), null)).isFalse();
-        assertThat(ReservationRules.duplicateForPet(day, 12L, "GROOMING", t("10:00"), t("11:00"), 1L)).isFalse(); // 자기 자신
-        assertThat(ReservationRules.duplicateForPet(day, 13L, "GROOMING", t("10:00"), t("11:00"), null)).isFalse();
+        List<Booked> day = List.of(new Booked(1, ServiceType.GROOMING, t("10:00"), t("11:00"), null, 12L));
+        assertThat(ReservationRules.duplicateForPet(day, 12L, ServiceType.GROOMING, t("10:30"), t("11:30"), null)).isTrue();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, ServiceType.GROOMING, t("11:00"), t("12:00"), null)).isFalse();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, ServiceType.VACCINE, t("10:00"), t("10:30"), null)).isFalse();
+        assertThat(ReservationRules.duplicateForPet(day, 12L, ServiceType.GROOMING, t("10:00"), t("11:00"), 1L)).isFalse(); // 자기 자신
+        assertThat(ReservationRules.duplicateForPet(day, 13L, ServiceType.GROOMING, t("10:00"), t("11:00"), null)).isFalse();
     }
 }

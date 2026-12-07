@@ -1,5 +1,6 @@
 package com.dadayiksun.crm.dashboard.service;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,9 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.contact.domain.ContactMethod;
+import com.dadayiksun.crm.contact.domain.ContactResult;
 import com.dadayiksun.crm.dashboard.domain.MetricsPeriod;
 import com.dadayiksun.crm.dashboard.dto.MetricsResponse;
 import com.dadayiksun.crm.dashboard.repository.DashboardMetricsQuery;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * S-02 재방문 지표 · 연락 효과 지표 (FR-DASH-002 · 003, C15, API 설계 3-8, DB 설계 5-4).
@@ -22,10 +26,10 @@ import com.dadayiksun.crm.dashboard.repository.DashboardMetricsQuery;
 @Transactional(readOnly = true)
 public class DashboardMetricsService {
 
-    /** 결과 유형 5가지 (NFR-DATA-003, contact_log.result) */
-    static final List<String> RESULTS = List.of("BOOKED", "NO_ANSWER", "REFUSED", "OTHER_HOSPITAL", "WRONG_NUMBER");
+    /** 결과 유형 5가지 (NFR-DATA-003, contact_log.result). 값 목록은 contact enum 한 곳 (#619) */
+    static final List<String> RESULTS = Arrays.stream(ContactResult.values()).map(Enum::name).toList();
     /** 연락 방법 (contact_log.method) */
-    static final List<String> METHODS = List.of("PHONE", "SMS");
+    static final List<String> METHODS = Arrays.stream(ContactMethod.values()).map(Enum::name).toList();
 
     private final DashboardMetricsQuery query;
     private final KstClock clock;
@@ -37,15 +41,16 @@ public class DashboardMetricsService {
 
     public MetricsResponse metrics(String fromRaw, String toRaw) {
         MetricsPeriod period = MetricsPeriod.parse(fromRaw, toRaw, clock.today());
-        Map<String, DashboardMetricsQuery.RevisitCount> revisit = byKey(query.revisit(period.from(), period.to()),
-                DashboardMetricsQuery.RevisitCount::serviceType);
-        Map<String, DashboardMetricsQuery.GapAverage> gap = byKey(query.gapAverage(period.from(), period.to()),
-                DashboardMetricsQuery.GapAverage::serviceType);
+        // 조회 글자는 받는 자리에서 한 번 enum으로
+        Map<ServiceType, DashboardMetricsQuery.RevisitCount> revisit = byKey(query.revisit(period.from(), period.to()),
+                r -> ServiceType.valueOf(r.serviceType()));
+        Map<ServiceType, DashboardMetricsQuery.GapAverage> gap = byKey(query.gapAverage(period.from(), period.to()),
+                g -> ServiceType.valueOf(g.serviceType()));
 
-        DashboardMetricsQuery.RevisitCount vaccine = revisit.getOrDefault("VACCINE",
-                new DashboardMetricsQuery.RevisitCount("VACCINE", 0, 0));
-        DashboardMetricsQuery.RevisitCount grooming = revisit.getOrDefault("GROOMING",
-                new DashboardMetricsQuery.RevisitCount("GROOMING", 0, 0));
+        DashboardMetricsQuery.RevisitCount vaccine = revisit.getOrDefault(ServiceType.VACCINE,
+                new DashboardMetricsQuery.RevisitCount(ServiceType.VACCINE.name(), 0, 0));
+        DashboardMetricsQuery.RevisitCount grooming = revisit.getOrDefault(ServiceType.GROOMING,
+                new DashboardMetricsQuery.RevisitCount(ServiceType.GROOMING.name(), 0, 0));
         // 재방문 아이 = 대상 아이 − 누락 아이, 재방문율 = 1 − 누락률 (합이 늘 100%, POL-MISS-003)
 
         MetricsResponse.Ratio vaccineMiss = MetricsResponse.Ratio.of(vaccine.missedPets(), vaccine.pets());
@@ -53,7 +58,7 @@ public class DashboardMetricsService {
         return new MetricsResponse(period.from(), period.to(),
                 new MetricsResponse.Revisit(vaccineMiss.complement(), groomingMiss.complement()),
                 vaccineMiss,
-                new MetricsResponse.GapDays(avg(gap.get("VACCINE")), avg(gap.get("GROOMING"))),
+                new MetricsResponse.GapDays(avg(gap.get(ServiceType.VACCINE)), avg(gap.get(ServiceType.GROOMING))),
                 conversions(RESULTS, query.conversionByResult(period.from(), period.to())),
                 conversions(METHODS, query.conversionByMethod(period.from(), period.to())));
     }
@@ -74,7 +79,7 @@ public class DashboardMetricsService {
         return out;
     }
 
-    private static <T> Map<String, T> byKey(List<T> rows, Function<T, String> key) {
+    private static <K, T> Map<K, T> byKey(List<T> rows, Function<T, K> key) {
         return rows.stream().collect(Collectors.toMap(key, Function.identity()));
     }
 }
