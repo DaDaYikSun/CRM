@@ -6,6 +6,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,7 +31,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.dadayiksun.crm.common.error.ApiException;
+import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.service.ContactFollowUpService;
 import com.dadayiksun.crm.customer.domain.Chosung;
 import com.dadayiksun.crm.customer.domain.PetStatus;
@@ -60,7 +61,7 @@ import com.dadayiksun.crm.visit.domain.VisitRecordedEvent;
  *       전환(is_converted)은 '방문 기록됨' 이벤트를 내서 contact 리스너가 판정한다 (#154, PR #201 · #226 리뷰). 둘 다 연락한 시각 기준이다.</li>
  *   <li>예약(K26): 지난 예약(방문함 · 노쇼 · 취소 · 당일 취소)은 그때 상태로 바로 넣는다. 이미 끝난 일이라 주기 · 연락에 다시 알리지 않는다.
  *       앞날 '예약됨'은 트랜잭션을 마친 뒤 예약 주인 경로({@link ReservationCommands#create})로 한 건씩 만든다:
- *       영업시간 · 겹침 검사를 받고, 연락 없이 잡은 예약은 그 주기를 '예약함'으로 바꾼다 (POL-RSV-011). 지난 시각 · 겹침이면 그 건만 뺀다.</li>
+ *       영업시간 · 겹침 검사를 받고, 연락 없이 잡은 예약은 그 주기를 '예약함'으로 바꾼다 (POL-RSV-011). 지난 시각인 건만 뺀다. 영업시간 밖 · 겹침은 적재를 실패시킨다.</li>
  * </ul>
  *
  * <p>K17(쓰기는 주인 도메인만)의 예외다: 시연 데이터라 staff(auth) · guardian · pet(customer) · visit(visit) · 지난 reservation(reservation)에 바로 쓴다 (#147 남은 질문 4).
@@ -82,12 +83,13 @@ public class DummyDataLoader implements ApplicationRunner {
     private final ContactFollowUpService followUp;
     private final ApplicationEventPublisher events;
     private final ReservationCommands reservations;
+    private final KstClock clock;
 
     public DummyDataLoader(JdbcTemplate jdbc, TransactionTemplate tx, PasswordEncoder passwordEncoder,
                            @Value("${crm.dummy.staff-password:}") String staffPassword,
                            CycleService cycle, CycleQueryService cycleQuery, MissJudgementJob missJudgement,
                            ContactFollowUpService followUp, ApplicationEventPublisher events,
-                           ReservationCommands reservations) {
+                           ReservationCommands reservations, KstClock clock) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.passwordEncoder = passwordEncoder;
@@ -98,6 +100,7 @@ public class DummyDataLoader implements ApplicationRunner {
         this.followUp = followUp;
         this.events = events;
         this.reservations = reservations;
+        this.clock = clock;
     }
 
     @Override
@@ -112,20 +115,22 @@ public class DummyDataLoader implements ApplicationRunner {
             return;
         }
         Result r = tx.execute(status -> load());
-        // 앞날 예약은 한 건씩 자기 트랜잭션으로: 한 건이 거절돼도(지난 시각 · 겹침) 나머지 적재를 되돌리지 않는다
+        // 앞날 예약은 한 건씩 자기 트랜잭션으로 만든다. 지난 시각이 된 건만 뺀다(시연 날짜가 CSV 기준일보다 뒤일 수 있다).
+        // 영업시간 밖 · 겹침 같은 규칙 위반은 삼키지 않고 그대로 던져 적재를 실패시킨다 (#683)
         int booked = 0;
         int skipped = 0;
+        LocalDateTime now = clock.now();
         for (Ahead a : r.ahead()) {
-            try {
-                reservations.create(a.draft(), a.contactLogId(), a.staffId());
-                booked++;
-            } catch (ApiException e) {
+            if (!LocalDateTime.of(a.draft().reservedOn(), a.draft().startTime()).isAfter(now)) {
                 skipped++;
+                continue;
             }
+            reservations.create(a.draft(), a.contactLogId(), a.staffId());
+            booked++;
         }
         log.info("더미 데이터를 넣었습니다: 직원 {}, 보호자 {}, 반려견 {}, 접종 {}, 미용 {}, 예정 일정 {}, 누락 판정 {}, 연락 {}"
                         + " (붙일 예정 일정이 없어 뺀 연락: 등록 전 {}, 열린 예정 없음 {}), 지난 예약 {}, 앞날 예약 {}"
-                        + " (지난 시각 · 겹침으로 뺀 앞날 예약 {})",
+                        + " (지난 시각이라 뺀 앞날 예약 {})",
                 r.staff(), r.guardians(), r.pets(), r.vaccinations(), r.groomings(), r.schedules(), r.missed(),
                 r.contacts(), r.contactsBeforeRegistration(), r.contactsWithoutSchedule(), r.reservationsPast(), booked, skipped);
     }
@@ -264,9 +269,14 @@ public class DummyDataLoader implements ApplicationRunner {
             }
             Long visitId = null;
             if (status == ReservationStatus.VISITED) {
+                // 접종 예약은 고른 종류에 속하는 방문만 잇는다 (일반 예약 경로와 같다, POL-RSV-012 · 016)
+                String typeFilter = types.isEmpty() ? "" : " AND vaccine_type_id IN ("
+                        + String.join(",", java.util.Collections.nCopies(types.size(), "?")) + ")";
+                List<Object> args = new ArrayList<>(List.of(petId, service, Date.valueOf(on)));
+                args.addAll(types);
                 visitId = jdbc.queryForObject(
-                        "SELECT MIN(visit_id) FROM visit WHERE pet_id = ? AND service_type = ? AND visit_date = ?",
-                        Long.class, petId, service, Date.valueOf(on));
+                        "SELECT MIN(visit_id) FROM visit WHERE pet_id = ? AND service_type = ? AND visit_date = ?" + typeFilter,
+                        Long.class, args.toArray());
                 if (visitId == null) {
                     throw new IllegalStateException("더미 CSV의 방문함 예약에 맞는 방문이 없다: 반려견 " + r.get("pet_id") + " " + on);
                 }

@@ -1021,7 +1021,8 @@ for (const c of openAfter) {
   const key = `${p.pet_id}|${c.service}`;
   const had = futureByKey.get(key);
   if (had) {
-    if (c.service === 'VACCINE' && !had.vaccine_type_codes.split(';').includes(c.code)) had.vaccine_type_codes += `;${c.code}`;
+    // 연락에서 잡은 예약에는 종류를 합치지 않는다: 그 예약은 연락의 주기에서만 종류를 고르고, 합쳐도 주기가 '예약함'이 되지 않는다 (POL-RSV-011 · 014)
+    if (c.service === 'VACCINE' && !had.contact_group_id && !had.vaccine_type_codes.split(';').includes(c.code)) had.vaccine_type_codes += `;${c.code}`;
     continue;
   }
   const d = nextOpenDay(maxDate(LOAD_DAY, addDays(c.due, rInt(-2, 3))));

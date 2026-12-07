@@ -221,8 +221,8 @@ check('미용 기록은 미용사, 연락 기록은 데스크가 남김', gro.ev
     else if (r.groomer_login_id && same.some((x) => x.groomer_login_id === r.groomer_login_id)) overlapHit++;
   }
   check('예약 겹침 없음: 같은 아이 · 접종 한 칸 2마리 · 미용사 1명당 1마리 (POL-RSV-007)', overlapHit === 0, `${overlapHit}건`);
-  check('지난 예약은 끝난 상태, 앞날 예약은 예약됨 · 2개월 안 (POL-RSV-009 · 021)', rsv.every((r) => (isPast(r)
-    ? r.status !== 'BOOKED' : r.status === 'BOOKED' && r.reserved_on <= LIMIT)));
+  check('지난 예약은 끝난 상태(허용 목록), 앞날 예약은 예약됨 · 2개월 안 (POL-RSV-009 · 021)', rsv.every((r) => (isPast(r)
+    ? ['VISITED', 'NO_SHOW', 'CANCELED', 'CANCELED_SAME_DAY'].includes(r.status) : r.status === 'BOOKED' && r.reserved_on <= LIMIT)));
   check('방문함 예약은 그날 같은 서비스 방문이 있음 (POL-RSV-012 · 016)', rsv.filter((r) => r.status === 'VISITED').every((r) => {
     const codes = visitDays.get(`${r.pet_id}|${r.service_type}|${r.reserved_on}`);
     return codes && (r.service_type === 'GROOMING' || r.vaccine_type_codes.split(';').some((c) => codes.includes(c)));
@@ -244,6 +244,9 @@ check('미용 기록은 미용사, 연락 기록은 데스크가 남김', gro.ev
   const bookedRow = new Set(con.filter((c) => c.result === 'BOOKED').map((c) => `${c.contact_group_id}|${c.pet_id}|${c.service_type}`));
   check('연락에서 잡은 예약은 그 아이 · 서비스의 예약함 연락에 이어짐 (POL-RSV-011)', rsv.filter((r) => r.contact_group_id)
     .every((r) => bookedRow.has(`${r.contact_group_id}|${r.pet_id}|${r.service_type}`)));
+  const bookedType = new Set(con.filter((c) => c.result === 'BOOKED' && c.vaccine_type_code).map((c) => `${c.contact_group_id}|${c.pet_id}|${c.vaccine_type_code}`));
+  check('연락에서 잡은 접종 예약의 종류는 그 연락의 예약함 주기 종류만 (POL-RSV-014)', rsv.filter((r) => r.contact_group_id && r.service_type === 'VACCINE')
+    .every((r) => r.vaccine_type_codes.split(';').every((c) => bookedType.has(`${r.contact_group_id}|${r.pet_id}|${c}`))));
   check('예약 직원이 직원 CSV에 있고 데스크 · 관리자 (POL-RSV-002)', rsv.every((r) => [r.created_by_login_id, r.canceled_by_login_id,
     r.no_show_marked_by_login_id].filter(Boolean).every((id) => roleOf(id) === 'DESK' || roleOf(id) === 'ADMIN')));
 }
