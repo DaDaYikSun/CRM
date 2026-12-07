@@ -329,7 +329,7 @@ export function ReservationModal({
                   value={value.groomerStaffId} onChange={(groomerStaffId) => set({ groomerStaffId })} disabled={busy} />
               )}
             </div>
-            <TextField label="예약 메모" value={value.memo} onChange={(memo) => set({ memo: clipChars(memo, 200) })} disabled={busy} />
+            <TextField label="예약 메모" value={value.memo} onChange={(memo) => set({ memo: clipChars(value.memo, memo, 200) })} disabled={busy} />
 
             <div className={styles.actions}>
               <Button type="submit" loading={busy} disabled={!canSave}>저장</Button>

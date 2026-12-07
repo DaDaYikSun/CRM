@@ -237,7 +237,7 @@ export function VisitRecordModal({
         )}
         <label className={styles.memo}>
           <span>메모</span>
-          <textarea value={memo} rows={3} onChange={(e) => setMemo(clipChars(e.target.value, MEMO_MAX))} />
+          <textarea value={memo} rows={3} onChange={(e) => setMemo(clipChars(memo, e.target.value, MEMO_MAX))} />
           <span className={styles.hint}>{VISIT_COPY.memoGuide}</span>
         </label>
         <p className={styles.hint}>{VISIT_COPY.guide[service]}</p>

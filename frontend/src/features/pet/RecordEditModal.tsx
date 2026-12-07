@@ -135,7 +135,7 @@ export function RecordEditModal({
           <textarea
             value={form.memo}
             rows={3}
-            onChange={(e) => set({ memo: clipChars(e.target.value, MEMO_MAX) })}
+            onChange={(e) => set({ memo: clipChars(form.memo, e.target.value, MEMO_MAX) })}
           />
           <span className={styles.hint}>{VISIT_COPY.memoGuide}</span>
         </label>
