@@ -32,6 +32,37 @@
   background: var(--action-primary);
 }
 
+/* #670: 선은 시계 방향으로 계속 돌고(이슈 #670 완료 조건), 얼굴 · 귀 · 화살표는 그대로 */
+.markStack {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+
+.markRing,
+.markFace {
+  position: absolute;
+  inset: 0;
+}
+
+.markRing {
+  transform-origin: 48.4% 49.5%;
+  animation: markSpin 2.4s linear infinite;
+}
+
+@keyframes markSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markRing {
+    animation: none;
+  }
+}
+
 .brandName {
   font-size: var(--font-size-32);
   font-weight: var(--font-bold);
