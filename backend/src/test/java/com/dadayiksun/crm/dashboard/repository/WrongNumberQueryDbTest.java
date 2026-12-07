@@ -95,6 +95,21 @@ class WrongNumberQueryDbTest extends RealDbTest {
         assertThat(all.subList(nullIndex, all.size())).allSatisfy(r -> assertThat(r.wrongMarkedOn()).isNull());
     }
 
+    @Test
+    void 활성_아이가_없는_보호자는_수와_목록에_나오지_않는다() {
+        long desk = staff("데스크가");
+        long before = query.count();
+        long onlyRainbow = guardian(desk, "WRONG"); // 하나뿐인 아이가 무지개다리 (POL-END-002, #639)
+        rainbow(pet(onlyRainbow, "구름", desk));
+        long noPet = guardian(desk, "WRONG");
+        long active = guardian(desk, "WRONG");
+        pet(active, "보리", desk);
+
+        assertThat(query.count()).isEqualTo(before + 1);
+        assertThat(query.page((int) query.count(), 0)).extracting(WrongNumberQuery.Row::guardianId)
+                .contains(active).doesNotContain(onlyRainbow, noPet);
+    }
+
     private static int indexOf(List<WrongNumberQuery.Row> rows, long guardianId) {
         for (int i = 0; i < rows.size(); i++) {
             if (rows.get(i).guardianId() == guardianId) {
