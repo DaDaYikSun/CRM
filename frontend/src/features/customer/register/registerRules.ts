@@ -15,6 +15,9 @@ export const REGISTER_COPY = {
   afterSave: "첫 접종·미용을 기록하면 예정일이 다시 계산됩니다.",
 } as const;
 
+/** 정책 4-2 '같은 저장을 고쳐 다시 보냄' (#507). 등록이 이미 끝나 저장된 보호자 상세로 옮긴 뒤 띄운다 (#635) */
+export const RESAVED_NOTICE = "이미 저장된 내용이 있어 화면을 새로 불러왔습니다. 고칠 것이 있으면 저장된 기록에서 고쳐 주세요.";
+
 /** 정책 4-2 '보호자 · 아이 등록 (S-08)' 저장 안내 */
 export const REGISTERED_TOAST = "보호자와 아이를 등록했습니다.";
 

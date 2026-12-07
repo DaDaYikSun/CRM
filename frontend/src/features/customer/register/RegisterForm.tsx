@@ -162,9 +162,20 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
       router.push(`/pets/${petId}?registered=1`);
     } catch (error) {
       if (error instanceof ApiError && error.code === "IDEMPOTENCY_BODY_CHANGED") {
-        // 처음 등록이 이미 끝났다 (응답만 잃음). 다시 보내지 않고 정책 4-2 문구로 알린다
+        // 처음 등록이 이미 끝났다 (응답만 잃음). 다시 보내지 않고, 저장된 보호자 상세를 새로 불러와 보인 뒤 알린다
+        // (API 설계 1-2 409). 새 보호자는 번호로 찾아 가장 최근 보호자로 간다. 못 찾으면 이 화면에 문구만 둔다
         setSaved(true);
         setServerErrors({});
+        const guardianId =
+          mode.kind === "existing"
+            ? mode.guardianId
+            : await checkPhone(phoneDigits)
+                .then((r) => Math.max(...r.guardians.map((g) => g.guardianId)))
+                .catch(() => -Infinity);
+        if (Number.isFinite(guardianId)) {
+          router.push(`/guardians/${guardianId}?resaved=1`);
+          return;
+        }
         setSaveError(error.message);
         return;
       }

@@ -50,7 +50,7 @@ it("S-08 등록 저장이 성공하면 새 아이 상세로 가고 [저장]이 �
   expect(registerGuardian).toHaveBeenCalledTimes(1);
 });
 
-it("S-08 응답을 잃은 뒤 고쳐 다시 저장해도 같은 키로 보내고, 이미 저장됐으면(409) 다시 보내지 않는다 (#635)", async () => {
+it("S-08 응답을 잃은 뒤 고쳐 다시 저장해도 같은 키로 보내고, 이미 저장됐으면(409) 저장된 보호자 상세로 간다 (#635)", async () => {
   vi.mocked(fetchBreeds).mockResolvedValue([]);
   vi.mocked(fetchCoatTypes).mockResolvedValue([]);
   vi.mocked(checkPhone).mockResolvedValue({ exists: false, guardians: [] });
@@ -70,13 +70,14 @@ it("S-08 응답을 잃은 뒤 고쳐 다시 저장해도 같은 키로 보내고
   const petName = screen.getByLabelText(/아이 이름/);
   await user.clear(petName);
   await user.type(petName, "초코칩");
+  // 같은 번호 보호자 중 가장 최근(처음 저장이 만든 보호자)으로 간다
+  vi.mocked(checkPhone).mockResolvedValue({ exists: true, guardians: [{ guardianId: 2, name: "김보호", petCount: 1 }, { guardianId: 9, name: "김보호", petCount: 1 }] });
   await user.click(screen.getByRole("button", { name: "저장" }));
 
-  await screen.findByText(changed);
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/guardians/9?resaved=1"));
   const keys = vi.mocked(registerGuardian).mock.calls.map((c) => c[1]?.idempotencyKey);
   expect(keys[0]).toBeTruthy();
   expect(keys[1]).toBe(keys[0]);
-  expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+  expect(registerGuardian).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("button", { name: "저장" })).toHaveProperty("disabled", true);
-  expect(push).not.toHaveBeenCalled();
 });
