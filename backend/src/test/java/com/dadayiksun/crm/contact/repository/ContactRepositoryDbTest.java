@@ -112,7 +112,9 @@ class ContactRepositoryDbTest extends RealDbTest {
         long otherGuardian = guardian(desk, "OK");
         groomingSchedule(pet(otherGuardian, "콩이", desk), LocalDate.of(2026, 12, 2));
 
-        List<HouseholdRule.Schedule> rows = query.householdSchedules(guardian, weekEnd);
+        // 범위에 주기가 있는 아이: 보리 · 구름 (#657)
+        assertThat(query.householdPetIds(guardian, weekEnd)).containsExactly(bori, gureum);
+        List<HouseholdRule.Schedule> rows = query.householdSchedules(guardian, weekEnd, List.of(bori, gureum));
 
         assertThat(rows).containsExactly(
                 new HouseholdRule.Schedule(boriEarly, bori, true, LocalDate.of(2026, 12, 20), 1),
@@ -129,7 +131,7 @@ class ContactRepositoryDbTest extends RealDbTest {
         long schedule = groomingSchedule(pet, DUE);
 
         Boolean[] locks = tx().execute(status -> {
-            assertThat(query.householdSchedules(guardian, DUE.plusDays(5)))
+            assertThat(query.householdSchedules(guardian, DUE.plusDays(5), List.of(pet)))
                     .extracting(HouseholdRule.Schedule::scheduleId).containsExactly(schedule);
             return new Boolean[] {
                     lockedElsewhere("schedule", "schedule_id", schedule),
@@ -140,6 +142,30 @@ class ContactRepositoryDbTest extends RealDbTest {
         assertThat(locks).containsExactly(true, false, false);
         // 트랜잭션이 끝나면 풀린다
         assertThat(lockedElsewhere("schedule", "schedule_id", schedule)).isFalse();
+    }
+
+    @Test
+    void 범위에_주기가_없는_형제는_아이_목록에_없고_넘기지_않은_아이의_주기는_잠그지_않는다() { // #657
+        long desk = staff("데스크가");
+        long guardian = guardian(desk, "OK");
+        long bori = pet(guardian, "보리", desk);
+        long boriGroom = groomingSchedule(bori, DUE);
+        long gureum = pet(guardian, "구름", desk);
+        long gureumGroom = groomingSchedule(gureum, DUE);
+        long dubu = pet(guardian, "두부", desk);
+        groomingSchedule(dubu, DUE.plusDays(30)); // 이번 주 뒤, 누락 아님 → 범위 밖
+
+        assertThat(query.householdPetIds(guardian, DUE.plusDays(5))).containsExactly(bori, gureum);
+
+        Boolean[] locks = tx().execute(status -> {
+            assertThat(query.householdSchedules(guardian, DUE.plusDays(5), List.of(bori)))
+                    .extracting(HouseholdRule.Schedule::scheduleId).containsExactly(boriGroom);
+            return new Boolean[] {
+                    lockedElsewhere("schedule", "schedule_id", boriGroom),
+                    lockedElsewhere("schedule", "schedule_id", gureumGroom)};
+        });
+
+        assertThat(locks).containsExactly(true, false);
     }
 
     // ---------------------------------------------------------------- scheduleState (NOT EXISTS, FOR UPDATE OF s) · forEdit
@@ -206,5 +232,30 @@ class ContactRepositoryDbTest extends RealDbTest {
 
         assertThat(locks).containsExactly(true, false);
         assertThat(edits.forEdit(-1L)).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- bookedOpenScheduleIdsOf (#634)
+
+    @Test
+    void 예약_취소로_되돌릴_주기는_그_아이_서비스_종류의_예약함인_열린_주기만_고른다() {
+        long desk = staff("데스크가");
+        long pet = pet(guardian(desk, "OK"), "보리", desk);
+        long dhppl = vaccineSchedule(pet, "DHPPL", DUE, null);
+        long rabies = vaccineSchedule(pet, "RABIES", DUE, null);
+        long kennel = vaccineSchedule(pet, "KENNEL", DUE, null);
+        long groom = groomingSchedule(pet, DUE);
+        jdbc.update("UPDATE schedule SET contact_state = 'BOOKED' WHERE schedule_id IN (?, ?, ?)", dhppl, kennel, groom);
+        jdbc.update("UPDATE schedule SET contact_state = 'NO_ANSWER' WHERE schedule_id = ?", rabies);
+        long otherPet = groomingSchedule(pet(guardian(desk, "OK"), "콩이", desk), DUE);
+        jdbc.update("UPDATE schedule SET contact_state = 'BOOKED' WHERE schedule_id = ?", otherPet);
+        List<Long> types = jdbc.queryForList(
+                "SELECT vaccine_type_id FROM vaccine_type WHERE code IN ('DHPPL', 'RABIES') ORDER BY vaccine_type_id", Long.class);
+
+        // 접종: 고른 종류(DHPPL · RABIES) 중 '예약함'인 DHPPL만. KENNEL은 고르지 않은 종류, RABIES는 '전화 안 받음'
+        assertThat(query.bookedOpenScheduleIdsOf(pet, com.dadayiksun.crm.visit.domain.ServiceType.VACCINE, types))
+                .containsExactly(dhppl);
+        // 미용: 그 아이의 미용 주기만 (다른 아이 빠짐)
+        assertThat(query.bookedOpenScheduleIdsOf(pet, com.dadayiksun.crm.visit.domain.ServiceType.GROOMING, List.of()))
+                .containsExactly(groom);
     }
 }

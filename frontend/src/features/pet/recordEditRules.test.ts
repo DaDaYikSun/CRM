@@ -95,6 +95,9 @@ describe("buildEditInput (보낸 칸만 고침)", () => {
 describe("canSaveEdit", () => {
   it("메모 200자, 번호 모양", () => {
     expect(canSaveEdit(grooming, { ...initialForm(grooming, false), memo: "가".repeat(201) }, TODAY)).toBe(false);
+    // 이모지 150개 메모(UTF-16 300)도 다른 칸을 고쳐 저장할 수 있다 (#653)
+    expect(canSaveEdit(grooming, { ...initialForm(grooming, false), memo: "😀".repeat(200) }, TODAY)).toBe(true);
+    expect(canSaveEdit(grooming, { ...initialForm(grooming, false), memo: "😀".repeat(201) }, TODAY)).toBe(false);
     expect(canSaveEdit(grooming, { ...initialForm(grooming, false), broughtBy: "010-12" }, TODAY)).toBe(false);
     expect(canSaveEdit(grooming, { ...initialForm(grooming, false), broughtBy: "02-000-0000" }, TODAY)).toBe(true);
   });

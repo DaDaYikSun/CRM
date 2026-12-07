@@ -50,14 +50,14 @@ class VisitSaveAssemblerTest {
     @Test
     void 접종이면_닫힌_주기와_그_종류의_다음_주기를_주고_미용_주기는_없다() {
         RecordVisitRequest req = new RecordVisitRequest("VACCINE", 1L, LocalDate.of(2026, 11, 24), null);
-        when(visits.record(eq(12L), any(), any())).thenReturn(501L);
+        when(visits.record(eq(12L), any(), any(), any())).thenReturn(new VisitService.Recorded(501L, false));
         when(cycle.findSchedules(12)).thenReturn(List.of(
                 schedule(101, ServiceType.VACCINE, 1L, LocalDate.of(2026, 11, 20), Schedule.Status.DONE, 501L),
                 schedule(102, ServiceType.VACCINE, 2L, LocalDate.of(2026, 12, 1), Schedule.Status.OPEN, null),
                 schedule(140, ServiceType.VACCINE, 1L, LocalDate.of(2027, 11, 24), Schedule.Status.OPEN, null),
                 schedule(103, ServiceType.GROOMING, null, LocalDate.of(2026, 12, 5), Schedule.Status.OPEN, null)));
 
-        VisitSaveAssembler.Response res = assembler.record(12, req, DESK);
+        VisitSaveAssembler.Response res = assembler.record(12, req, DESK, null).response();
 
         assertThat(res.visitId()).isEqualTo(501L);
         assertThat(res.completedScheduleId()).isEqualTo(101L);
@@ -70,7 +70,7 @@ class VisitSaveAssemblerTest {
     @Test
     void 미용이면_다시_계산한_개인_미용_주기를_준다() {
         RecordVisitRequest req = new RecordVisitRequest("GROOMING", null, null, null);
-        when(visits.record(eq(12L), any(), any())).thenReturn(502L);
+        when(visits.record(eq(12L), any(), any(), any())).thenReturn(new VisitService.Recorded(502L, false));
         when(cycle.findSchedules(12)).thenReturn(List.of(
                 schedule(103, ServiceType.GROOMING, null, LocalDate.of(2026, 11, 20), Schedule.Status.DONE, 502L),
                 schedule(150, ServiceType.GROOMING, null, LocalDate.of(2026, 12, 29), Schedule.Status.OPEN, null)));
@@ -79,7 +79,7 @@ class VisitSaveAssemblerTest {
         when(pet.groomInterval()).thenReturn(interval);
         when(pets.read(12L)).thenReturn(new PetDetail(pet, null, List.of()));
 
-        VisitSaveAssembler.Response res = assembler.record(12, req, DESK);
+        VisitSaveAssembler.Response res = assembler.record(12, req, DESK, null).response();
 
         assertThat(res.completedScheduleId()).isEqualTo(103L);
         assertThat(res.nextSchedule().scheduleId()).isEqualTo(150L);
@@ -88,13 +88,29 @@ class VisitSaveAssemblerTest {
 
     @Test
     void 열린_주기가_없으면_다음_예정은_null() {
-        when(visits.record(eq(12L), any(), any())).thenReturn(503L);
+        when(visits.record(eq(12L), any(), any(), any())).thenReturn(new VisitService.Recorded(503L, false));
         when(cycle.findSchedules(12)).thenReturn(List.of());
 
         VisitSaveAssembler.Response res = assembler.record(12,
-                new RecordVisitRequest("VACCINE", 9L, null, null), DESK);
+                new RecordVisitRequest("VACCINE", 9L, null, null), DESK, null).response();
 
         assertThat(res.completedScheduleId()).isNull();
         assertThat(res.nextSchedule()).isNull();
+    }
+
+    @Test
+    void 같은_요청_번호로_이미_저장된_방문이면_replayed로_알리고_지금_기준_응답을_준다() {
+        when(visits.record(eq(12L), any(), any(), eq("key-0001"))).thenReturn(new VisitService.Recorded(501L, true));
+        when(cycle.findSchedules(12)).thenReturn(List.of(
+                schedule(101, ServiceType.VACCINE, 1L, LocalDate.of(2026, 11, 20), Schedule.Status.DONE, 501L),
+                schedule(140, ServiceType.VACCINE, 1L, LocalDate.of(2027, 11, 24), Schedule.Status.OPEN, null)));
+
+        VisitSaveAssembler.Saved saved = assembler.record(12,
+                new RecordVisitRequest("VACCINE", 1L, LocalDate.of(2026, 11, 24), null), DESK, "key-0001");
+
+        assertThat(saved.replayed()).isTrue();
+        assertThat(saved.response().visitId()).isEqualTo(501L);
+        assertThat(saved.response().completedScheduleId()).isEqualTo(101L);
+        assertThat(saved.response().nextSchedule().scheduleId()).isEqualTo(140L);
     }
 }

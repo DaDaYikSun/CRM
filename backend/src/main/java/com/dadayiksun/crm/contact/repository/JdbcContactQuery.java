@@ -194,12 +194,22 @@ public class JdbcContactQuery implements ContactQuery {
 
     @Override
     public List<Long> openScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds) {
+        return openScheduleIds(petId, serviceType, vaccineTypeIds, "");
+    }
+
+    @Override
+    public List<Long> bookedOpenScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds) {
+        return openScheduleIds(petId, serviceType, vaccineTypeIds, " AND contact_state = 'BOOKED'");
+    }
+
+    private List<Long> openScheduleIds(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds,
+            String stateFilter) {
         if (serviceType == ServiceType.VACCINE && vaccineTypeIds.isEmpty()) {
             return List.of();
         }
         String typeFilter = serviceType == ServiceType.VACCINE ? " AND vaccine_type_id IN (:types)" : "";
         return jdbc.queryForList("SELECT schedule_id FROM schedule WHERE pet_id = :petId AND service_type = :service"
-                        + " AND status = 'OPEN'" + typeFilter + " ORDER BY schedule_id",
+                        + " AND status = 'OPEN'" + typeFilter + stateFilter + " ORDER BY schedule_id",
                 Map.of("petId", petId, "service", serviceType.name(), "types", vaccineTypeIds.isEmpty() ? List.of(-1L) : vaccineTypeIds),
                 Long.class);
     }
@@ -222,10 +232,17 @@ public class JdbcContactQuery implements ContactQuery {
                 Map.of("ids", petIds), Long.class);
     }
 
+    /** 같은 집 일괄 적용 범위: 이 보호자 아이들의 진행 중 주기 중 이번 주 일요일까지 또는 누락 (API 설계 3-6) */
+    private static final String HOUSEHOLD_SCOPE = """
+              FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
+             WHERE p.guardian_id = :id AND s.status = 'OPEN'
+               AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
+            """;
+
     @Override
-    public List<Long> petIdsOf(long guardianId) {
-        return jdbc.queryForList("SELECT pet_id FROM pet WHERE guardian_id = :id ORDER BY pet_id",
-                Map.of("id", guardianId), Long.class);
+    public List<Long> householdPetIds(long guardianId, LocalDate weekEnd) {
+        return jdbc.queryForList("SELECT DISTINCT s.pet_id" + HOUSEHOLD_SCOPE + " ORDER BY s.pet_id",
+                Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), Long.class);
     }
 
     @Override
@@ -243,26 +260,21 @@ public class JdbcContactQuery implements ContactQuery {
     }
 
     @Override
-    public List<HouseholdRule.Schedule> householdSchedules(long guardianId, LocalDate weekEnd) {
+    public List<HouseholdRule.Schedule> householdSchedules(long guardianId, LocalDate weekEnd, Collection<Long> petIds) {
+        if (petIds.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Object> args = Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd), "pets", petIds);
         // 잠금은 lockOpenScheduleIds와 같은 schedule_id 순서로 먼저 건다: 요청한 주기를 먼저 잠근 저장과 반대 순서로
-        // 잠가 교착하지 않게 (PR #481 CodeRabbit 리뷰). 아래 읽기는 같은 트랜잭션이 이미 잠근 행을 정렬해 읽을 뿐이다
-        jdbc.queryForList("""
-                SELECT s.schedule_id
-                  FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
-                 WHERE p.guardian_id = :id AND s.status = 'OPEN'
-                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
-                 ORDER BY s.schedule_id
-                   FOR UPDATE OF s
-                """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), Long.class);
-        return jdbc.query("""
-                SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until, s.no_answer_count
-                  FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
-                 WHERE p.guardian_id = :id AND s.status = 'OPEN'
-                   -- 같은 집 일괄 적용은 API 설계 3-6 범위만: 이번 주 일요일까지 또는 누락. 노쇼 뒤 다시 올라온 먼 예정은
-                   -- 그 아이를 직접 고를 때만 남긴다 (PR #466 CodeRabbit 리뷰, API 설계 7장 19번)
-                   AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
-                 ORDER BY p.pet_id, s.due_date, s.schedule_id
-                """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), (rs, i) -> new HouseholdRule.Schedule(rs.getLong("schedule_id"),
+        // 잠가 교착하지 않게 (PR #481 CodeRabbit 리뷰). 아래 읽기는 같은 트랜잭션이 이미 잠근 행을 정렬해 읽을 뿐이다.
+        // 먼저 잠근 아이(petIds)의 주기만: 그 사이 범위에 들어온 다른 아이 주기를 아이보다 먼저 잠그지 않게 (#657)
+        jdbc.queryForList("SELECT s.schedule_id" + HOUSEHOLD_SCOPE
+                + " AND s.pet_id IN (:pets) ORDER BY s.schedule_id FOR UPDATE OF s", args, Long.class);
+        // 같은 집 일괄 적용은 API 설계 3-6 범위만: 이번 주 일요일까지 또는 누락. 노쇼 뒤 다시 올라온 먼 예정은
+        // 그 아이를 직접 고를 때만 남긴다 (PR #466 CodeRabbit 리뷰, API 설계 7장 19번)
+        return jdbc.query("SELECT s.schedule_id, s.pet_id, p.status AS pet_status, p.contact_hold_until, s.no_answer_count"
+                + HOUSEHOLD_SCOPE + " AND s.pet_id IN (:pets) ORDER BY p.pet_id, s.due_date, s.schedule_id",
+                args, (rs, i) -> new HouseholdRule.Schedule(rs.getLong("schedule_id"),
                 rs.getLong("pet_id"), PetStatus.valueOf(rs.getString("pet_status")) == PetStatus.ACTIVE,
                 rs.getDate("contact_hold_until") == null ? null : rs.getDate("contact_hold_until").toLocalDate(),
                 rs.getInt("no_answer_count")));
