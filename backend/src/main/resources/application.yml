@@ -41,6 +41,11 @@ spring:
       max-file-size: 60MB
       max-request-size: 61MB
 
+logging:
+  pattern:
+    # 로그 줄마다 요청 추적 ID를 붙인다 (#641, RequestTraceFilter). 요청 밖(시작 · 배치 작업)은 빈 칸
+    level: "%5p [%X{requestId:-}]"
+
 server:
   servlet:
     session:
