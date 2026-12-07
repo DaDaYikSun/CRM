@@ -51,6 +51,14 @@ export const TARGET_LIST_COPY = {
   openNext: (name: string) => `다음 보호자 열기: ${name}`,
 } as const;
 
+/**
+ * 연락 결과 저장 뒤 패널을 닫는지 (#680). 결과 저장(안내 문구가 있음)이고, 저장한 보호자의 패널이 아직 열려 있을 때만.
+ * 저장 응답을 기다리는 사이 다른 보호자 패널을 열었으면 그 패널과 입력을 지킨다 (FR-COM-003, PR #681 리뷰)
+ */
+export function closesAfterSave(savedMessage: string | undefined, savedGuardianId: number, openGuardianId: number | null): boolean {
+  return savedMessage !== undefined && openGuardianId === savedGuardianId;
+}
+
 /** 저장한 보호자 다음 줄부터 아직 처리 안 한 첫 보호자, 끝까지 없으면 앞에서부터. 없으면 null (#440) */
 export function nextGuardian(
   lines: Pick<TargetLine, "guardianId" | "guardianName" | "processedToday">[],

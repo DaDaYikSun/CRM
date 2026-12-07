@@ -24,7 +24,7 @@ import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
 import { todayKst } from "@/lib/utils/date";
 import { TargetRow } from "@/features/target/TargetRow";
 import { GuardianRow } from "@/features/target/GuardianRow";
-import { TARGET_LIST_COPY, missedGuide, nextGuardian, pagerSummary } from "@/features/target/lineInfo";
+import { TARGET_LIST_COPY, closesAfterSave, missedGuide, nextGuardian, pagerSummary } from "@/features/target/lineInfo";
 import styles from "@/features/target/target.module.css";
 import { ContactPanel } from "@/features/contact/ContactPanel";
 import contactStyles from "@/features/contact/contact.module.css";
@@ -127,6 +127,9 @@ function Targets() {
     counts.retry();
   };
   const [selected, setSelected] = useState<number | null>(null);
+  // 저장 응답이 늦게 와도 지금 열린 패널을 보고 닫을지 정한다: 콜백이 잡은 selected는 옛 값일 수 있다 (PR #681 리뷰)
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   // 저장 뒤 열 수 있는 다음 보호자 (#440). 자동으로 열지 않는다: 저장 안내를 읽을 수 있게. 저장하면 패널은 닫고 버튼만 남긴다 (#680)
   const [next, setNext] = useState<{ guardianId: number; guardianName: string; key: string } | null>(null);
   // 연락 결과 저장 안내 (정책 4-2). 패널을 닫아도 보이게 페이지에 둔다 (#680)
@@ -212,9 +215,10 @@ function Targets() {
         guardianId={selected}
         onSaved={(savedMessage) => {
           setReload((n) => n + 1);
-          // 연락 결과 저장이면 패널을 닫고 안내는 페이지 알림으로 (#680). 다음 보호자 버튼은 아래에서 남긴다
-          if (savedMessage !== undefined) {
-            setToast(savedMessage);
+          // 연락 결과 저장이면 안내는 페이지 알림으로 (#680). 다음 보호자 버튼은 아래에서 남긴다
+          if (savedMessage !== undefined) setToast(savedMessage);
+          // 패널은 저장한 보호자의 것이 아직 열려 있을 때만 닫는다. 그 사이 연 다른 보호자의 입력은 지킨다 (FR-COM-003, PR #681 리뷰)
+          if (closesAfterSave(savedMessage, selected, selectedRef.current)) {
             setPanelDirty(false);
             setPanelBusy(false);
             setSelected(null);

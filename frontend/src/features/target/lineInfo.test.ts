@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { missedGuide, pagerSummary, processedDetail, tagText, nextGuardian } from "./lineInfo";
+import { closesAfterSave, missedGuide, pagerSummary, processedDetail, tagText, nextGuardian } from "./lineInfo";
+
+describe("closesAfterSave (저장 뒤 패널 닫기, #680 · PR #681 리뷰)", () => {
+  it("결과 저장이고 저장한 보호자 패널이 열려 있으면 닫는다", () => {
+    expect(closesAfterSave("저장했습니다.", 7, 7)).toBe(true);
+  });
+
+  it("저장 응답 전에 다른 보호자 패널을 열었으면 닫지 않는다 (그 입력을 지킴, FR-COM-003)", () => {
+    expect(closesAfterSave("저장했습니다.", 7, 8)).toBe(false);
+  });
+
+  it("문자 보내기 · 같은 저장 다시 보냄(안내 문구 없음)이면 닫지 않는다", () => {
+    expect(closesAfterSave(undefined, 7, 7)).toBe(false);
+  });
+
+  it("이미 닫혀 있으면 닫을 것이 없다", () => {
+    expect(closesAfterSave("저장했습니다.", 7, null)).toBe(false);
+  });
+});
 
 describe("tagText (주의 태그 글자, FR-TGT-004)", () => {
   it("태그 이름은 보호자 상세와 같은 글자", () => {
