@@ -68,6 +68,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const [form, setForm] = useState<GuardianFormState | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reverting, setReverting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [revertTarget, setRevertTarget] = useState<GuardianDetailPet | null>(null);
@@ -115,7 +116,8 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   }
 
   async function save() {
-    if (!form || !detail) return;
+    // 되돌리기 중에는 저장하지 않는다 (서로 막아, 저장 응답이 되돌리기 뒤 조회를 버리지 않게)
+    if (!form || !detail || reverting) return;
     setShowErrors(true);
     if (Object.keys(guardianFormErrors(form)).length > 0) return;
     setSaving(true);
@@ -162,9 +164,10 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
 
   async function confirmRevert() {
     // 저장 중에는 되돌리지 않는다: 저장 응답이 되돌리기 뒤 조회를 버리고 옛 상태를 남길 수 있다
-    if (!revertTarget || saving) return;
+    if (!revertTarget || saving || reverting) return;
     setRevertError(null);
     revertKey.current ??= newIdempotencyKey();
+    setReverting(true);
     try {
       await revertRainbow(revertTarget.petId, { idempotencyKey: revertKey.current });
       revertKey.current = null;
@@ -173,6 +176,8 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
       load();
     } catch (e) {
       setRevertError(saveFailure(e).message);
+    } finally {
+      setReverting(false);
     }
   }
 
@@ -229,7 +234,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
             {saveError && <Notice tone="danger">{saveError}</Notice>}
             <div className={styles.actions}>
               <Button variant="ghost" onClick={() => confirmLeave(() => setEditing(false))} disabled={saving}>취소</Button>
-              <Button type="submit" loading={saving}>저장</Button>
+              <Button type="submit" loading={saving} disabled={reverting}>저장</Button>
             </div>
           </form>
         ) : (
@@ -281,7 +286,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
           <Notice tone="warning" actions={
             <>
               <Button variant="ghost" size="sm" onClick={() => setRevertTarget(null)}>취소</Button>
-              <Button size="sm" onClick={confirmRevert} disabled={saving}>되돌리기</Button>
+              <Button size="sm" onClick={confirmRevert} disabled={saving || reverting}>되돌리기</Button>
             </>
           }>
             {revertConfirmMessage(revertTarget.name)}
