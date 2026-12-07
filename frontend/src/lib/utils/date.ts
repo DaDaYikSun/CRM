@@ -27,12 +27,10 @@ export function addDays(ymd: string, days: number): string {
   return utc.toISOString().slice(0, 10);
 }
 
-/** 이번 주 월요일 ~ 일요일 (한국 시간) */
-export function thisWeekKst(now: Date = new Date()): { start: string; end: string } {
-  const today = todayKst(now);
-  const [y, m, d] = today.split("-").map(Number);
-  const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = 일요일
-  const sinceMonday = (dayOfWeek + 6) % 7;
-  const start = addDays(today, -sinceMonday);
+/** 그 날짜가 든 주의 월요일 ~ 일요일 (이번 주(월~일) 판단과 같게, CLAUDE.md 7번) */
+export function weekOf(date: string): { start: string; end: string } {
+  const [y, m, d] = date.split("-").map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = 일요일
+  const start = addDays(date, weekday === 0 ? -6 : 1 - weekday);
   return { start, end: addDays(start, 6) };
 }

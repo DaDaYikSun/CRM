@@ -20,12 +20,12 @@ import {
   type ReservationSettings,
 } from "@/lib/api/reservation";
 import { useQueryWithRetry } from "@/lib/hooks/useQueryWithRetry";
-import { addDays, todayKst } from "@/lib/utils/date";
+import { addDays, todayKst, weekOf } from "@/lib/utils/date";
 import type { Role } from "@/types/common";
-import { availableStarts, nowKstHhmm, slotStarts, SLOT_MINUTES } from "@/features/contact/reservation/reservationSlots";
+import { availableStarts, nowKstHhmm, slotStarts, SLOT_MINUTES, toHhmm, weekdayOf } from "@/features/contact/reservation/reservationSlots";
 import { needsNoShowCheck } from "./noShow";
 import { ReservationModal, type ModalMode } from "./ReservationModal";
-import { blockLabel, byDay, dayLabel, gridRange, groupsOf, NEEDS_CHECK_LABEL, placeDay, STATUS_LABEL, weekDays, weekOf, type ServiceFilter } from "./reservationView";
+import { blockLabel, byDay, dayLabel, gridRange, groupsOf, NEEDS_CHECK_LABEL, placeDay, STATUS_LABEL, weekDays, type ServiceFilter } from "./reservationView";
 import styles from "./reservation.module.css";
 
 // 예약 탭 시간표 (#433, FR-RSV-001 · 002, POL-RSV-002 · 003 · 005 · 009 · 010 · 015). 일간 · 주간, 전체 · 접종 · 미용 · 접종 종류 필터.
@@ -44,12 +44,10 @@ const EMPTY_DAY = "아직 기록이 없습니다.";
 /** 시간 격자 한 시간의 높이(px). 30분 칸(POL-RSV-005)이 48px이라 두 줄이 들어간다 (#604) */
 const HOUR_PX = 96;
 const px = (minutes: number) => (minutes / 60) * HOUR_PX;
-const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 /** 일간 한 칸에 이만큼 이상이면 '외 N건'으로 접는다 (사용자 요청, #604) */
 const FOLD_FROM = 3;
 /** 설정을 못 읽었을 때 격자 범위 (설정 기본값과 같은 10:00~19:00, POL-RSV-004) */
 const DEFAULT_HOURS = { openTime: "10:00", closeTime: "19:00" };
-const WEEKDAY = "일월화수목금토";
 
 /**
  * 미용 모드 (S-11, #573): 미용 예약만 보이고(서비스 필터 없음), 예약을 만들거나 바꾸지 않는다.
@@ -92,6 +90,8 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
   const range = view === "DAY" ? { start: date, end: date } : weekOf(date);
   const service = grooming ? "GROOMING" : filter === "ALL" ? undefined : filter;
   const typeId = filter === "VACCINE" && vaccineTypeId ? Number(vaccineTypeId) : undefined;
+  // 조회 조건 키: 날짜 · 보기 · 서비스 · 접종 종류. 같은 조건 다시 부르기(reload)는 빼서 저장 뒤 깜빡이지 않게 한다 (#636)
+  const queryKey = `${range.start}|${range.end}|${service ?? ""}|${typeId ?? ""}`;
   const lines = useQueryWithRetry(
     () =>
       getReservations(range.start, range.end, service, typeId).then(
@@ -102,7 +102,7 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
             setToast(pendingNotice.current.text);
             pendingNotice.current = null;
           }
-          return result;
+          return { key: queryKey, result };
         },
         (error: unknown) => {
           if (pendingNotice.current?.reload === reload) pendingNotice.current = null;
@@ -112,9 +112,11 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
     [range.start, range.end, service, typeId, reload, grooming?.reloadKey],
   );
   const nowHhmm = nowKstHhmm(now);
-  const days = byDay(lines.data ?? []);
+  // 조건을 바꾼 직후 응답 전에는 이전 결과를 새 조건의 것으로 보이지 않는다: 찬 칸이 빈 칸 · 예약 버튼으로 보이지 않게 (#636)
+  const shown = lines.data?.key === queryKey ? lines.data.result : null;
+  const days = byDay(shown ?? []);
   // 조회 중이거나 실패했을 때(data 없음)는 빈 목록이 아니다: 빈 칸 예약 버튼과 빈 상태 문구는 조회에 성공했을 때만 (PR #487 CodeRabbit 리뷰)
-  const loaded = lines.data !== null;
+  const loaded = shown !== null;
   // 빈 칸 버튼은 지금 예약할 수 있는 칸에만 (지난 시각 · 쉬는 날 · 2개월 넘음 빼고, 모달 시간 고르기와 같은 기준)
   const open = settings ? availableStarts(date, today, nowHhmm, settings, SLOT_MINUTES) : [];
   const step = view === "DAY" ? 1 : 7;
@@ -271,7 +273,7 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
                 </button>
                 {shown.map((d) => {
                   const [, m, day] = d.split("-").map(Number);
-                  const weekday = WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()];
+                  const weekday = weekdayOf(d);
                   const label = (
                     <>
                       <span className={styles.calWeekday}>{weekday}</span>
@@ -291,7 +293,7 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
               </div>
               <div className={styles.calBody} style={{ gridTemplateColumns: columns, height: px(span.end - span.start) }}>
                 <div className={styles.calHours} aria-hidden="true">
-                  {marks.map((t) => <span key={t} style={{ top: px(t - span.start) }}>{hhmm(t)}</span>)}
+                  {marks.map((t) => <span key={t} style={{ top: px(t - span.start) }}>{toHhmm(t)}</span>)}
                 </div>
                 {shown.map((d) => {
                   const dayLines = days.get(d) ?? [];

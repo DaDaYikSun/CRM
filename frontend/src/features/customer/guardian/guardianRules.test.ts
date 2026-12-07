@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { GuardianDetailPet } from "@/lib/api/customer";
 import {
+  applyEdits,
   buildGuardianPatch,
-  formatPhone,
   patchLanded,
   PHOTO_FORMAT_MESSAGE,
   PHOTO_SIZE_MESSAGE,
@@ -75,10 +75,6 @@ describe("문구 · 체중", () => {
     expect(parseWeight("3.45")).toBeNull();
     expect(parseWeight("1000")).toBeNull();
   });
-
-  it("전체 번호 표시", () => {
-    expect(formatPhone("01000000000")).toBe("010-0000-0000");
-  });
 });
 
 describe("S-07 아이 선택 항목 (#169)", () => {
@@ -143,5 +139,47 @@ describe("보호자 상세 같은 집 다음 예정 · 응답 패턴 (#445, 정�
   it("응답 패턴은 서버가 준 값만 문장으로 쓴다", () => {
     expect(responsePatternText({ called: 5, answered: 1 })).toBe("전화 5번 중 1번 받음");
     expect(responsePatternText(null)).toBeNull();
+  });
+});
+
+describe("S-06 수정 중 서버 값이 바뀐 경우 (#636)", () => {
+  it("건드리지 않은 칸은 최신 서버 값을 쓰고 고친 칸만 저장한다", () => {
+    const current = { ...saved, phone: "01099998888" }; // 수정을 연 뒤 다른 직원이 번호를 고쳤다
+    const form = { ...saved, name: "김새이름" }; // 이름만 고쳤다
+    expect(buildGuardianPatch(current, applyEdits(current, saved, form))).toEqual({ name: "김새이름" });
+  });
+
+  it("같은 칸을 둘 다 고쳤으면 사용자 값이 이기고, 서버가 바뀌지 않았으면 예전과 같다", () => {
+    const current = { ...saved, phone: "01099998888" };
+    expect(buildGuardianPatch(current, applyEdits(current, saved, { ...saved, phone: "010-1111-2222" }))).toEqual({
+      phone: "01011112222",
+    });
+    expect(buildGuardianPatch(saved, applyEdits(saved, saved, { ...saved, preferredContact: "SMS" }))).toEqual({
+      preferredContact: "SMS",
+    });
+  });
+
+  it("응답을 잃은 저장 뒤 보낸 칸을 원래 값으로 되돌려 입력하면 그 값을 다시 보낸다", () => {
+    const current = { ...saved, preferredContact: "SMS" as const }; // 서버에는 SMS가 저장됐다
+    // 되돌린 폼은 수정을 연 값(PHONE)과 같아 고친 칸으로 보이지 않는다
+    expect(buildGuardianPatch(current, applyEdits(current, saved, saved))).toBeNull();
+    expect(buildGuardianPatch(current, applyEdits(current, saved, saved, ["preferredContact"]))).toEqual({
+      preferredContact: "PHONE",
+    });
+  });
+
+  it("메모를 고쳤는데 그 사이 CONTACT_TIME 태그가 지워졌으면 태그를 다시 켜 메모를 잃지 않는다", () => {
+    const withNote = { ...saved, tags: ["CONTACT_TIME" as const], contactTimeNote: "오후" };
+    const current = { ...withNote, tags: [], contactTimeNote: "" }; // 다른 직원이 태그를 지웠다
+    const form = { ...withNote, contactTimeNote: "저녁" };
+    expect(buildGuardianPatch(current, applyEdits(current, withNote, form))).toEqual({
+      tags: ["CONTACT_TIME"],
+      contactTimeNote: "저녁",
+    });
+    // 사용자가 직접 태그를 끈 것이면 메모는 저장하지 않는다
+    expect(buildGuardianPatch(withNote, applyEdits(withNote, withNote, { ...form, tags: [] }))).toEqual({
+      tags: [],
+      contactTimeNote: null,
+    });
   });
 });
