@@ -80,6 +80,7 @@ class WrongNumberQueryDbTest extends RealDbTest {
     void 기록이_없는_보호자는_기록이_있는_모든_보호자_뒤에_온다() {
         long desk = staff("데스크가");
         long none = guardian(desk, "WRONG");
+        pet(none, "두부", desk); // 활성 아이가 있어야 모음에 나온다 (#639)
         long some = guardian(desk, "WRONG");
         long schedule = groomingSchedule(pet(some, "보리", desk), LocalDate.of(2020, 1, 1));
         // 아주 오래전 기록이어도 기록이 있으면 null보다 앞
@@ -93,6 +94,21 @@ class WrongNumberQueryDbTest extends RealDbTest {
         // null인 줄 앞에는 기록이 있는 줄만, 뒤에는 null인 줄만
         assertThat(all.subList(0, someIndex + 1)).allSatisfy(r -> assertThat(r.wrongMarkedOn()).isNotNull());
         assertThat(all.subList(nullIndex, all.size())).allSatisfy(r -> assertThat(r.wrongMarkedOn()).isNull());
+    }
+
+    @Test
+    void 활성_아이가_없는_보호자는_수와_목록에_나오지_않는다() {
+        long desk = staff("데스크가");
+        long before = query.count();
+        long onlyRainbow = guardian(desk, "WRONG"); // 하나뿐인 아이가 무지개다리 (POL-END-002, #639)
+        rainbow(pet(onlyRainbow, "구름", desk));
+        long noPet = guardian(desk, "WRONG");
+        long active = guardian(desk, "WRONG");
+        pet(active, "보리", desk);
+
+        assertThat(query.count()).isEqualTo(before + 1);
+        assertThat(query.page((int) query.count(), 0)).extracting(WrongNumberQuery.Row::guardianId)
+                .contains(active).doesNotContain(onlyRainbow, noPet);
     }
 
     private static int indexOf(List<WrongNumberQuery.Row> rows, long guardianId) {
