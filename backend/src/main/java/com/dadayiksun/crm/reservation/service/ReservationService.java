@@ -294,8 +294,10 @@ public class ReservationService implements ReservationCommands {
         return HHMM.format(t);
     }
 
-    /** 칸 검사 (만들기 · 고치기 공통). 다듬은 메모를 돌려준다 */
-    /** keptGroomer: 고치기에서 지금 담당. 그대로 두면 활성인지 다시 보지 않는다 (비활성화 전에 잡힌 예약도 메모는 고치게, #633) */
+    /**
+     * 칸 검사 (만들기 · 고치기 공통). 다듬은 메모를 돌려준다.
+     * keptGroomer: 고치기에서 지금 담당. 그대로 두면 활성인지 다시 보지 않는다 (비활성화 전에 잡힌 예약도 메모는 고치게, #633)
+     */
     private String checkFields(Draft d, ServiceType serviceType, Long keptGroomer, List<ErrorResponse.FieldError> errors) {
         if (d.reservedOn() == null) {
             errors.add(new ErrorResponse.FieldError("reservedOn", ErrorCode.required("예약 날짜")));

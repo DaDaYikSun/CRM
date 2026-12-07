@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent;
+import com.dadayiksun.crm.auth.service.StaffAccountService;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.customer.domain.PetProfileChangedEvent;
 import com.dadayiksun.crm.reservation.repository.ReservationRepository;
@@ -35,6 +36,8 @@ class ReservationCleanupDbTest extends RealDbTest {
     private ApplicationEventPublisher events;
     @Autowired
     private KstClock clock;
+    @Autowired
+    private StaffAccountService staffAccounts;
 
     private static final LocalDate DAY = LocalDate.of(2030, 1, 10);
 
@@ -128,5 +131,50 @@ class ReservationCleanupDbTest extends RealDbTest {
         assertThat(((Number) row(visited).get("groomer_staff_id")).longValue()).isEqualTo(kim); // 지난 기록은 그대로
         assertThat(((Number) row(others).get("groomer_staff_id")).longValue()).isEqualTo(lee);
         assertThat(((Number) row(past).get("groomer_staff_id")).longValue()).isEqualTo(kim); // 지난 날짜는 남은 예약이 아니다
+    }
+
+    /**
+     * 예약 저장이 예약 쓰기 잠금을 잡고 있는 사이 그 미용사를 비활성화해도 교착하지 않는다 (PR #654 이종민 리뷰).
+     * 예약 저장: 설정 행 잠금 → 예약 INSERT(외래 키로 직원 행 공유 잠금). 비활성화도 설정 행을 먼저 기다리고 직원 행은 그 뒤에 바꿔
+     * 한 줄로 선다. 직원 행을 먼저 잠그면 두 쪽이 서로 기다려 InnoDB가 한쪽을 롤백한다.
+     */
+    @Test
+    void 예약_저장_중에_미용사를_비활성화해도_교착하지_않고_그_예약까지_담당_미정이_된다() throws Exception {
+        long desk = staff("데스크타");
+        long g = guardian(desk, "OK");
+        long bori = pet(g, "보리", desk);
+        long groomer = groomer();
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<Long> save = pool.submit(() -> tx().execute(st -> {
+                repo.lockReservationWrites(); // 예약 만들기처럼 설정 행부터
+                locked.countDown();
+                waitForLockWait(); // 비활성화가 잠금을 기다리기 시작한 뒤에 INSERT
+                return reservation(bori, g, "BOOKED", groomer, desk);
+            }));
+            locked.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            java.util.concurrent.Future<?> deactivate = pool.submit(() -> staffAccounts.update(groomer, null, false));
+
+            long saved = save.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            deactivate.get(20, java.util.concurrent.TimeUnit.SECONDS);
+
+            assertThat(row(saved).get("groomer_staff_id")).isNull();
+            assertThat(jdbc.queryForObject("SELECT is_active FROM staff WHERE staff_id = ?", Boolean.class, groomer)).isFalse();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * 비활성화가 설정 행 잠금을 기다리기 시작할 시간을 준다. 잠금 대기는 innodb_lock_wait_timeout(기본 50초)까지라 1초 뒤에도 기다리는 중이다.
+     * information_schema.innodb_trx로 확인하면 PROCESS 권한이 없는 로컬 계정에서 못 읽어 시간으로 둔다
+     */
+    private static void waitForLockWait() {
+        try {
+            Thread.sleep(1_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

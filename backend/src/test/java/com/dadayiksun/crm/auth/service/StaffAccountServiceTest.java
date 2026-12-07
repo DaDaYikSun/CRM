@@ -88,6 +88,18 @@ class StaffAccountServiceTest {
     }
 
     @Test
+    void 비활성화_이벤트는_직원_행을_바꾸기_전에_낸다_PR654() {
+        // 듣는 쪽(reservation)이 예약 쓰기 잠금을 직원 행 잠금보다 먼저 잡아야 예약 저장과 교착하지 않는다
+        org.springframework.context.ApplicationEventPublisher events = org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class);
+        StaffAccountService ordered = new StaffAccountService(repo, encoder, terminator, clock, current, events);
+        when(repo.findById(7L)).thenReturn(Optional.of(desk(true)));
+        ordered.update(7L, null, false);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(events, repo);
+        order.verify(events).publishEvent(new com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent(7L));
+        order.verify(repo).deactivate(7L, LocalDateTime.of(2026, 11, 27, 9, 0));
+    }
+
+    @Test
     void 역할을_바꾸면_옛_역할_세션을_지운다() {
         when(repo.findById(7L)).thenReturn(Optional.of(desk(true)));
         service.update(7L, Role.GROOMER, null);
