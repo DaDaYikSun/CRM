@@ -214,15 +214,19 @@ function Targets() {
         key={selected}
         guardianId={selected}
         onSaved={(savedMessage) => {
+          // 저장 응답이 왔을 때 저장한 보호자의 패널이 아직 열려 있는지. 닫기 전에 읽는다 (PR #681 리뷰)
+          const openGuardian = selectedRef.current;
           setReload((n) => n + 1);
           // 연락 결과 저장이면 안내는 페이지 알림으로 (#680). 다음 보호자 버튼은 아래에서 남긴다
           if (savedMessage !== undefined) setToast(savedMessage);
           // 패널은 저장한 보호자의 것이 아직 열려 있을 때만 닫는다. 그 사이 연 다른 보호자의 입력은 지킨다 (FR-COM-003, PR #681 리뷰)
-          if (closesAfterSave(savedMessage, selected, selectedRef.current)) {
+          if (closesAfterSave(savedMessage, selected, openGuardian)) {
             setPanelDirty(false);
             setPanelBusy(false);
             setSelected(null);
           }
+          // 그 사이 다른 보호자를 열었거나 패널을 닫았으면 다음 보호자 버튼을 다시 띄우지 않는다 (PR #681 CodeRabbit 리뷰)
+          if (openGuardian !== selected) return;
           // 저장한 보호자 다음의 아직 처리 안 한 줄 (#440). 이 쪽에 없고 다음 쪽이 있으면 다음 쪽 맨 앞부터 (PR #517 CodeRabbit 리뷰)
           const r = loaded?.kind === "targets" ? loaded.result : null;
           const here = r ? nextGuardian(r.items, selected) : null;
