@@ -83,7 +83,9 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   const idempotencyKey = useRef<string | null>(null);
   // 이 키로 보냈는데 응답을 잃은(네트워크 · 서버 오류) 요청. 409 뒤에는 이것을 같은 키 · 같은 본문으로 다시 보내 서버가 기억한
   // 처음 저장 결과(보호자 · 아이)를 받는다. 번호로 찾으면 고친 번호나 같은 번호의 다른 보호자로 갈 수 있다 (PR #656 리뷰)
-  const lostSends = useRef<Array<() => Promise<Saved>>>([]);
+  // target은 보낸 주소: 서버는 키를 주소마다 따로 기억하니, 409가 온 주소의 요청만 다시 보낸다. 다른 주소의 것을 보내면
+  // 서버가 처음 보는 요청으로 받아 새로 만든다 (새 보호자 ↔ 있는 보호자에 아이 추가를 오간 경우, PR #656 리뷰)
+  const lostSends = useRef<Array<{ target: string; send: () => Promise<Saved> }>>([]);
 
   useEffect(() => {
     Promise.all([fetchBreeds(), fetchCoatTypes()])
@@ -157,6 +159,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
     idempotencyKey.current ??= newIdempotencyKey();
     const options = { idempotencyKey: idempotencyKey.current };
     let send: () => Promise<Saved>;
+    const target = mode.kind === "existing" ? `guardians/${mode.guardianId}/pets` : "guardians";
     if (mode.kind === "existing") {
       const guardianId = mode.guardianId;
       const input = toPetInput(form);
@@ -179,8 +182,8 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
         // 처음 등록이 이미 끝났다 (응답만 잃음). 고친 입력은 보내지 않고, 응답을 잃은 요청을 같은 키로 다시 보내 서버가 기억한
         // 결과를 받아 그 보호자 상세를 새로 불러와 보인 뒤 알린다 (API 설계 1-2 409)
         let first: Saved | null = null;
-        for (const resend of lostSends.current) {
-          first = await resend().catch(() => null);
+        for (const lost of lostSends.current.filter((l) => l.target === target)) {
+          first = await lost.send().catch(() => null);
           if (first) break;
         }
         if (first) {
@@ -193,7 +196,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
         setSaveError(SAVE_FAILED_MESSAGE);
         return;
       }
-      if (isTransient(error)) lostSends.current.push(send);
+      if (isTransient(error)) lostSends.current.push({ target, send });
       if (error instanceof ApiError) {
         const next: Partial<Record<RequiredField, string>> = {};
         for (const f of error.fields) {
