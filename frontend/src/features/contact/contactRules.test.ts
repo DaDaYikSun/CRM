@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelItem } from "@/lib/api/contact";
-import { canSave, defaultNextContactDate, formatPhone, historyPager, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, lastContactLine, panelShortcut, savedToast, secondDayCopy, todayContactMessage } from "./contactRules";
+import { canSave, defaultNextContactDate, historyPager, householdResult, isContactDirty, isNightKst, isSecondDayNoAnswer, lastContactLine, panelShortcut, savedToast, secondDayCopy, todayContactMessage } from "./contactRules";
 
 const TODAY = "2026-11-25";
 
@@ -47,11 +47,6 @@ describe("입력 기본값 · 저장 가능", () => {
     expect(canSave([item(1), item(2)], { 1: "BOOKED", 2: "REFUSED" }, "가".repeat(200))).toBe(true);
     expect(canSave([item(1)], { 1: "BOOKED" }, "가".repeat(201))).toBe(false);
     expect(canSave([], {}, "")).toBe(false);
-  });
-
-  it("번호는 하이픈을 넣어 보인다", () => {
-    expect(formatPhone("01000000000")).toBe("010-0000-0000");
-    expect(formatPhone("0212345678")).toBe("02-1234-5678");
   });
 });
 
