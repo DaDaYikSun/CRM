@@ -17,7 +17,9 @@ import com.dadayiksun.crm.common.response.PageResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.common.web.PageQuery;
 import com.dadayiksun.crm.contact.domain.ContactEditRule;
+import com.dadayiksun.crm.contact.domain.ContactMethod;
 import com.dadayiksun.crm.contact.domain.ContactResult;
+import com.dadayiksun.crm.contact.domain.TalkedWith;
 import com.dadayiksun.crm.contact.dto.ContactHistoryItem;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
@@ -27,8 +29,6 @@ import com.dadayiksun.crm.contact.repository.ContactQuery;
 @Transactional(readOnly = true)
 public class ContactPanelService {
 
-    private static final Map<String, String> METHOD = Map.of("PHONE", "전화", "SMS", "문자");
-    private static final Map<String, String> TALKED_WITH = Map.of("SELF", "본인", "FAMILY", "가족");
 
     private final ContactQuery query;
     private final KstClock clock;
@@ -98,13 +98,14 @@ public class ContactPanelService {
                 : ContactResult.valueOf(r.result()).label();
         // Map.of().get(null)은 예외라 비어 있을 수 있는 칸은 먼저 거른다
         String code = talkedWith(r);
-        String talkedWith = code == null ? null : TALKED_WITH.get(code);
-        return String.join(" · ", Stream.of(METHOD.get(r.method()), talkedWith, result)
+        String talkedWith = TalkedWith.parse(code).map(TalkedWith::label).orElse(null);
+        String method = ContactMethod.parse(r.method()).map(ContactMethod::label).orElse(null);
+        return String.join(" · ", Stream.of(method, talkedWith, result)
                 .filter(Objects::nonNull).toList());
     }
 
     /** 통화한 사람은 전화 기록에만 있다 (POL-CNT-003, API 설계 3-6 '문자면 null', #361). 예전에 문자 행에 남은 값은 내려 주지 않는다 */
     private static String talkedWith(ContactQuery.HistoryRow r) {
-        return ContactEditRule.talkedWithEditable(r.method()) ? r.talkedWith() : null;
+        return ContactEditRule.talkedWithEditable(ContactMethod.parse(r.method()).orElse(null)) ? r.talkedWith() : null;
     }
 }

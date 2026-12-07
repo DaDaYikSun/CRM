@@ -12,11 +12,13 @@ import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import com.dadayiksun.crm.customer.domain.PetSpecies;
+import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.cycle.domain.PetProfile;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
 import com.dadayiksun.crm.cycle.domain.VaccinePhase;
 import com.dadayiksun.crm.cycle.domain.VaccineRule;
 import com.dadayiksun.crm.cycle.domain.VisitInfo;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /** {@link CycleSourceQuery}의 MySQL 구현 (읽기만). */
 @Repository
@@ -37,10 +39,10 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
                 """, (rs, i) -> new PetProfile(
                         rs.getLong("pet_id"),
                         rs.getDate("birth_date").toLocalDate(),
-                        "ACTIVE".equals(rs.getString("status")),
+                        PetStatus.valueOf(rs.getString("status")) == PetStatus.ACTIVE,
                         rs.getInt("default_groom_weeks") * 7,
                         rs.getDate("registered_on").toLocalDate(),
-                        "DOG".equals(rs.getString("species"))), petId)
+                        PetSpecies.valueOf(rs.getString("species")) == PetSpecies.DOG), petId)
                 .stream().findFirst();
     }
 

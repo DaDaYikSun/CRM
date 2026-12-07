@@ -45,7 +45,7 @@ class GuardianUpdateServiceTest {
         KstClock clock = new KstClock(Clock.fixed(Instant.parse("2026-11-26T01:00:00Z"), ZoneOffset.UTC));
         service = new GuardianUpdateService(repo, log, clock);
         g = Guardian.register("김보호", "01000000000", true, true, LocalDate.of(2025, 1, 1), null);
-        ReflectionTestUtils.setField(g, "phoneStatus", "WRONG");
+        ReflectionTestUtils.setField(g, "phoneStatus", com.dadayiksun.crm.customer.domain.PhoneStatus.WRONG);
         when(repo.findLockedById(7L)).thenReturn(Optional.of(g));
     }
 

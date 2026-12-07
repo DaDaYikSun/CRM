@@ -9,6 +9,9 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.cycle.domain.Schedule;
+
 /** {@link ContactEditRepository}의 MySQL 구현 (#178). */
 @Repository
 public class JdbcContactEditRepository implements ContactEditRepository {
@@ -70,7 +73,8 @@ public class JdbcContactEditRepository implements ContactEditRepository {
                  WHERE s.schedule_id = :scheduleId
                  FOR UPDATE OF s
                 """, new MapSqlParameterSource("scheduleId", scheduleId).addValue("logId", contactLogId),
-                (rs, i) -> new ScheduleState(rs.getString("status"), rs.getString("contact_state"),
+                (rs, i) -> new ScheduleState(Schedule.Status.valueOf(rs.getString("status")),
+                        ContactState.valueOf(rs.getString("contact_state")),
                         rs.getInt("no_answer_count"), rs.getBoolean("latest_result")))
                 .stream().findFirst();
     }

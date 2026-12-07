@@ -3,6 +3,8 @@ package com.dadayiksun.crm.contact.domain;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+import com.dadayiksun.crm.visit.domain.ServiceType;
+
 /**
  * 예약 전날 안내 문자 문구 (정책 4-3 [제안], POL-RSV-017). 설정 없이 고정 문구다 (안 1, 정책 담당 결정 전).
  * {예약일}은 {예정일} 형식, {예약 시각}은 '오후 2시 30분'.
@@ -11,9 +13,9 @@ import java.time.LocalTime;
 public final class ReservationReminderMessage {
 
     /** @param vaccineName 접종 종류가 하나일 때만 이름, 아니면 null */
-    public static String build(String hospitalName, String petName, String serviceType, String vaccineName,
+    public static String build(String hospitalName, String petName, ServiceType serviceType, String vaccineName,
             LocalDate reservedOn, LocalDate today, LocalTime start, String hospitalPhone) {
-        String service = "GROOMING".equals(serviceType) ? "미용" : vaccineName == null ? "접종" : vaccineName + " 접종";
+        String service = serviceType == ServiceType.GROOMING ? "미용" : vaccineName == null ? "접종" : vaccineName + " 접종";
         return MessageFormat.fitSmsBody("[" + hospitalName + "] " + petName + "의 " + service + " 예약 안내입니다. "
                 + MessageFormat.dueDate(reservedOn, today) + " " + time(start) + "에 방문해 주세요. 변경은 "
                 + MessageFormat.hospitalPhone(hospitalPhone) + "로 알려 주세요.");

@@ -18,9 +18,10 @@ import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.dashboard.domain.MetricsPeriod;
 import com.dadayiksun.crm.dashboard.dto.MetricsResponse.Ratio;
-import com.dadayiksun.crm.dashboard.dto.TrendResponse;
 import com.dadayiksun.crm.dashboard.dto.TrendResponse.Buckets;
+import com.dadayiksun.crm.dashboard.dto.TrendResponse;
 import com.dadayiksun.crm.dashboard.repository.DashboardTrendQuery;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * S-02 재방문율 추이 · 예정일 대비 실제 방문 분포 (FR-DASH-007 · 008, #185).
@@ -57,8 +58,8 @@ public class DashboardTrendService {
         }
         List<TrendResponse.Week> weeks = new ArrayList<>();
         for (LocalDate week = monday(period.from()); !week.isAfter(period.to()); week = week.plusWeeks(1)) {
-            Ratio vaccineMiss = missRatio(byWeek.get(week + "/VACCINE"));
-            Ratio groomingMiss = missRatio(byWeek.get(week + "/GROOMING"));
+            Ratio vaccineMiss = missRatio(byWeek.get(week + "/" + ServiceType.VACCINE.name()));
+            Ratio groomingMiss = missRatio(byWeek.get(week + "/" + ServiceType.GROOMING.name()));
             weeks.add(new TrendResponse.Week(week, vaccineMiss.complement(), groomingMiss.complement(), vaccineMiss));
         }
 
@@ -66,9 +67,10 @@ public class DashboardTrendService {
         Buckets grooming = Buckets.EMPTY;
         for (DashboardTrendQuery.Distribution d : query.distribution(period.from(), period.to())) {
             Buckets b = new Buckets(d.early(), d.late0to7(), d.late8plus(), d.missed());
-            if ("VACCINE".equals(d.serviceType())) {
+            ServiceType service = ServiceType.valueOf(d.serviceType());
+            if (service == ServiceType.VACCINE) {
                 vaccine = b;
-            } else if ("GROOMING".equals(d.serviceType())) {
+            } else if (service == ServiceType.GROOMING) {
                 grooming = b;
             }
         }

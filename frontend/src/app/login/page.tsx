@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           <span className={styles.mark}>
             <Image src="/brand/dolaolgae-mark.png" alt="" width={72} height={72} priority />
           </span>
-          <span className={styles.brandName}>돌아올개 CRM</span>
+          <span className={styles.brandName}>돌아올개</span>
         </div>
         <LoginScreen next={first(params[NEXT_PARAM])} expired={first(params[EXPIRED_PARAM]) === "1"} />
       </div>

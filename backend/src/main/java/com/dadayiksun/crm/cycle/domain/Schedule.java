@@ -2,6 +2,8 @@ package com.dadayiksun.crm.cycle.domain;
 
 import java.time.LocalDate;
 
+import com.dadayiksun.crm.visit.domain.ServiceType;
+
 /**
  * 예정 일정 한 행 = 아이 × 서비스(× 접종 종류)의 한 주기 (DB 설계 4-10).
  * 같은 아이 · 서비스 · 종류에 진행 중(OPEN) 행은 하나뿐이다 (active_key).

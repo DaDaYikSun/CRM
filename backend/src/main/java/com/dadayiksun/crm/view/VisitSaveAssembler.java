@@ -12,6 +12,7 @@ import com.dadayiksun.crm.customer.dto.PetDetail;
 import com.dadayiksun.crm.customer.service.PetDetailReader;
 import com.dadayiksun.crm.cycle.domain.Schedule;
 import com.dadayiksun.crm.cycle.service.CycleQueryService;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.visit.dto.RecordVisitRequest;
 import com.dadayiksun.crm.visit.service.VisitService;
 
@@ -36,17 +37,18 @@ public class VisitSaveAssembler {
     }
 
     public Response record(long petId, RecordVisitRequest req, CurrentStaff staff) {
-        long visitId = visits.record(petId, req, staff);
+        long visitId = visits.record(petId, req, staff); // 서비스 글자는 여기서 이미 검사됐다
+        ServiceType service = ServiceType.valueOf(req.serviceType());
         List<Schedule> schedules = cycle.findSchedules(petId);
         Long completed = schedules.stream().filter(s -> Objects.equals(s.doneVisitId(), visitId))
                 .map(Schedule::scheduleId).findFirst().orElse(null);
         NextSchedule next = schedules.stream()
-                .filter(s -> s.status() == Schedule.Status.OPEN && s.serviceType().name().equals(req.serviceType())
+                .filter(s -> s.status() == Schedule.Status.OPEN && s.serviceType() == service
                         && Objects.equals(s.vaccineTypeId(), req.vaccineTypeId()))
                 .min(Comparator.comparing(Schedule::dueDate))
                 .map(s -> new NextSchedule(s.scheduleId(), s.serviceType().name(), s.vaccineTypeId(), s.dueDate()))
                 .orElse(null);
-        PetDetail.GroomInterval groom = "GROOMING".equals(req.serviceType())
+        PetDetail.GroomInterval groom = service == ServiceType.GROOMING
                 ? pets.read(petId).pet().groomInterval() : null;
         return new Response(visitId, completed, next, groom);
     }
