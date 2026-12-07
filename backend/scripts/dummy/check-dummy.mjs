@@ -183,6 +183,71 @@ check('기록한 직원이 직원 CSV에 있음', [...owners, ...pets, ...vac, .
 check('미용 기록은 미용사, 연락 기록은 데스크가 남김', gro.every((g) => staff.find((s) => s.login_id === g.created_by_login_id).role === 'GROOMER')
   && con.every((c) => staff.find((s) => s.login_id === c.created_by_login_id).role !== 'GROOMER'));
 
+// ---- 예약 (K26, POL-RSV-004~010 · 014 · 016 · 021). 지난 예약은 끝난 상태, 앞날(적재하는 날부터)은 '예약됨'만
+{
+  const rsv = load('reservations.csv');
+  const toMin = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
+  const dayMs = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+  const plusDays = (d, n) => new Date(dayMs(d) + n * 86400000).toISOString().slice(0, 10);
+  const LOAD_DAY = plusDays(END, 1);
+  const LIMIT = (() => { const t = new Date(dayMs(LOAD_DAY)); t.setUTCMonth(t.getUTCMonth() + 2); return t.toISOString().slice(0, 10); })();
+  const OPEN = toMin(seedSetting('RESERVATION_OPEN_TIME')), CLOSE = toMin(seedSetting('RESERVATION_CLOSE_TIME'));
+  const CLOSED = seedSetting('RESERVATION_CLOSED_WEEKDAYS').split(',').map((s) => s.trim());
+  const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const minutes = (r) => (r.service_type === 'VACCINE' ? seedInt('RESERVATION_VACCINE_MINUTES')
+    : seedInt(`RESERVATION_GROOM_MINUTES_${petMap.get(r.pet_id).coat_type_code}`));
+  const PER_SLOT = seedInt('RESERVATION_VACCINE_PER_SLOT');
+  const roleOf = (id) => staff.find((s) => s.login_id === id)?.role;
+  const visitDays = new Map(); // 아이|서비스|날짜 → 접종 종류
+  for (const v of vac) visitDays.set(`${v.pet_id}|VACCINE|${v.visit_date}`, [...(visitDays.get(`${v.pet_id}|VACCINE|${v.visit_date}`) ?? []), v.vaccine_type_code]);
+  for (const g of gro) visitDays.set(`${g.pet_id}|GROOMING|${g.visit_date}`, ['']);
+  const isPast = (r) => r.reserved_on < LOAD_DAY;
+
+  check('예약 있음 (지난 · 앞날)', rsv.some(isPast) && rsv.some((r) => !isPast(r)), `지난 ${rsv.filter(isPast).length} · 앞날 ${rsv.filter((r) => !isPast(r)).length}`);
+  check('예약 시각은 30분 칸 시작 · 영업시간 안 · 쉬는 요일 아님 (POL-RSV-004 · 005)', rsv.every((r) => toMin(r.start_time) % 30 === 0
+    && toMin(r.start_time) >= OPEN && toMin(r.end_time) <= CLOSE && !CLOSED.includes(DAYS[new Date(dayMs(r.reserved_on)).getUTCDay()])));
+  check('예약 끝 시각 = 시작 + 걸리는 시간 (POL-RSV-006)', rsv.every((r) => toMin(r.end_time) - toMin(r.start_time) === minutes(r)));
+  check('접종 예약은 종류 1개 이상, 미용 예약은 종류 없음 (POL-RSV-014)', rsv.every((r) => (r.service_type === 'VACCINE')
+    === (r.vaccine_type_codes !== '')));
+  check('담당 미용사는 미용 예약에만, 미용사 역할 (POL-RSV-008)', rsv.every((r) => !r.groomer_login_id
+    || (r.service_type === 'GROOMING' && roleOf(r.groomer_login_id) === 'GROOMER')));
+  const live = rsv.filter((r) => r.status !== 'CANCELED' && r.status !== 'CANCELED_SAME_DAY');
+  let overlapHit = 0;
+  for (const r of live) {
+    const same = live.filter((x) => x !== r && x.reserved_on === r.reserved_on && x.service_type === r.service_type
+      && toMin(x.start_time) < toMin(r.end_time) && toMin(r.start_time) < toMin(x.end_time));
+    if (same.some((x) => x.pet_id === r.pet_id)) overlapHit++;
+    else if (r.service_type === 'VACCINE' && same.length >= PER_SLOT) overlapHit++;
+    else if (r.groomer_login_id && same.some((x) => x.groomer_login_id === r.groomer_login_id)) overlapHit++;
+  }
+  check('예약 겹침 없음: 같은 아이 · 접종 한 칸 2마리 · 미용사 1명당 1마리 (POL-RSV-007)', overlapHit === 0, `${overlapHit}건`);
+  check('지난 예약은 끝난 상태, 앞날 예약은 예약됨 · 2개월 안 (POL-RSV-009 · 021)', rsv.every((r) => (isPast(r)
+    ? r.status !== 'BOOKED' : r.status === 'BOOKED' && r.reserved_on <= LIMIT)));
+  check('방문함 예약은 그날 같은 서비스 방문이 있음 (POL-RSV-012 · 016)', rsv.filter((r) => r.status === 'VISITED').every((r) => {
+    const codes = visitDays.get(`${r.pet_id}|${r.service_type}|${r.reserved_on}`);
+    return codes && (r.service_type === 'GROOMING' || r.vaccine_type_codes.split(';').some((c) => codes.includes(c)));
+  }));
+  check('노쇼 · 당일 취소 예약 날에는 같은 서비스 방문이 없음', rsv.filter((r) => r.status === 'NO_SHOW' || r.status === 'CANCELED_SAME_DAY')
+    .every((r) => !visitDays.has(`${r.pet_id}|${r.service_type}|${r.reserved_on}`)));
+  check('노쇼는 시작 30분 뒤 표시, 취소는 예약 날 전, 당일 취소는 예약 날 (POL-RSV-009 · 010)', rsv.every((r) => {
+    if (r.status === 'NO_SHOW') return r.no_show_marked_at >= `${r.reserved_on} ${String(Math.floor((toMin(r.start_time) + 30) / 60)).padStart(2, '0')}:${String((toMin(r.start_time) + 30) % 60).padStart(2, '0')}`;
+    if (r.status === 'CANCELED') return r.canceled_at.slice(0, 10) < r.reserved_on && r.canceled_at > r.created_at;
+    if (r.status === 'CANCELED_SAME_DAY') return r.canceled_at.slice(0, 10) === r.reserved_on && r.canceled_at > r.created_at;
+    return !r.canceled_at && !r.no_show_marked_at;
+  }));
+  check('예약은 잡은 날 뒤 · 생년월일 뒤 · 무지개다리 전, 앞날 예약에 무지개다리 아이 없음', rsv.every((r) => {
+    const p = petMap.get(r.pet_id);
+    const made = r.created_at.slice(0, 10);
+    return (made < r.reserved_on || (!isPast(r) && made === r.reserved_on)) && r.reserved_on >= p.birth_date
+      && (!p.rainbow_at || r.reserved_on < p.rainbow_at.slice(0, 10)) && (isPast(r) || p.status !== 'RAINBOW');
+  }));
+  const bookedRow = new Set(con.filter((c) => c.result === 'BOOKED').map((c) => `${c.contact_group_id}|${c.pet_id}|${c.service_type}`));
+  check('연락에서 잡은 예약은 그 아이 · 서비스의 예약함 연락에 이어짐 (POL-RSV-011)', rsv.filter((r) => r.contact_group_id)
+    .every((r) => bookedRow.has(`${r.contact_group_id}|${r.pet_id}|${r.service_type}`)));
+  check('예약 직원이 직원 CSV에 있고 데스크 · 관리자 (POL-RSV-002)', rsv.every((r) => [r.created_by_login_id, r.canceled_by_login_id,
+    r.no_show_marked_by_login_id].filter(Boolean).every((id) => roleOf(id) === 'DESK' || roleOf(id) === 'ADMIN')));
+}
+
 // ---- 출력
 let fail = 0;
 for (const r of results) {
