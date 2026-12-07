@@ -4,6 +4,7 @@ import type { TalkedWith } from "@/lib/api/contact";
 import type { TimelineLine } from "@/lib/api/pet";
 import type { ContactEditInput, EditHistoryItem, EditTargetType, VisitEditInput } from "@/lib/api/recordEdit";
 import { broughtByValue, isBroughtByValid, MEMO_MAX } from "@/features/visit/visitRules";
+import { charCount } from "@/lib/utils/text";
 
 export const RECORD_EDIT_COPY = {
   edited: "수정됨", // 정책 4-2 기록 수정 표시 · 상태 배지
@@ -56,7 +57,7 @@ export function contactFields(line: TimelineLine): { talkedWith: boolean; nextCo
 
 /** 저장할 수 있는지: 메모 200자, 번호 모양, 다음 연락 예정일은 비우지 않고 오늘부터 */
 export function canSaveEdit(line: TimelineLine, form: EditForm, today: string): boolean {
-  if (form.memo.length > MEMO_MAX) return false;
+  if (charCount(form.memo) > MEMO_MAX) return false;
   if (line.kind === "CONTACT") {
     if (!contactFields(line).nextContactDate) return true;
     return form.nextContactDate !== "" && form.nextContactDate >= today;
