@@ -66,11 +66,15 @@ public interface ReservationRepository {
 
     void cancel(long reservationId, ReservationStatus status, LocalDateTime at, long staffId);
 
-    /** 무지개다리 → 그 아이의 '예약됨' 예약을 모두 취소 (POL-RSV-019, #633). 자동 취소라 canceled_by는 비운다. 바꾼 행 수 */
+    /**
+     * 무지개다리 → 그 아이의 남은(오늘 이후, at의 한국 날짜 포함) '예약됨' 예약을 취소 (POL-RSV-019, #633). 지난 날짜의 '예약됨'은
+     * 데스크가 노쇼 · 방문으로 정리하게 둔다. 자동 취소라 canceled_by는 비우고, 오늘 예약도 'CANCELED'다 (보호자의 당일 취소가 아니라
+     * 당일 취소율에 넣지 않음). 바꾼 행 수
+     */
     int cancelBookedOfPet(long petId, LocalDateTime at);
 
-    /** 미용사 비활성화 → 그 미용사의 '예약됨' 예약을 담당 미정으로 (POL-RSV-020, #633). 바꾼 행 수 */
-    int unassignGroomer(long staffId);
+    /** 미용사 비활성화 → 그 미용사의 남은(오늘 이후) '예약됨' 예약을 담당 미정으로 (POL-RSV-020, #633). 지난 기록은 그대로. 바꾼 행 수 */
+    int unassignGroomer(long staffId, LocalDate today);
 
     /** 노쇼 표시 (POL-RSV-010, #436). 데스크가 직접 하고 자동으로 바꾸지 않는다 */
     void markNoShow(long reservationId, LocalDateTime at, long staffId);

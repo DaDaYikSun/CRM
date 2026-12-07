@@ -186,14 +186,16 @@ public class JdbcReservationRepository implements ReservationRepository {
     public int cancelBookedOfPet(long petId, LocalDateTime at) {
         return jdbc.update("""
                 UPDATE reservation SET status = 'CANCELED', canceled_at = :at, canceled_by = NULL
-                 WHERE pet_id = :pet AND status = 'BOOKED'
-                """, new MapSqlParameterSource("pet", petId).addValue("at", Timestamp.valueOf(at)));
+                 WHERE pet_id = :pet AND status = 'BOOKED' AND reserved_on >= :today
+                """, new MapSqlParameterSource("pet", petId).addValue("at", Timestamp.valueOf(at))
+                .addValue("today", Date.valueOf(at.toLocalDate())));
     }
 
     @Override
-    public int unassignGroomer(long staffId) {
-        return jdbc.update("UPDATE reservation SET groomer_staff_id = NULL WHERE groomer_staff_id = :staff AND status = 'BOOKED'",
-                new MapSqlParameterSource("staff", staffId));
+    public int unassignGroomer(long staffId, LocalDate today) {
+        return jdbc.update("UPDATE reservation SET groomer_staff_id = NULL"
+                + " WHERE groomer_staff_id = :staff AND status = 'BOOKED' AND reserved_on >= :today",
+                new MapSqlParameterSource("staff", staffId).addValue("today", Date.valueOf(today)));
     }
 
     @Override

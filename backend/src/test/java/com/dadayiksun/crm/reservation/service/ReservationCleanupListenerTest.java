@@ -46,6 +46,8 @@ class ReservationCleanupListenerTest {
     @Test
     void 비활성화한_직원의_예약됨_예약을_담당_미정으로() {
         listener.onStaffDeactivated(new StaffDeactivatedEvent(5L));
-        verify(repo).unassignGroomer(5L);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(repo);
+        order.verify(repo).lockReservationWrites(); // 예약 만들기 · 고치기와 같은 잠금 먼저 (PR #654 리뷰)
+        order.verify(repo).unassignGroomer(5L, java.time.LocalDate.of(2026, 12, 3));
     }
 }
