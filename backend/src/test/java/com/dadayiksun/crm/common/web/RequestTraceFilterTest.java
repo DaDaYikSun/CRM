@@ -38,6 +38,11 @@ class RequestTraceFilterTest {
             return "ok";
         }
 
+        @GetMapping("/probe/pets/{id}")
+        String pet(@org.springframework.web.bind.annotation.PathVariable String id) {
+            return id;
+        }
+
         @GetMapping("/probe/boom")
         String boom() {
             throw new IllegalStateException("의도한 오류");
@@ -102,6 +107,24 @@ class RequestTraceFilterTest {
     }
 
     @Test
+    void 경로_값은_로그에_남기지_않고_컨트롤러가_정해진_요청은_경로_틀을_남긴다() throws Exception {
+        mvc.perform(get("/probe/pets/12345")).andExpect(status().isOk());
+
+        assertThat(events()).hasSize(1);
+        assertThat(events().get(0).getFormattedMessage()).startsWith("GET /probe/pets/{id} -> 200 (").endsWith("ms)");
+        assertThat(events().get(0).getFormattedMessage()).doesNotContain("12345");
+    }
+
+    @Test
+    void 컨트롤러에_닿기_전에_막힌_요청은_앞_두_마디만_남겨_전화번호를_가린다() throws Exception {
+        mvc.perform(get("/probe/guardians/010-0000-0000")).andExpect(status().isNotFound());
+
+        assertThat(events()).hasSize(1);
+        assertThat(events().get(0).getFormattedMessage()).startsWith("GET /probe/guardians/** -> 404 (").endsWith("ms)");
+        assertThat(events().get(0).getFormattedMessage()).doesNotContain("010-0000-0000");
+    }
+
+    @Test
     void 서버_오류는_오류_로그와_요청_로그가_헤더의_ID로_묶인다() throws Exception {
         MockHttpServletResponse response = mvc.perform(get("/probe/boom")).andExpect(status().isInternalServerError())
                 .andReturn().getResponse();
@@ -138,8 +161,12 @@ class RequestTraceFilterTest {
 
         assertThatThrownBy(() -> filter.doFilter(request, response, crashing)).isInstanceOf(ServletException.class);
 
-        assertThat(events()).hasSize(1);
-        assertThat(events().get(0).getFormattedMessage()).matches("GET /probe/crash -> 500 \\(\\d+ms\\)");
+        // 오류 로그는 ID가 붙어 있을 때 남기고, 그 뒤 요청 한 줄 로그가 같은 ID로 이어진다 (PR #642 CodeRabbit 리뷰)
+        assertThat(events()).hasSize(2);
+        assertThat(events().get(0).getLevel()).isEqualTo(Level.ERROR);
+        String id = response.getHeader(RequestTraceFilter.HEADER);
+        assertThat(events()).allSatisfy(e -> assertThat(e.getMDCPropertyMap()).containsEntry("requestId", id));
+        assertThat(events().get(1).getFormattedMessage()).matches("GET /probe/crash -> 500 \\(\\d+ms\\)");
         assertThat(MDC.get(RequestTraceFilter.MDC_KEY)).isNull();
     }
 }
