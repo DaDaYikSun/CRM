@@ -64,8 +64,9 @@ class VisitSaveControllerTest {
     @Test
     void 저장은_201이고_같은_요청을_두_번_보내도_한_번만_저장한다() throws Exception {
         MockHttpSession desk = AuthTestSupport.session(5L, Role.DESK);
-        when(assembler.record(eq(12L), any(), any())).thenReturn(new VisitSaveAssembler.Response(501, 101L,
-                new VisitSaveAssembler.NextSchedule(140, "VACCINE", 1L, LocalDate.of(2027, 11, 24)), null));
+        when(assembler.record(eq(12L), any(), any(), any())).thenReturn(new VisitSaveAssembler.Saved(
+                new VisitSaveAssembler.Response(501, 101L,
+                        new VisitSaveAssembler.NextSchedule(140, "VACCINE", 1L, LocalDate.of(2027, 11, 24)), null), false));
 
         save(desk, "same-key").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.visitId").value(501))
@@ -73,7 +74,18 @@ class VisitSaveControllerTest {
                 .andExpect(jsonPath("$.data.nextSchedule.dueDate").value("2027-11-24"));
         save(desk, "same-key").andExpect(status().isCreated());
 
-        verify(assembler, times(1)).record(eq(12L), any(), any());
+        verify(assembler, times(1)).record(eq(12L), any(), any(), any());
+    }
+
+    @Test
+    void 같은_요청_번호로_이미_저장돼_있던_재전송은_200이고_번호를_조립_자리에_넘긴다() throws Exception {
+        when(assembler.record(eq(12L), any(), any(), eq("retry-0001"))).thenReturn(new VisitSaveAssembler.Saved(
+                new VisitSaveAssembler.Response(501, 101L, null, null), true));
+
+        save(AuthTestSupport.session(5L, Role.DESK), "retry-0001").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.visitId").value(501));
+
+        verify(assembler).record(eq(12L), any(), any(), eq("retry-0001"));
     }
 
     @Test
@@ -82,17 +94,18 @@ class VisitSaveControllerTest {
                 .header(IdempotencyFilter.HEADER, "brought-by").contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"serviceType\": \"GROOMING\", \"broughtByPhone\": \"010-0000-0001\" }")
                 .session(AuthTestSupport.session(5L, Role.DESK));
-        when(assembler.record(eq(12L), any(), any())).thenReturn(new VisitSaveAssembler.Response(502, null, null, null));
+        when(assembler.record(eq(12L), any(), any(), any())).thenReturn(
+                new VisitSaveAssembler.Saved(new VisitSaveAssembler.Response(502, null, null, null), false));
 
         mvc.perform(req).andExpect(status().isCreated());
 
         verify(assembler).record(eq(12L), org.mockito.ArgumentMatchers.argThat(
-                (RecordVisitRequest r) -> "010-0000-0001".equals(r.broughtByPhone())), any());
+                (RecordVisitRequest r) -> "010-0000-0001".equals(r.broughtByPhone())), any(), any());
     }
 
     @Test
     void 로그인하지_않으면_401() throws Exception {
         save(null, "k1").andExpect(status().isUnauthorized());
-        verify(assembler, never()).record(eq(12L), any(), any());
+        verify(assembler, never()).record(eq(12L), any(), any(), any());
     }
 }

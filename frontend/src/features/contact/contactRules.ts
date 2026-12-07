@@ -2,6 +2,7 @@
 // 문구는 정책 4-2 · 4-4 글자 그대로.
 import type { ContactResult, PanelItem, SaveContactFollowUp } from "@/lib/api/contact";
 import { addDays, KST_TIME_ZONE } from "@/lib/utils/date";
+import { charCount } from "@/lib/utils/text";
 import type { PageData } from "@/types/common";
 
 export const RESULT_LABEL: Record<ContactResult, string> = {
@@ -99,7 +100,7 @@ export function defaultNextContactDate(results: Results, today: string): string 
 
 /** 결과를 다 고르기 전에는 [연락 결과 저장]이 꺼져 있다 (SCR-S04-03) */
 export function canSave(items: PanelItem[], results: Results, memo: string): boolean {
-  return items.length > 0 && items.every((i) => results[i.scheduleId]) && memo.length <= MEMO_MAX;
+  return items.length > 0 && items.every((i) => results[i.scheduleId]) && charCount(memo) <= MEMO_MAX;
 }
 
 /**
