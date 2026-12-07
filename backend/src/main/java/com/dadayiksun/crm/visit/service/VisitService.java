@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -17,7 +16,9 @@ import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.visit.domain.BroughtByPhone;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.visit.domain.VisitEditRule;
 import com.dadayiksun.crm.visit.domain.VisitRecordedEvent;
 import com.dadayiksun.crm.visit.dto.RecordVisitRequest;
@@ -41,7 +42,6 @@ import com.dadayiksun.crm.visit.repository.VisitRepository;
 public class VisitService {
 
     static final int MEMO_MAX = 200; // visit.memo VARCHAR(200)과 같다 (POL-DATA-010)
-    private static final Set<String> SERVICE_TYPES = Set.of("VACCINE", "GROOMING");
 
     private final VisitRepository visits;
     private final ApplicationEventPublisher events;
@@ -56,8 +56,9 @@ public class VisitService {
     /** 저장한 visit_id. 이 메서드의 트랜잭션이 저장과 cycle 리스너의 일정 변경을 한 번에 커밋한다 (#618) */
     @Transactional
     public long record(long petId, RecordVisitRequest req, CurrentStaff staff) {
-        String service = req.serviceType();
-        if ("VACCINE".equals(service)) {
+        String raw = req.serviceType();
+        ServiceType service = ServiceType.parse(raw).orElse(null); // 요청 글자는 여기서 한 번만 바꾼다
+        if (service == ServiceType.VACCINE) {
             staff.require(Role.ADMIN, Role.DESK); // 권한 먼저: 미용사에게는 아이가 있는지도 알려 주지 않는다 (PR #220 리뷰)
         }
         VisitRepository.Pet pet = visits.pet(petId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
@@ -69,11 +70,11 @@ public class VisitService {
         String broughtBy = BroughtByPhone.normalize(req.broughtByPhone());
 
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
-        if (service == null || service.isBlank()) {
+        if (raw == null || raw.isBlank()) {
             errors.add(new ErrorResponse.FieldError("serviceType", ErrorCode.required("구분")));
-        } else if (!SERVICE_TYPES.contains(service)) {
+        } else if (service == null) {
             errors.add(invalid("serviceType"));
-        } else if ("VACCINE".equals(service)) {
+        } else if (service == ServiceType.VACCINE) {
             if (req.vaccineTypeId() == null) {
                 errors.add(new ErrorResponse.FieldError("vaccineTypeId", ErrorCode.required("접종 종류")));
             } else if (!visits.isSelectableVaccineType(req.vaccineTypeId())) {
@@ -94,7 +95,7 @@ public class VisitService {
         }
         throwIfAny(errors);
 
-        if ("RAINBOW".equals(pet.status())) {
+        if (pet.status() == PetStatus.RAINBOW) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
         if (visits.existsSameDay(petId, service, req.vaccineTypeId(), visitDate)) {
@@ -121,8 +122,8 @@ public class VisitService {
     public List<VisitLine> lines(long petId, Collection<String> serviceTypes, CurrentStaff viewer) {
         LocalDate today = clock.today();
         return visits.lines(petId, serviceTypes).stream()
-                .map(r -> new VisitLine(r.visitId(), r.serviceType(), r.visitDate(),
-                        "VACCINE".equals(r.serviceType()) ? r.vaccineTypeName() : "미용", r.memo(), r.staffName(),
+                .map(r -> new VisitLine(r.visitId(), r.serviceType().name(), r.visitDate(),
+                        r.serviceType() == ServiceType.VACCINE ? r.vaccineTypeName() : "미용", r.memo(), r.staffName(),
                         r.createdAt().atZone(KstClock.ZONE).toOffsetDateTime(), r.edited(),
                         viewer != null && VisitEditRule.editable(r.serviceType(), r.createdBy(), r.createdAt(),
                                 viewer.staffId(), viewer.role(), today),

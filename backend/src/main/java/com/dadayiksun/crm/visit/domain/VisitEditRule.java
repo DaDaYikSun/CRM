@@ -20,8 +20,8 @@ public final class VisitEditRule {
     }
 
     /** 지금 역할이 이 종류의 방문 기록을 쓸 수 있는가. 미용사는 접종 기록을 못 쓴다 (T3) */
-    public static boolean roleMayWrite(Role role, String serviceType) {
-        return role != Role.GROOMER || "GROOMING".equals(serviceType);
+    public static boolean roleMayWrite(Role role, ServiceType serviceType) {
+        return role != Role.GROOMER || serviceType == ServiceType.GROOMING;
     }
 
     /** 본인 · 당일인가 (POL-DATA-006). 역할은 보지 않는다 */
@@ -30,7 +30,7 @@ public final class VisitEditRule {
     }
 
     /** 타임라인 [수정]을 보일지 (API 설계 3-5 {@code editable}) */
-    public static boolean editable(String serviceType, long createdBy, LocalDateTime createdAt, long staffId, Role role,
+    public static boolean editable(ServiceType serviceType, long createdBy, LocalDateTime createdAt, long staffId, Role role,
                                    LocalDate today) {
         return roleMayWrite(role, serviceType) && ownSameDay(createdBy, createdAt, staffId, today);
     }

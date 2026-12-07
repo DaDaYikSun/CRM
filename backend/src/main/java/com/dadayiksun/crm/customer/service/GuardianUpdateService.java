@@ -16,6 +16,7 @@ import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.customer.domain.Guardian;
 import com.dadayiksun.crm.customer.domain.GuardianTag;
 import com.dadayiksun.crm.customer.domain.PhoneNumber;
+import com.dadayiksun.crm.customer.domain.PreferredContact;
 import com.dadayiksun.crm.customer.repository.GuardianRepository;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -73,10 +74,11 @@ public class GuardianUpdateService {
                 errors.add(invalid("subPhone"));
             }
         }
-        String preferred = g.getPreferredContact();
+        PreferredContact preferred = PreferredContact.parse(g.getPreferredContact()).orElse(null);
         if (patch.has("preferredContact")) {
-            preferred = blankToNull(text(patch, "preferredContact"));
-            if (preferred != null && !preferred.equals("PHONE") && !preferred.equals("SMS")) {
+            String raw = blankToNull(text(patch, "preferredContact"));
+            preferred = PreferredContact.parse(raw).orElse(null);
+            if (raw != null && preferred == null) {
                 errors.add(invalid("preferredContact"));
             }
         }

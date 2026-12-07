@@ -4,6 +4,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.cycle.domain.Schedule;
+
 /**
  * 연락 기록 수정 (C20, FR-COM-004, #178). contact_log를 고치는 곳은 contact뿐이다 (K17 ①).
  * 연락 저장 · 후속 처리({@link ContactLogRepository} · {@link ContactQuery})와 파일을 나눠 둔다: 같은 집 일괄 저장(#179)과 겹치지 않게.
@@ -35,6 +38,6 @@ public interface ContactEditRepository {
      * @param contactState  schedule.contact_state
      * @param latestResult  이 연락 행 뒤에 같은 주기에 남긴 결과 행이 없다
      */
-    record ScheduleState(String status, String contactState, int noAnswerCount, boolean latestResult) {
+    record ScheduleState(Schedule.Status status, ContactState contactState, int noAnswerCount, boolean latestResult) {
     }
 }

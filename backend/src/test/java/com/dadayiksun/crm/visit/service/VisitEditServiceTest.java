@@ -1,5 +1,6 @@
 package com.dadayiksun.crm.visit.service;
 
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.contains;
@@ -53,9 +54,9 @@ class VisitEditServiceTest {
                 ZonedDateTime.of(2026, 11, 25, 0, 5, 0, 0, KstClock.ZONE).toInstant(), KstClock.ZONE));
         service = new VisitEditService(visits, new RecordEditLogWriter(jdbc, JSON), clock);
         // 15: 데스크(3)가 오늘 남긴 접종, 16: 데스크(3)가 어제 23:59에 남긴 접종, 17: 미용사(4)가 오늘 남긴 미용
-        visits.editTargets.put(15L, new VisitRepository.EditTarget(15, "VACCINE", "기침", null, 3L, TODAY_0001, false));
-        visits.editTargets.put(16L, new VisitRepository.EditTarget(16, "VACCINE", "기침", null, 3L, YESTERDAY_2359, false));
-        visits.editTargets.put(17L, new VisitRepository.EditTarget(17, "GROOMING", null, null, 4L, TODAY_0001, false));
+        visits.editTargets.put(15L, new VisitRepository.EditTarget(15, ServiceType.VACCINE, "기침", null, 3L, TODAY_0001, false));
+        visits.editTargets.put(16L, new VisitRepository.EditTarget(16, ServiceType.VACCINE, "기침", null, 3L, YESTERDAY_2359, false));
+        visits.editTargets.put(17L, new VisitRepository.EditTarget(17, ServiceType.GROOMING, null, null, 4L, TODAY_0001, false));
     }
 
     private static JsonNode body(String json) {
@@ -87,7 +88,7 @@ class VisitEditServiceTest {
 
     @Test
     void 데려온_사람_번호는_기록에는_전체로_이력에는_뒤_4자리만_남긴다() {
-        visits.editTargets.put(18L, new VisitRepository.EditTarget(18, "GROOMING", null, "01000000001", 3L,
+        visits.editTargets.put(18L, new VisitRepository.EditTarget(18, ServiceType.GROOMING, null, "01000000001", 3L,
                 TODAY_0001, false));
         service.edit(18, body("{ \"broughtByPhone\": \"010-0000-0002\" }"), DESK);
 
@@ -153,7 +154,7 @@ class VisitEditServiceTest {
 
     @Test
     void 메모와_번호를_비우면_null로_고친다() {
-        visits.editTargets.put(18L, new VisitRepository.EditTarget(18, "GROOMING", "전체", "01000000001", 3L,
+        visits.editTargets.put(18L, new VisitRepository.EditTarget(18, ServiceType.GROOMING, "전체", "01000000001", 3L,
                 TODAY_0001, true));
         VisitEditService.Response r = service.edit(18, body("{ \"memo\": \"\", \"broughtByPhone\": null }"), DESK);
 

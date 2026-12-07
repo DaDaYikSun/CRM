@@ -1,12 +1,12 @@
 package com.dadayiksun.crm.cycle.service;
 
 import java.time.LocalDate;
-import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dadayiksun.crm.cycle.domain.ContactState;
 import com.dadayiksun.crm.cycle.repository.ScheduleRepository;
 
 /**
@@ -17,9 +17,6 @@ import com.dadayiksun.crm.cycle.repository.ScheduleRepository;
 @Service
 public class ScheduleContactUpdater {
 
-    private static final Set<String> STATES =
-            Set.of("NONE", "NO_ANSWER", "BOOKED", "REFUSED", "OTHER_HOSPITAL", "WRONG_NUMBER", "CLOSED");
-
     private final ScheduleRepository schedules;
 
     public ScheduleContactUpdater(ScheduleRepository schedules) {
@@ -27,15 +24,15 @@ public class ScheduleContactUpdater {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void update(long scheduleId, String contactState, int noAnswerCount, LocalDate nextContactDate) {
-        if (!STATES.contains(contactState)) {
-            throw new IllegalArgumentException("정해진 연락 상태가 아니다: " + contactState);
+    public void update(long scheduleId, ContactState contactState, int noAnswerCount, LocalDate nextContactDate) {
+        if (contactState == null) {
+            throw new IllegalArgumentException("연락 상태가 비었다");
         }
         if (noAnswerCount < 0) {
             throw new IllegalArgumentException("전화 안 받음 횟수는 0 이상이어야 한다");
         }
         schedules.findById(scheduleId)
                 .orElseThrow(() -> new IllegalStateException("예정 일정이 없다: " + scheduleId));
-        schedules.updateContact(scheduleId, contactState, noAnswerCount, nextContactDate);
+        schedules.updateContact(scheduleId, contactState.name(), noAnswerCount, nextContactDate);
     }
 }

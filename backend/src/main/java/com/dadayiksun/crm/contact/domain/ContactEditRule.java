@@ -19,8 +19,8 @@ public final class ContactEditRule {
     }
 
     /** 통화한 사람은 전화 기록에만 있다 (POL-CNT-003). 문자 기록에는 고칠 칸이 없다 */
-    public static boolean talkedWithEditable(String method) {
-        return "PHONE".equals(method);
+    public static boolean talkedWithEditable(ContactMethod method) {
+        return method == ContactMethod.PHONE;
     }
 
     /**
