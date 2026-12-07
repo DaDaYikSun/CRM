@@ -101,6 +101,19 @@ class StaffAccountServiceTest {
     }
 
     @Test
+    void 역할과_비활성화를_함께_받아도_직전_이벤트를_역할_UPDATE보다_먼저_낸다_PR654() {
+        org.springframework.context.ApplicationEventPublisher events = org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class);
+        StaffAccountService ordered = new StaffAccountService(repo, encoder, terminator, clock, current, events);
+        when(repo.findById(7L)).thenReturn(Optional.of(desk(true)));
+        ordered.update(7L, Role.GROOMER, false);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(events, repo);
+        order.verify(events).publishEvent(new com.dadayiksun.crm.auth.domain.StaffDeactivatingEvent(7L));
+        order.verify(repo).updateRole(7L, Role.GROOMER);
+        order.verify(repo).deactivate(7L, LocalDateTime.of(2026, 11, 27, 9, 0));
+        order.verify(events).publishEvent(new com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent(7L));
+    }
+
+    @Test
     void 역할을_바꾸면_옛_역할_세션을_지운다() {
         when(repo.findById(7L)).thenReturn(Optional.of(desk(true)));
         service.update(7L, Role.GROOMER, null);

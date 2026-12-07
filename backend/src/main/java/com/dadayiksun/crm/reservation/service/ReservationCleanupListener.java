@@ -43,7 +43,7 @@ public class ReservationCleanupListener {
     /**
      * 직원 행을 바꾸기 전: 예약 만들기 · 고치기와 같은 쓰기 잠금(설정 행)을 먼저 잡는다. 그쪽이 활성 검사를 통과한 뒤 비활성화가 끼어들어도,
      * 잠금을 기다렸다 그 예약까지 담당 미정으로 바꾼다. 비활성화가 먼저 잠그면 그쪽은 커밋 뒤 활성 검사에서 막힌다 (PR #654 리뷰).
-     * 직원 행보다 먼저라 예약 저장(설정 행 → 직원 행)과 같은 순서다 (PR #654 이종민 리뷰)
+     * 직원 행보다 먼저라 예약 저장(설정 행 → 직원 행)과 같은 순서다 (PR #654 리뷰)
      */
     @EventListener
     public void onStaffDeactivating(StaffDeactivatingEvent event) {

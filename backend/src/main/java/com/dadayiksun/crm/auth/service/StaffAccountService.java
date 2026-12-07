@@ -94,6 +94,12 @@ public class StaffAccountService {
         if (role != null || active != null) {
             rejectSelf(staffId);
         }
+        boolean deactivating = Boolean.FALSE.equals(active) && staff.active();
+        if (deactivating) {
+            // 잠금 순서 설정 행 → 직원 행 → 예약 행: 직원 행을 바꾸는 어떤 UPDATE(역할 포함)보다 먼저 예약 쓰기 잠금을 잡는다.
+            // 예약 저장 · 방문 저장과 서로 기다려 교착하지 않게 (POL-RSV-020, #633)
+            events.publishEvent(new StaffDeactivatingEvent(staffId));
+        }
         boolean endSessions = false;
         if (role != null && role != staff.role()) {
             staffRepository.updateRole(staffId, role);
@@ -103,9 +109,7 @@ public class StaffAccountService {
             if (active) {
                 staffRepository.reactivate(staffId);
             } else {
-                // 잠금 순서 설정 행 → 직원 행 → 예약 행: 직전 이벤트로 예약 쓰기 잠금을 먼저 잡고, 직원 행을 바꾼 뒤 맡은 예약을
-                // 담당 미정으로 (POL-RSV-020, #633). 예약 저장 · 방문 저장과 서로 기다려 교착하지 않는다 (PR #654 리뷰)
-                events.publishEvent(new StaffDeactivatingEvent(staffId));
+                // 직원 행을 바꾼 뒤 맡은 예약을 담당 미정으로 (POL-RSV-020, #633). 예약 쓰기 잠금은 위에서 먼저 잡았다
                 staffRepository.deactivate(staffId, clock.now());
                 events.publishEvent(new StaffDeactivatedEvent(staffId));
                 endSessions = true;
