@@ -223,6 +223,12 @@ public class JdbcContactQuery implements ContactQuery {
     }
 
     @Override
+    public List<Long> petIdsOf(long guardianId) {
+        return jdbc.queryForList("SELECT pet_id FROM pet WHERE guardian_id = :id ORDER BY pet_id",
+                Map.of("id", guardianId), Long.class);
+    }
+
+    @Override
     public List<OpenSchedule> openSchedules(Collection<Long> scheduleIds) {
         if (scheduleIds.isEmpty()) {
             return List.of();

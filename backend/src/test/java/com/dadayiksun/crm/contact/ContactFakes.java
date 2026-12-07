@@ -40,6 +40,14 @@ public final class ContactFakes {
             lockedPets.add(List.copyOf(petIds));
         }
 
+        /** 보호자의 아이 id. 비어 있으면 open에 든 아이로 (같은 집 일괄 적용 잠금, PR #648 리뷰) */
+        public final List<Long> guardianPets = new ArrayList<>();
+
+        @Override
+        public List<Long> petIdsOf(long guardianId) {
+            return guardianPets.isEmpty() ? open.stream().map(OpenSchedule::petId).distinct().toList() : guardianPets;
+        }
+
         @Override
         public List<Long> openScheduleIdsOf(long petId, com.dadayiksun.crm.visit.domain.ServiceType serviceType, Collection<Long> vaccineTypeIds) {
             askedNoShowTypes.clear();

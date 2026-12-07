@@ -140,7 +140,11 @@ public class ContactSaveService {
         // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
         // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래). 예약 없는 평범한 저장도 아이 행을
         // 먼저 잡되, 예약 설정 행 잠금은 예약을 함께 잡을 때만 건다: 연락만 저장할 때 예약 쓰기와 줄 서지 않게 (#638, PR #648 리뷰)
-        List<Long> petIds = open.values().stream().map(ContactQuery.OpenSchedule::petId).toList();
+        // 같은 집 일괄 적용이면 형제 아이에게도 연락 행을 넣으므로 그 보호자의 아이를 모두 먼저 잠근다. 형제 주기만 잠그면
+        // 형제를 평범하게 저장하는 쪽(아이 → 주기)과 거꾸로 잡혀 교착한다 (PR #648 CodeRabbit 리뷰)
+        List<Long> petIds = applyToHousehold
+                ? query.petIdsOf(req.guardianId())
+                : open.values().stream().map(ContactQuery.OpenSchedule::petId).toList();
         if (drafts.isEmpty()) {
             query.lockPets(petIds);
         } else {

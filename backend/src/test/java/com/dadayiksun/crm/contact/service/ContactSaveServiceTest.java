@@ -333,6 +333,16 @@ class ContactSaveServiceTest {
                 new HouseholdRule.Schedule(204, 17, true, LocalDate.of(2026, 11, 24))));
     }
 
+    @Test
+    void 같은_집_일괄_적용이면_형제_아이까지_먼저_잠근다() { // 형제 주기만 잠그면 형제 평범한 저장과 교착 (PR #648 리뷰)
+        household();
+        query.guardianPets.addAll(List.of(12L, 13L, 14L, 15L, 16L, 17L));
+
+        service.save(householdRequest(true, item(101, "BOOKED")), STAFF);
+
+        assertThat(query.lockedPets).containsExactly(List.of(12L, 13L, 14L, 15L, 16L, 17L));
+    }
+
     private static SaveContactRequest householdRequest(Boolean apply, SaveContactRequest.Item... items) {
         return new SaveContactRequest(GUARDIAN, "PHONE", "SELF", "같이 안내", null, List.of(items), apply);
     }
