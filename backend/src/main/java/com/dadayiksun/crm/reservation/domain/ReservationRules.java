@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * 예약 시간 규칙 (정책 2-10). DB · 스프링 없이 테스트하는 순수 함수다. 날짜 · 시각은 한국 시간 (CLAUDE.md 7번).

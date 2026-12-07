@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 
 import com.dadayiksun.crm.contact.repository.ContactQuery;
 import com.dadayiksun.crm.cycle.domain.ContactState;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.service.ScheduleContactUpdater;
 import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
 

@@ -21,7 +21,7 @@ import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.cycle.domain.ContactState;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /** {@link ContactQuery}의 MySQL 조회. 날짜는 백엔드가 한국 시간으로 정해 넘기고 {@code CURDATE()}는 쓰지 않는다 (DB 설계 1장). */
 @Repository

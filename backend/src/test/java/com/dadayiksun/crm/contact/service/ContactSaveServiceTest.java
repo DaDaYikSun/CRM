@@ -1,6 +1,6 @@
 package com.dadayiksun.crm.contact.service;
 
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.reservation.service.ReservationCommands;
 import java.util.ArrayList;

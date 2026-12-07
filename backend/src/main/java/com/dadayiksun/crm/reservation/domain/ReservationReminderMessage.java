@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 import com.dadayiksun.crm.contact.domain.MessageFormat;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * 예약 전날 안내 문자 문구 (정책 4-3 [제안], POL-RSV-017). 설정 없이 고정 문구다 (안 1, 정책 담당 결정 전).

@@ -1,7 +1,7 @@
 package com.dadayiksun.crm.reservation.service;
 
 import com.dadayiksun.crm.reservation.domain.ReservationStatus;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.customer.domain.PetStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

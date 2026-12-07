@@ -31,7 +31,7 @@ import com.dadayiksun.crm.contact.domain.TalkedWith;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.reservation.service.ReservationCommands;
 
 /**

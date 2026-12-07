@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.dadayiksun.crm.contact.domain.MessageFormat;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * 안내 문자 모의 발송 기록 (POL-CNT-005, DB 설계 4-11). 2일차 문자(#154)와 [문자 보내기](#174)가 같이 쓴다.

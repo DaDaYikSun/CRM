@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.dadayiksun.crm.customer.domain.PetStatus;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.reservation.domain.ReservationRules.Booked;
 import com.dadayiksun.crm.reservation.domain.ReservationStatus;
 

@@ -3,7 +3,7 @@ package com.dadayiksun.crm.reservation.domain;
 import java.time.LocalDate;
 import java.util.List;
 
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * '노쇼 표시됨' 이벤트 (API 설계 4-1, POL-RSV-010, #436). 노쇼 표시와 같은 트랜잭션에서 낸다.

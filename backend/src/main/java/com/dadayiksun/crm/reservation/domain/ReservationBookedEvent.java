@@ -2,7 +2,7 @@ package com.dadayiksun.crm.reservation.domain;
 
 import java.util.List;
 
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * 예약 탭에서 예약을 잡음 (연락 없이, #436 · PR #461 신아림 리뷰). 예약을 잡은 트랜잭션에서 낸다.

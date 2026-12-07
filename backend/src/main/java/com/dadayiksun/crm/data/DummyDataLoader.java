@@ -31,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.dadayiksun.crm.contact.service.ContactFollowUpService;
 import com.dadayiksun.crm.customer.domain.Chosung;
 import com.dadayiksun.crm.cycle.domain.Schedule;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.service.CycleQueryService;
 import com.dadayiksun.crm.cycle.service.CycleService;
 import com.dadayiksun.crm.cycle.service.MissJudgementJob;

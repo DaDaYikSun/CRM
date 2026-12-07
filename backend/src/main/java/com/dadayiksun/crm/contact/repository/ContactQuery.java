@@ -10,7 +10,7 @@ import com.dadayiksun.crm.contact.domain.ConversionRule;
 import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
 import com.dadayiksun.crm.cycle.domain.ContactState;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * 연락 패널 · 지난 연락 · 저장 검사에 필요한 값을 읽는 조회 전용 쿼리 (K17 ②).

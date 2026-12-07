@@ -1,6 +1,6 @@
 package com.dadayiksun.crm.reservation.domain;
 
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.DayOfWeek;

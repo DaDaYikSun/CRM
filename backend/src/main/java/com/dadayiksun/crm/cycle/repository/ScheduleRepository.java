@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import com.dadayiksun.crm.cycle.domain.GroomInterval;
 import com.dadayiksun.crm.cycle.domain.Schedule;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /**
  * 예정 일정(schedule) 저장소. cycle이 쓰기 주인이다 (K17 ①, 묶음 대표 '예정 일정' K16 ④).

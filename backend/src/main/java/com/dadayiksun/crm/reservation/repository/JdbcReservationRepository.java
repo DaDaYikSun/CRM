@@ -21,7 +21,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 import com.dadayiksun.crm.customer.domain.PetStatus;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.reservation.domain.ReservationRules.Booked;
 import com.dadayiksun.crm.reservation.domain.ReservationStatus;
 

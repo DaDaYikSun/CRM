@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.dadayiksun.crm.cycle.domain.PetProfile;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.domain.VaccinePhase;
 import com.dadayiksun.crm.cycle.domain.VaccineRule;
 import com.dadayiksun.crm.cycle.domain.VisitInfo;

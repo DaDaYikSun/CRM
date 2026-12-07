@@ -1,7 +1,7 @@
 package com.dadayiksun.crm.contact.service;
 
 import com.dadayiksun.crm.cycle.domain.ContactState;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 

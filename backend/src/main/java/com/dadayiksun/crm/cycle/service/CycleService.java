@@ -18,7 +18,7 @@ import com.dadayiksun.crm.cycle.domain.MissJudgement;
 import com.dadayiksun.crm.cycle.domain.PetProfile;
 import com.dadayiksun.crm.cycle.domain.Schedule;
 import com.dadayiksun.crm.cycle.domain.SchedulePlanner;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.domain.VaccineRule;
 import com.dadayiksun.crm.cycle.domain.VisitInfo;
 import com.dadayiksun.crm.cycle.repository.CycleSourceQuery;
