@@ -263,7 +263,7 @@ CREATE TABLE visit (
   visit_date        DATE          NOT NULL COMMENT '방문일. 앱이 한국 날짜로 넣음 (DB CURRENT_DATE 안 씀)',
   memo              VARCHAR(200)  NULL COMMENT '메모 200자 [POL-DATA-010]',
   brought_by_phone  VARCHAR(11)   NULL COMMENT '데려온 가족 번호 (보호자 정보는 안 바꿈) [POL-REG-006]',
-  request_key       VARCHAR(64)   NULL COMMENT '저장 요청 번호 (Idempotency-Key). 같은 번호로 다시 오면 저장된 방문을 돌려준다 [#625, V13]',
+  request_key       VARCHAR(64)   NULL COMMENT '저장 요청 번호 (Idempotency-Key). 같은 번호와 같은 본문으로 다시 오면 저장된 방문을 돌려준다. 같은 번호에 본문이 다르면 409 IDEMPOTENCY_BODY_CHANGED [#625, V13]',
   is_edited         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '1 = 수정됨 [POL-DATA-007]',
   created_by        BIGINT        NOT NULL,
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
