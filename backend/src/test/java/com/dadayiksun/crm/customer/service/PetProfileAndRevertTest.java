@@ -133,6 +133,16 @@ class PetProfileAndRevertTest {
     }
 
     @Test
+    void 같은_생년월일로_추정만_떼는_저장은_첫_방문일과_상관없이_된다() {
+        Pet p = pet(1, false, null, null); // 추정 2023-05-02
+        when(jdbc.queryForObject(anyString(), eq(LocalDate.class), eq(1L))).thenReturn(LocalDate.of(2023, 1, 1));
+
+        profile.update(1L, new PetProfilePatch(null, LocalDate.of(2023, 5, 2), null, null, null, null, null));
+
+        assertThat(p.isBirthDateEstimated()).isFalse();
+    }
+
+    @Test
     void 털_유형을_바꾸면_이벤트가_나고_이름과_체중만_바꾸면_이벤트가_없다() {
         Pet p = pet(1, false, null, null);
 
