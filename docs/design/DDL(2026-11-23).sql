@@ -264,7 +264,7 @@ CREATE TABLE visit (
   memo              VARCHAR(200)  NULL COMMENT '메모 200자 [POL-DATA-010]',
   brought_by_phone  VARCHAR(11)   NULL COMMENT '데려온 가족 번호 (보호자 정보는 안 바꿈) [POL-REG-006]',
   is_edited         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '1 = 수정됨 [POL-DATA-007]',
-  request_key       VARCHAR(64)   NULL COMMENT '저장 요청 번호(Idempotency-Key). NULL 허용 [K15, #625]',
+  request_key       VARCHAR(64)   COLLATE utf8mb4_bin NULL COMMENT '저장 요청 번호(Idempotency-Key). NULL 허용 [K15, #625]',
   created_by        BIGINT        NOT NULL,
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_by        BIGINT        NULL,
