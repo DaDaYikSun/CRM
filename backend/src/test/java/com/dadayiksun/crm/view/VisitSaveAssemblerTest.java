@@ -19,7 +19,7 @@ import com.dadayiksun.crm.auth.domain.Role;
 import com.dadayiksun.crm.customer.dto.PetDetail;
 import com.dadayiksun.crm.customer.service.PetDetailReader;
 import com.dadayiksun.crm.cycle.domain.Schedule;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.service.CycleQueryService;
 import com.dadayiksun.crm.visit.dto.RecordVisitRequest;
 import com.dadayiksun.crm.visit.service.VisitService;
