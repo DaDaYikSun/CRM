@@ -24,6 +24,7 @@ import {
 } from "./recordEditRules";
 import styles from "./recordEdit.module.css";
 import { PHONE_PLACEHOLDER } from "@/lib/utils/phone";
+import { clipChars } from "@/lib/utils/text";
 
 // S-07 기록 수정 창 (FR-COM-004, POL-DATA-006, 화면 설계 SCR-COM-15 · SCR-S07-02 · 04, #178).
 // [수정]은 서버 editable이 true인 줄에만 보인다. 서버도 같은 조건으로 막는다 (403 EDIT_NOT_ALLOWED, NFR-SEC-002).
@@ -133,9 +134,8 @@ export function RecordEditModal({
           <span>{FIELD_LABEL.memo}</span>
           <textarea
             value={form.memo}
-            maxLength={MEMO_MAX}
             rows={3}
-            onChange={(e) => set({ memo: e.target.value })}
+            onChange={(e) => set({ memo: clipChars(e.target.value, MEMO_MAX) })}
           />
           <span className={styles.hint}>{VISIT_COPY.memoGuide}</span>
         </label>
