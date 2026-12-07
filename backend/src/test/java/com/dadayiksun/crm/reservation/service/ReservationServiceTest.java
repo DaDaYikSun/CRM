@@ -1,5 +1,8 @@
 package com.dadayiksun.crm.reservation.service;
 
+import com.dadayiksun.crm.reservation.domain.ReservationStatus;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.customer.domain.PetStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,7 +51,7 @@ class ReservationServiceTest {
     void setUp() {
         when(settings.read()).thenReturn(new ReservationSettings(LocalTime.of(10, 0), LocalTime.of(19, 0),
                 Set.of(DayOfWeek.SUNDAY), 30, Map.of("SHORT", 60, "MEDIUM", 60, "LONG", 120, "CURLY", 120), 2));
-        when(repo.pet(12L)).thenReturn(Optional.of(new ReservationRepository.PetInfo(7L, "ACTIVE", "LONG")));
+        when(repo.pet(12L)).thenReturn(Optional.of(new ReservationRepository.PetInfo(7L, PetStatus.ACTIVE, "LONG")));
         when(repo.allSelectableVaccineTypes(anyCollection())).thenReturn(true);
         when(repo.isActiveGroomer(5L)).thenReturn(true);
         when(repo.lockBookedOn(any())).thenReturn(List.of());
@@ -93,7 +96,7 @@ class ReservationServiceTest {
 
     @Test
     void 같은_미용사와_겹치면_RESERVATION_CONFLICT() {
-        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(1, "GROOMING", LocalTime.of(12, 0),
+        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(1, ServiceType.GROOMING, LocalTime.of(12, 0),
                 LocalTime.of(13, 0), 5L)));
         assertThatThrownBy(() -> service.create(grooming("11:00", 5L), null, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_CONFLICT));
@@ -102,32 +105,32 @@ class ReservationServiceTest {
 
     @Test
     void 무지개다리_아이는_PET_RAINBOW() {
-        when(repo.pet(12L)).thenReturn(Optional.of(new ReservationRepository.PetInfo(7L, "RAINBOW", "LONG")));
+        when(repo.pet(12L)).thenReturn(Optional.of(new ReservationRepository.PetInfo(7L, PetStatus.RAINBOW, "LONG")));
         assertThatThrownBy(() -> service.create(grooming("11:00", null), null, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.PET_RAINBOW));
     }
 
     @Test
     void 취소는_예약_날짜가_오늘이면_당일_취소이고_예약됨이_아니면_409() {
-        when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, "GROOMING",
-                LocalDate.of(2026, 12, 3), LocalTime.of(15, 0), LocalTime.of(16, 0), null, "BOOKED")));
-        when(repo.lockById(42L)).thenReturn(Optional.of(new ReservationRepository.Current(42L, 12L, "GROOMING", FRI,
-                LocalTime.of(15, 0), LocalTime.of(16, 0), null, "BOOKED")));
-        when(repo.lockById(43L)).thenReturn(Optional.of(new ReservationRepository.Current(43L, 12L, "GROOMING", FRI,
-                LocalTime.of(15, 0), LocalTime.of(16, 0), null, "VISITED")));
+        when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, ServiceType.GROOMING,
+                LocalDate.of(2026, 12, 3), LocalTime.of(15, 0), LocalTime.of(16, 0), null, ReservationStatus.BOOKED)));
+        when(repo.lockById(42L)).thenReturn(Optional.of(new ReservationRepository.Current(42L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(15, 0), LocalTime.of(16, 0), null, ReservationStatus.BOOKED)));
+        when(repo.lockById(43L)).thenReturn(Optional.of(new ReservationRepository.Current(43L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(15, 0), LocalTime.of(16, 0), null, ReservationStatus.VISITED)));
 
         assertThat(service.cancel(41L, 3L)).isEqualTo("CANCELED_SAME_DAY");
         assertThat(service.cancel(42L, 3L)).isEqualTo("CANCELED");
-        verify(repo).cancel(eq(42L), eq("CANCELED"), any(), eq(3L));
+        verify(repo).cancel(eq(42L), eq(ReservationStatus.CANCELED), any(), eq(3L));
         assertThatThrownBy(() -> service.cancel(43L, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_NOT_BOOKED));
     }
 
     @Test
     void 고치기는_자기_자신과는_겹치지_않고_끝_시각을_다시_계산한다() {
-        when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, "GROOMING", FRI,
-                LocalTime.of(11, 0), LocalTime.of(13, 0), 5L, "BOOKED")));
-        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(41, "GROOMING", LocalTime.of(11, 0),
+        when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(11, 0), LocalTime.of(13, 0), 5L, ReservationStatus.BOOKED)));
+        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(41, ServiceType.GROOMING, LocalTime.of(11, 0),
                 LocalTime.of(13, 0), 5L)));
 
         LocalTime end = service.update(41L, grooming("12:00", 5L), 3L);
@@ -140,18 +143,18 @@ class ReservationServiceTest {
     void 노쇼는_예약됨만_표시하고_예약한_접종_종류를_담아_이벤트를_내고_다음_날을_돌려준다() {
         LocalDate today = LocalDate.of(2026, 12, 3);
         // 지금 09:00, 08:00 예약이라 시작 + 30분(08:30)이 지났다
-        when(repo.lockById(51L)).thenReturn(Optional.of(new ReservationRepository.Current(51L, 12L, "VACCINE", today,
-                LocalTime.of(8, 0), LocalTime.of(8, 30), null, "BOOKED")));
+        when(repo.lockById(51L)).thenReturn(Optional.of(new ReservationRepository.Current(51L, 12L, ServiceType.VACCINE, today,
+                LocalTime.of(8, 0), LocalTime.of(8, 30), null, ReservationStatus.BOOKED)));
         when(repo.vaccineTypes(List.of(51L))).thenReturn(List.of(new ReservationRepository.VaccineTypeName(51L, 1L, "종합백신"),
                 new ReservationRepository.VaccineTypeName(51L, 4L, "심장사상충")));
 
         assertThat(service.markNoShow(51L, 3L)).isEqualTo(LocalDate.of(2026, 12, 4)); // 오늘(12/3) + 1
         verify(repo).markNoShow(eq(51L), any(), eq(3L));
         assertThat(published).containsExactly(new com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent(
-                51L, 12L, "VACCINE", List.of(1L, 4L), LocalDate.of(2026, 12, 3), false, List.of()));
+                51L, 12L, ServiceType.VACCINE, List.of(1L, 4L), LocalDate.of(2026, 12, 3), false, List.of()));
 
-        when(repo.lockById(52L)).thenReturn(Optional.of(new ReservationRepository.Current(52L, 12L, "VACCINE", FRI,
-                LocalTime.of(10, 0), LocalTime.of(10, 30), null, "CANCELED")));
+        when(repo.lockById(52L)).thenReturn(Optional.of(new ReservationRepository.Current(52L, 12L, ServiceType.VACCINE, FRI,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), null, ReservationStatus.CANCELED)));
         assertThatThrownBy(() -> service.markNoShow(52L, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_NOT_BOOKED));
     }
@@ -159,8 +162,8 @@ class ReservationServiceTest {
     @Test
     void 시작_30분이_지나기_전에는_노쇼로_표시할_수_없다() {
         // 지금 09:00, 08:40 예약은 09:10이 되어야 노쇼 (POL-RSV-010, PR #461 CodeRabbit 리뷰)
-        when(repo.lockById(55L)).thenReturn(Optional.of(new ReservationRepository.Current(55L, 12L, "GROOMING",
-                LocalDate.of(2026, 12, 3), LocalTime.of(8, 40), LocalTime.of(9, 40), 5L, "BOOKED")));
+        when(repo.lockById(55L)).thenReturn(Optional.of(new ReservationRepository.Current(55L, 12L, ServiceType.GROOMING,
+                LocalDate.of(2026, 12, 3), LocalTime.of(8, 40), LocalTime.of(9, 40), 5L, ReservationStatus.BOOKED)));
         assertThatThrownBy(() -> service.markNoShow(55L, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED))
                 // 정책 4-2 '노쇼를 너무 일찍 표시' 그대로 (#507)
@@ -170,8 +173,8 @@ class ReservationServiceTest {
     @Test
     void 접종은_종류마다_다시_잡혔는지_보고_모두_잡혔으면_다음_연락일이_없다() {
         LocalDate today = LocalDate.of(2026, 12, 3);
-        when(repo.lockById(56L)).thenReturn(Optional.of(new ReservationRepository.Current(56L, 12L, "VACCINE", today,
-                LocalTime.of(8, 0), LocalTime.of(8, 30), null, "BOOKED")));
+        when(repo.lockById(56L)).thenReturn(Optional.of(new ReservationRepository.Current(56L, 12L, ServiceType.VACCINE, today,
+                LocalTime.of(8, 0), LocalTime.of(8, 30), null, ReservationStatus.BOOKED)));
         when(repo.vaccineTypes(List.of(56L))).thenReturn(List.of(new ReservationRepository.VaccineTypeName(56L, 1L, "종합백신"),
                 new ReservationRepository.VaccineTypeName(56L, 4L, "심장사상충")));
         when(repo.bookedVaccineTypesFrom(12L, today, 56L)).thenReturn(Set.of(4L, 9L));
@@ -188,8 +191,8 @@ class ReservationServiceTest {
     @Test
     void 날짜가_아직_안_된_예약은_노쇼로_표시할_수_없다() {
         // 12/3에 12/4 예약 노쇼: 실수로 누르면 주기가 다음 날 오늘 탭에 오르고 노쇼 지표가 섞인다 (PR #461 신아림 리뷰)
-        when(repo.lockById(53L)).thenReturn(Optional.of(new ReservationRepository.Current(53L, 12L, "GROOMING", FRI,
-                LocalTime.of(10, 0), LocalTime.of(11, 0), 5L, "BOOKED")));
+        when(repo.lockById(53L)).thenReturn(Optional.of(new ReservationRepository.Current(53L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), 5L, ReservationStatus.BOOKED)));
         assertThatThrownBy(() -> service.markNoShow(53L, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
         org.mockito.Mockito.verify(repo, org.mockito.Mockito.never()).markNoShow(org.mockito.ArgumentMatchers.anyLong(),
@@ -199,9 +202,9 @@ class ReservationServiceTest {
     @Test
     void 같은_서비스로_다시_잡힌_예약이_있으면_노쇼_이벤트에_알리고_아이_행부터_잠근다() {
         LocalDate today = LocalDate.of(2026, 12, 3);
-        when(repo.lockById(54L)).thenReturn(Optional.of(new ReservationRepository.Current(54L, 12L, "GROOMING", today,
-                LocalTime.of(8, 0), LocalTime.of(9, 0), 5L, "BOOKED")));
-        when(repo.hasOtherBooked(12L, "GROOMING", today, 54L)).thenReturn(true);
+        when(repo.lockById(54L)).thenReturn(Optional.of(new ReservationRepository.Current(54L, 12L, ServiceType.GROOMING, today,
+                LocalTime.of(8, 0), LocalTime.of(9, 0), 5L, ReservationStatus.BOOKED)));
+        when(repo.hasOtherBooked(12L, ServiceType.GROOMING, today, 54L)).thenReturn(true);
 
         // 다시 올리는 주기가 없으니 다음 연락일은 없다 (PR #461 · #481 리뷰)
         assertThat(service.markNoShow(54L, 3L)).isNull();
@@ -227,8 +230,8 @@ class ReservationServiceTest {
     @Test
     void 메모만_고치면_저장된_끝_시각을_두고_설정이_바뀌어도_그대로() {
         // 저장 때 60분(11:00~12:00)이었고 지금 설정(장모)은 120분
-        when(repo.lockById(44L)).thenReturn(Optional.of(new ReservationRepository.Current(44L, 12L, "GROOMING", FRI,
-                LocalTime.of(11, 0), LocalTime.of(12, 0), 5L, "BOOKED")));
+        when(repo.lockById(44L)).thenReturn(Optional.of(new ReservationRepository.Current(44L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(11, 0), LocalTime.of(12, 0), 5L, ReservationStatus.BOOKED)));
 
         LocalTime end = service.update(44L, grooming("11:00", 5L), 3L);
 
@@ -241,8 +244,8 @@ class ReservationServiceTest {
     @Test
     void 만들기와_고치기는_설정_행_아이_행_순서로_잡는다() {
         // 순서가 다르면 만들기(아이 → 날짜 행)와 고치기(예약 행 → …)가 서로 기다려 교착한다 (PR #459 · #462 CodeRabbit 리뷰)
-        when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, "GROOMING", FRI,
-                LocalTime.of(11, 0), LocalTime.of(13, 0), 5L, "BOOKED")));
+        when(repo.lockById(41L)).thenReturn(Optional.of(new ReservationRepository.Current(41L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(11, 0), LocalTime.of(13, 0), 5L, ReservationStatus.BOOKED)));
         service.update(41L, grooming("12:00", 5L), 3L);
         service.create(grooming("15:00", 5L), null, 3L);
         // 고치기도 설정 → 아이 → 예약 행: 방문 기록(아이 → 예약)과 같은 순서 (PR #458 · #460 신아림 리뷰)
@@ -256,8 +259,8 @@ class ReservationServiceTest {
 
     @Test
     void 같은_아이_같은_서비스는_시간이_겹칠_때만_겹침이고_하루_여러_건은_받는다() {
-        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(9, "GROOMING", LocalTime.of(11, 30),
-                LocalTime.of(12, 30), null, 12L), new Booked(10, "GROOMING", LocalTime.of(15, 0),
+        when(repo.lockBookedOn(FRI)).thenReturn(List.of(new Booked(9, ServiceType.GROOMING, LocalTime.of(11, 30),
+                LocalTime.of(12, 30), null, 12L), new Booked(10, ServiceType.GROOMING, LocalTime.of(15, 0),
                 LocalTime.of(16, 0), null, 12L)));
         assertThatThrownBy(() -> service.create(grooming("11:00", 5L), null, 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_CONFLICT));

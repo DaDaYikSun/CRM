@@ -1,5 +1,6 @@
 package com.dadayiksun.crm.reservation.domain;
 
+import com.dadayiksun.crm.cycle.domain.ServiceType;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
@@ -13,7 +14,7 @@ class ReservationReminderMessageTest {
 
     @Test
     void 접종_종류가_하나면_종류를_붙인다() {
-        String body = ReservationReminderMessage.build("돌아올동물병원", "초코", "VACCINE", "종합백신",
+        String body = ReservationReminderMessage.build("돌아올동물병원", "초코", ServiceType.VACCINE, "종합백신",
                 TODAY.plusDays(1), TODAY, LocalTime.of(14, 30), "0212345678");
         assertThat(body).isEqualTo("[돌아올동물병원] 초코의 종합백신 접종 예약 안내입니다. 12월 4일 오후 2시 30분에 방문해 주세요."
                 + " 변경은 02-1234-5678로 알려 주세요.");
@@ -21,9 +22,9 @@ class ReservationReminderMessageTest {
 
     @Test
     void 미용과_종류_여럿_접종() {
-        assertThat(ReservationReminderMessage.build("병원", "콩", "GROOMING", null, TODAY.plusDays(1), TODAY,
+        assertThat(ReservationReminderMessage.build("병원", "콩", ServiceType.GROOMING, null, TODAY.plusDays(1), TODAY,
                 LocalTime.of(9, 0), "0212345678")).contains("콩의 미용 예약").contains("오전 9시에");
-        assertThat(ReservationReminderMessage.build("병원", "콩", "VACCINE", null, TODAY.plusDays(1), TODAY,
+        assertThat(ReservationReminderMessage.build("병원", "콩", ServiceType.VACCINE, null, TODAY.plusDays(1), TODAY,
                 LocalTime.of(12, 0), "0212345678")).contains("콩의 접종 예약").contains("오후 12시에");
     }
 

@@ -20,7 +20,10 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
+import com.dadayiksun.crm.customer.domain.PetStatus;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
 import com.dadayiksun.crm.reservation.domain.ReservationRules.Booked;
+import com.dadayiksun.crm.reservation.domain.ReservationStatus;
 
 /** {@link ReservationRepository}의 MySQL 구현. 날짜 · 시각은 서비스가 한국 시간으로 정해 넘긴다 (DB 설계 1장). */
 @Repository
@@ -40,7 +43,7 @@ public class JdbcReservationRepository implements ReservationRepository {
                  WHERE p.pet_id = :id
                  FOR UPDATE OF p
                 """, Map.of("id", petId),
-                (rs, i) -> new PetInfo(rs.getLong("guardian_id"), rs.getString("status"), rs.getString("coat_code")))
+                (rs, i) -> new PetInfo(rs.getLong("guardian_id"), PetStatus.valueOf(rs.getString("status")), rs.getString("coat_code")))
                 .stream().findFirst();
     }
 
@@ -81,7 +84,7 @@ public class JdbcReservationRepository implements ReservationRepository {
                  WHERE reserved_on = :date AND status = 'BOOKED'
                  FOR UPDATE
                 """, Map.of("date", Date.valueOf(date)),
-                (rs, i) -> new Booked(rs.getLong("reservation_id"), rs.getString("service_type"),
+                (rs, i) -> new Booked(rs.getLong("reservation_id"), ServiceType.valueOf(rs.getString("service_type")),
                         rs.getTime("start_time").toLocalTime(), rs.getTime("end_time").toLocalTime(),
                         nullableLong(rs, "groomer_staff_id"), rs.getLong("pet_id")));
     }
@@ -112,10 +115,10 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
-    public boolean hasOtherBooked(long petId, String serviceType, LocalDate from, long exceptId) {
+    public boolean hasOtherBooked(long petId, ServiceType serviceType, LocalDate from, long exceptId) {
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM reservation WHERE pet_id = :petId AND service_type = :service"
                 + " AND status = 'BOOKED' AND reserved_on >= :from AND reservation_id <> :exceptId",
-                Map.of("petId", petId, "service", serviceType, "from", Date.valueOf(from), "exceptId", exceptId),
+                Map.of("petId", petId, "service", serviceType.name(), "from", Date.valueOf(from), "exceptId", exceptId),
                 Integer.class);
         return n != null && n > 0;
     }
@@ -148,10 +151,10 @@ public class JdbcReservationRepository implements ReservationRepository {
                 SELECT reservation_id, pet_id, service_type, reserved_on, start_time, end_time, groomer_staff_id, status
                   FROM reservation WHERE reservation_id = :id FOR UPDATE
                 """, Map.of("id", reservationId),
-                (rs, i) -> new Current(rs.getLong("reservation_id"), rs.getLong("pet_id"), rs.getString("service_type"),
+                (rs, i) -> new Current(rs.getLong("reservation_id"), rs.getLong("pet_id"), ServiceType.valueOf(rs.getString("service_type")),
                         rs.getDate("reserved_on").toLocalDate(), rs.getTime("start_time").toLocalTime(),
                         rs.getTime("end_time").toLocalTime(), nullableLong(rs, "groomer_staff_id"),
-                        rs.getString("status")))
+                        ReservationStatus.valueOf(rs.getString("status"))))
                 .stream().findFirst();
     }
 
@@ -168,11 +171,11 @@ public class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
-    public void cancel(long reservationId, String status, LocalDateTime at, long staffId) {
+    public void cancel(long reservationId, ReservationStatus status, LocalDateTime at, long staffId) {
         jdbc.update("""
                 UPDATE reservation SET status = :status, canceled_at = :at, canceled_by = :staff, updated_by = :staff
                  WHERE reservation_id = :id
-                """, new MapSqlParameterSource("id", reservationId).addValue("status", status)
+                """, new MapSqlParameterSource("id", reservationId).addValue("status", status.name())
                 .addValue("at", Timestamp.valueOf(at)).addValue("staff", staffId));
     }
 
@@ -281,7 +284,7 @@ public class JdbcReservationRepository implements ReservationRepository {
                 new MapSqlParameterSource("on", Date.valueOf(reservedOn)).addValue("before",
                         Timestamp.valueOf(createdBefore)),
                 (rs, n) -> new ReminderTarget(rs.getLong("reservation_id"), rs.getString("pet_name"),
-                        rs.getString("service_type"), rs.getDate("reserved_on").toLocalDate(),
+                        ServiceType.valueOf(rs.getString("service_type")), rs.getDate("reserved_on").toLocalDate(),
                         rs.getTime("start_time").toLocalTime(), rs.getString("phone"), rs.getString("vaccine_name")));
     }
 

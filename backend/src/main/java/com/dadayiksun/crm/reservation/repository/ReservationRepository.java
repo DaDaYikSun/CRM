@@ -7,7 +7,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.dadayiksun.crm.customer.domain.PetStatus;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
 import com.dadayiksun.crm.reservation.domain.ReservationRules.Booked;
+import com.dadayiksun.crm.reservation.domain.ReservationStatus;
 
 /**
  * 예약 묶음 대표의 저장소 (DB 설계 4-15 · 4-16, K16 ④ · K17). reservation · reservation_vaccine_type은 이것으로만 쓴다.
@@ -16,7 +19,7 @@ import com.dadayiksun.crm.reservation.domain.ReservationRules.Booked;
 public interface ReservationRepository {
 
     /** 예약할 아이: 보호자(복사용), 상태(무지개다리 확인), 털 유형 code(미용 걸리는 시간) */
-    record PetInfo(long guardianId, String status, String coatCode) {
+    record PetInfo(long guardianId, PetStatus status, String coatCode) {
     }
 
     /** 아이 행을 잠가 읽는다: 예약 저장이 끝날 때까지 무지개다리 전환이 끼어들지 못한다 (PR #466 CodeRabbit 리뷰, POL-END-001) */
@@ -43,12 +46,12 @@ public interface ReservationRepository {
     void replaceVaccineTypes(long reservationId, Collection<Long> vaccineTypeIds);
 
     /** 고칠 · 취소할 예약 (잠가 읽음) */
-    record Current(long reservationId, long petId, String serviceType, LocalDate reservedOn, LocalTime start,
-            LocalTime end, Long groomerStaffId, String status) {
+    record Current(long reservationId, long petId, ServiceType serviceType, LocalDate reservedOn, LocalTime start,
+            LocalTime end, Long groomerStaffId, ReservationStatus status) {
     }
 
     /** 같은 아이 · 서비스에 from 이후 '예약됨' 예약이 (exceptId 말고) 더 있는가 (노쇼 뒤 다시 올릴지, PR #461 리뷰) */
-    boolean hasOtherBooked(long petId, String serviceType, LocalDate from, long exceptId);
+    boolean hasOtherBooked(long petId, ServiceType serviceType, LocalDate from, long exceptId);
 
     /** 같은 아이의 from 이후 '예약됨' 접종 예약(exceptId 말고)이 가진 접종 종류 (노쇼 뒤 종류마다 다시 올릴지) */
     java.util.Set<Long> bookedVaccineTypesFrom(long petId, LocalDate from, long exceptId);
@@ -61,7 +64,7 @@ public interface ReservationRepository {
     void updateTime(long reservationId, LocalDate reservedOn, LocalTime start, LocalTime end, Long groomerStaffId,
             String memo, long staffId);
 
-    void cancel(long reservationId, String status, LocalDateTime at, long staffId);
+    void cancel(long reservationId, ReservationStatus status, LocalDateTime at, long staffId);
 
     /** 노쇼 표시 (POL-RSV-010, #436). 데스크가 직접 하고 자동으로 바꾸지 않는다 */
     void markNoShow(long reservationId, LocalDateTime at, long staffId);
@@ -104,7 +107,7 @@ public interface ReservationRepository {
     List<Groomer> activeGroomers();
 
     /** 전날 안내 문자 대상 한 건 (vaccineName: 접종 종류가 하나일 때만) */
-    record ReminderTarget(long reservationId, String petName, String serviceType, LocalDate reservedOn,
+    record ReminderTarget(long reservationId, String petName, ServiceType serviceType, LocalDate reservedOn,
             LocalTime start, String phone, String vaccineName) {
     }
 
