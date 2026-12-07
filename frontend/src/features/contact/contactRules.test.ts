@@ -46,6 +46,9 @@ describe("입력 기본값 · 저장 가능", () => {
     expect(canSave([item(1), item(2)], { 1: "BOOKED" }, "")).toBe(false);
     expect(canSave([item(1), item(2)], { 1: "BOOKED", 2: "REFUSED" }, "가".repeat(200))).toBe(true);
     expect(canSave([item(1)], { 1: "BOOKED" }, "가".repeat(201))).toBe(false);
+    // 이모지도 한 글자 (서버 codePointCount, #653)
+    expect(canSave([item(1)], { 1: "BOOKED" }, "😀".repeat(200))).toBe(true);
+    expect(canSave([item(1)], { 1: "BOOKED" }, "😀".repeat(201))).toBe(false);
     expect(canSave([], {}, "")).toBe(false);
   });
 });

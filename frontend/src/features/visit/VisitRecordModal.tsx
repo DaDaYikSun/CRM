@@ -24,6 +24,7 @@ import {
 } from "./visitRules";
 import styles from "./visit.module.css";
 import { PHONE_PLACEHOLDER } from "@/lib/utils/phone";
+import { clipChars } from "@/lib/utils/text";
 
 /** 데려온 번호를 찾으려고 지난 기록을 넘기는 최대 쪽 수 (#444) */
 const LAST_BROUGHT_BY_MAX_PAGES = 5;
@@ -236,7 +237,7 @@ export function VisitRecordModal({
         )}
         <label className={styles.memo}>
           <span>메모</span>
-          <textarea value={memo} maxLength={MEMO_MAX} rows={3} onChange={(e) => setMemo(e.target.value)} />
+          <textarea value={memo} rows={3} onChange={(e) => setMemo(clipChars(memo, e.target.value, MEMO_MAX))} />
           <span className={styles.hint}>{VISIT_COPY.memoGuide}</span>
         </label>
         <p className={styles.hint}>{VISIT_COPY.guide[service]}</p>

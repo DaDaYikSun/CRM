@@ -11,6 +11,9 @@ describe("canSave", () => {
 
   it("미용은 종류 없이 저장된다", () => {
     expect(canSave("GROOMING", "", TODAY, "", TODAY)).toBe(true);
+    // 메모는 이모지도 한 글자 (서버 codePointCount, #653)
+    expect(canSave("GROOMING", "", TODAY, "😀".repeat(200), TODAY)).toBe(true);
+    expect(canSave("GROOMING", "", TODAY, "😀".repeat(201), TODAY)).toBe(false);
   });
 
   it("날짜가 비거나 오늘 뒤면 저장할 수 없다", () => {
