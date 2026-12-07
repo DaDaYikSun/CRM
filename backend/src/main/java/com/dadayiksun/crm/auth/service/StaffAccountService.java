@@ -2,6 +2,7 @@ package com.dadayiksun.crm.auth.service;
 
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import com.dadayiksun.crm.auth.domain.PasswordRule;
 import com.dadayiksun.crm.auth.domain.Role;
 import com.dadayiksun.crm.auth.domain.Staff;
 import com.dadayiksun.crm.auth.domain.StaffAccount;
+import com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent;
 import com.dadayiksun.crm.auth.repository.StaffRepository;
 import com.dadayiksun.crm.common.audit.CurrentStaffAuditor;
 import com.dadayiksun.crm.common.error.ApiException;
@@ -34,14 +36,17 @@ public class StaffAccountService {
     private final StaffSessionTerminator sessionTerminator;
     private final KstClock clock;
     private final CurrentStaffAuditor currentStaff;
+    private final ApplicationEventPublisher events;
 
     public StaffAccountService(StaffRepository staffRepository, PasswordEncoder passwordEncoder,
-            StaffSessionTerminator sessionTerminator, KstClock clock, CurrentStaffAuditor currentStaff) {
+            StaffSessionTerminator sessionTerminator, KstClock clock, CurrentStaffAuditor currentStaff,
+            ApplicationEventPublisher events) {
         this.staffRepository = staffRepository;
         this.passwordEncoder = passwordEncoder;
         this.sessionTerminator = sessionTerminator;
         this.clock = clock;
         this.currentStaff = currentStaff;
+        this.events = events;
     }
 
     /**
@@ -98,6 +103,7 @@ public class StaffAccountService {
                 staffRepository.reactivate(staffId);
             } else {
                 staffRepository.deactivate(staffId, clock.now());
+                events.publishEvent(new StaffDeactivatedEvent(staffId)); // 맡은 예약을 담당 미정으로 (POL-RSV-020, #633)
                 endSessions = true;
             }
         }

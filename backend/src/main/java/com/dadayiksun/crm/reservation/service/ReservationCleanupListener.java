@@ -1,0 +1,46 @@
+package com.dadayiksun.crm.reservation.service;
+
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+
+import com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent;
+import com.dadayiksun.crm.common.time.KstClock;
+import com.dadayiksun.crm.customer.domain.PetProfileChangedEvent;
+import com.dadayiksun.crm.customer.domain.PetStatus;
+import com.dadayiksun.crm.reservation.repository.ReservationRepository;
+
+/**
+ * 무지개다리 · 미용사 비활성화 때 남은 예약 정리 (FR-RSV-011, POL-RSV-019 · 020, #633). 내는 쪽 트랜잭션에서 듣는다.
+ *
+ * <ul>
+ *   <li>'프로필 바뀜'에서 아이가 무지개다리면 그 아이의 '예약됨' 예약을 모두 '취소'로. 되돌려도 되살리지 않는다 (POL-END-004):
+ *       되돌리기도 같은 이벤트를 내지만 그때 아이는 ACTIVE라 아무것도 하지 않는다. 무지개다리 아이의 주기는 cycle이 정리해,
+ *       연락 상태를 되돌리는 '예약 취소됨'은 내지 않는다</li>
+ *   <li>'직원 비활성화됨'이면 그 직원이 맡은 '예약됨' 예약을 담당 미정으로</li>
+ *   <li>예약은 reservation만 쓴다 (K17). customer · auth는 이 리스너를 모른다</li>
+ * </ul>
+ */
+@Component
+public class ReservationCleanupListener {
+
+    private final ReservationRepository reservations;
+    private final KstClock clock;
+
+    public ReservationCleanupListener(ReservationRepository reservations, KstClock clock) {
+        this.reservations = reservations;
+        this.clock = clock;
+    }
+
+    @EventListener
+    public void onPetProfileChanged(PetProfileChangedEvent event) {
+        boolean rainbow = reservations.pet(event.petId()).map(p -> p.status() == PetStatus.RAINBOW).orElse(false);
+        if (rainbow) {
+            reservations.cancelBookedOfPet(event.petId(), clock.now());
+        }
+    }
+
+    @EventListener
+    public void onStaffDeactivated(StaffDeactivatedEvent event) {
+        reservations.unassignGroomer(event.staffId());
+    }
+}

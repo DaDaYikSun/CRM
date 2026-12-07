@@ -40,7 +40,8 @@ class StaffAccountServiceTest {
     private final StaffSessionTerminator terminator = mock(StaffSessionTerminator.class);
     private final KstClock clock = new KstClock(Clock.fixed(Instant.parse("2026-11-27T00:00:00Z"), ZoneId.of("UTC")));
     private final CurrentStaffAuditor current = mock(CurrentStaffAuditor.class);
-    private final StaffAccountService service = new StaffAccountService(repo, encoder, terminator, clock, current);
+    private final java.util.List<Object> published = new java.util.ArrayList<>();
+    private final StaffAccountService service = new StaffAccountService(repo, encoder, terminator, clock, current, published::add);
 
     @BeforeEach
     void 로그인한_관리자는_1번() {
@@ -81,6 +82,9 @@ class StaffAccountServiceTest {
         service.update(7L, null, false);
         verify(repo).deactivate(7L, LocalDateTime.of(2026, 11, 27, 9, 0));
         verify(terminator).terminateAll(7L);
+        // 맡은 예약을 담당 미정으로 돌리게 알린다 (POL-RSV-020, #633)
+        org.assertj.core.api.Assertions.assertThat(published)
+                .containsExactly(new com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent(7L));
     }
 
     @Test

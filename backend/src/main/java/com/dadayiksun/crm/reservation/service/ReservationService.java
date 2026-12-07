@@ -91,7 +91,7 @@ public class ReservationService implements ReservationCommands {
         } else if (service == null) {
             errors.add(invalid("serviceType"));
         }
-        String memo = checkFields(d, service, errors);
+        String memo = checkFields(d, service, null, errors);
         throwIfAny(errors);
 
         // 아이 행 잠금 시간 초과도 500이 아니라 겹침으로 (PR #481 CodeRabbit 리뷰)
@@ -130,7 +130,7 @@ public class ReservationService implements ReservationCommands {
             throw new ApiException(ErrorCode.RESERVATION_NOT_BOOKED);
         }
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
-        String memo = checkFields(d, cur.serviceType(), errors);
+        String memo = checkFields(d, cur.serviceType(), cur.groomerStaffId(), errors);
         throwIfAny(errors);
         if (pet.status() == PetStatus.RAINBOW) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
@@ -266,7 +266,8 @@ public class ReservationService implements ReservationCommands {
     }
 
     /** 칸 검사 (만들기 · 고치기 공통). 다듬은 메모를 돌려준다 */
-    private String checkFields(Draft d, ServiceType serviceType, List<ErrorResponse.FieldError> errors) {
+    /** keptGroomer: 고치기에서 지금 담당. 그대로 두면 활성인지 다시 보지 않는다 (비활성화 전에 잡힌 예약도 메모는 고치게, #633) */
+    private String checkFields(Draft d, ServiceType serviceType, Long keptGroomer, List<ErrorResponse.FieldError> errors) {
         if (d.reservedOn() == null) {
             errors.add(new ErrorResponse.FieldError("reservedOn", ErrorCode.required("예약 날짜")));
         }
@@ -288,7 +289,8 @@ public class ReservationService implements ReservationCommands {
             if (!types.isEmpty()) {
                 errors.add(invalid("vaccineTypeIds"));
             }
-            if (d.groomerStaffId() != null && !reservations.isActiveGroomer(d.groomerStaffId())) {
+            if (d.groomerStaffId() != null && !d.groomerStaffId().equals(keptGroomer)
+                    && !reservations.isActiveGroomer(d.groomerStaffId())) {
                 errors.add(invalid("groomerStaffId"));
             }
         }
