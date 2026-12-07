@@ -336,11 +336,22 @@ class ContactSaveServiceTest {
     @Test
     void 같은_집_일괄_적용이면_형제_아이까지_먼저_잠근다() { // 형제 주기만 잠그면 형제 평범한 저장과 교착 (PR #648 리뷰)
         household();
-        query.guardianPets.addAll(List.of(12L, 13L, 14L, 15L, 16L, 17L));
 
         service.save(householdRequest(true, item(101, "BOOKED")), STAFF);
 
         assertThat(query.lockedPets).containsExactly(List.of(12L, 13L, 14L, 15L, 16L, 17L));
+    }
+
+    @Test
+    void 일괄_적용_범위에_주기가_없는_형제는_잠그지도_연락을_넣지도_않는다() { // #657
+        household();
+        query.householdPets.addAll(List.of(13L, 14L)); // 12는 요청한 아이, 15~17은 이번 저장이 범위에서 못 본 형제
+
+        service.save(householdRequest(true, item(101, "NO_ANSWER")), STAFF);
+
+        assertThat(query.lockedPets).containsExactly(List.of(12L, 13L, 14L));
+        // 잠그지 않은 아이(17)의 주기 204에는 연락 행을 넣지 않는다
+        assertThat(logs.rows).extracting(Row::petId).containsExactly(12L, 13L, 14L);
     }
 
     private static SaveContactRequest householdRequest(Boolean apply, SaveContactRequest.Item... items) {
