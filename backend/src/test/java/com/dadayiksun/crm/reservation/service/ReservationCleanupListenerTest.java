@@ -44,10 +44,12 @@ class ReservationCleanupListenerTest {
     }
 
     @Test
-    void 비활성화한_직원의_예약됨_예약을_담당_미정으로() {
+    void 비활성화_직전에는_예약_쓰기_잠금만_잡고_비활성화된_뒤_예약됨_예약을_담당_미정으로() {
+        listener.onStaffDeactivating(new com.dadayiksun.crm.auth.domain.StaffDeactivatingEvent(5L));
+        verify(repo).lockReservationWrites(); // 예약 만들기 · 고치기와 같은 잠금을 직원 행보다 먼저 (PR #654 리뷰)
+        verify(repo, never()).unassignGroomer(anyLong(), ArgumentMatchers.any());
+
         listener.onStaffDeactivated(new StaffDeactivatedEvent(5L));
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(repo);
-        order.verify(repo).lockReservationWrites(); // 예약 만들기 · 고치기와 같은 잠금 먼저 (PR #654 리뷰)
-        order.verify(repo).unassignGroomer(5L, java.time.LocalDate.of(2026, 12, 3));
+        verify(repo).unassignGroomer(5L, java.time.LocalDate.of(2026, 12, 3));
     }
 }

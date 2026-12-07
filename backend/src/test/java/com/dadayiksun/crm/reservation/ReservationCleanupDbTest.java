@@ -167,7 +167,41 @@ class ReservationCleanupDbTest extends RealDbTest {
     }
 
     /**
-     * 비활성화가 설정 행 잠금을 기다리기 시작할 시간을 준다. 잠금 대기는 innodb_lock_wait_timeout(기본 50초)까지라 1초 뒤에도 기다리는 중이다.
+     * 미용사가 방문을 저장하는 사이 그 미용사를 비활성화해도 교착하지 않는다 (PR #654 CodeRabbit 리뷰).
+     * 방문 저장: 방문 INSERT(외래 키로 직원 행 공유 잠금) → 그 날 예약 행 잠금. 비활성화는 직원 행을 예약 행보다 먼저 바꿔
+     * 방문 저장이 끝나기를 기다린다. 예약 행을 먼저 잡으면 두 쪽이 서로 기다린다.
+     */
+    @Test
+    void 방문_저장_중에_그_미용사를_비활성화해도_교착하지_않고_예약은_담당_미정이_된다() throws Exception {
+        long desk = staff("데스크파");
+        long g = guardian(desk, "OK");
+        long bori = pet(g, "보리", desk);
+        long groomer = groomer();
+        long booked = reservation(bori, g, "BOOKED", groomer, desk);
+        java.util.concurrent.CountDownLatch inserted = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<java.util.Optional<Long>> visit = pool.submit(() -> tx().execute(st -> {
+                groomingVisit(bori, clock.today(), groomer); // 방문 저장처럼 미용사가 쓴 방문 먼저 (직원 행 공유 잠금)
+                inserted.countDown();
+                waitForLockWait(); // 비활성화가 직원 행을 기다리기 시작한 뒤에
+                return repo.lockBookedForVisit(bori, "GROOMING", null, DAY); // 이어서 그 예약 행 (ReservationVisitListener처럼)
+            }));
+            inserted.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            java.util.concurrent.Future<?> deactivate = pool.submit(() -> staffAccounts.update(groomer, null, false));
+
+            assertThat(visit.get(20, java.util.concurrent.TimeUnit.SECONDS)).contains(booked);
+            deactivate.get(20, java.util.concurrent.TimeUnit.SECONDS);
+
+            assertThat(row(booked).get("groomer_staff_id")).isNull();
+            assertThat(jdbc.queryForObject("SELECT is_active FROM staff WHERE staff_id = ?", Boolean.class, groomer)).isFalse();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * 비활성화가 잠금을 기다리기 시작할 시간을 준다. 잠금 대기는 innodb_lock_wait_timeout(기본 50초)까지라 1초 뒤에도 기다리는 중이다.
      * information_schema.innodb_trx로 확인하면 PROCESS 권한이 없는 로컬 계정에서 못 읽어 시간으로 둔다
      */
     private static void waitForLockWait() {

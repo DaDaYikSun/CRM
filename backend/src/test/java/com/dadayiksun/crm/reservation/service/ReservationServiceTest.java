@@ -202,6 +202,9 @@ class ReservationServiceTest {
 
         assertThatThrownBy(() -> service.update(47L, grooming("11:00", 9L), 3L))
                 .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        // 시각을 옮기면 담당이 그대로여도 활성인지 다시 본다: 비활성 미용사가 새 자리를 차지하지 않게 (PR #654 리뷰)
+        assertThatThrownBy(() -> service.update(47L, grooming("12:00", 8L), 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.dadayiksun.crm.auth.domain.Role;
 import com.dadayiksun.crm.auth.domain.Staff;
 import com.dadayiksun.crm.auth.domain.StaffAccount;
 import com.dadayiksun.crm.auth.domain.StaffDeactivatedEvent;
+import com.dadayiksun.crm.auth.domain.StaffDeactivatingEvent;
 import com.dadayiksun.crm.auth.repository.StaffRepository;
 import com.dadayiksun.crm.common.audit.CurrentStaffAuditor;
 import com.dadayiksun.crm.common.error.ApiException;
@@ -102,10 +103,11 @@ public class StaffAccountService {
             if (active) {
                 staffRepository.reactivate(staffId);
             } else {
-                // 맡은 예약을 담당 미정으로 (POL-RSV-020, #633). 직원 행을 바꾸기 전에 낸다: 리스너가 예약 쓰기 잠금을 먼저 잡아
-                // 예약 저장(예약 잠금 → 직원 행 외래 키)과 같은 순서가 된다. 직원 행을 먼저 잠그면 서로 기다려 교착한다 (PR #654 리뷰)
-                events.publishEvent(new StaffDeactivatedEvent(staffId));
+                // 잠금 순서 설정 행 → 직원 행 → 예약 행: 직전 이벤트로 예약 쓰기 잠금을 먼저 잡고, 직원 행을 바꾼 뒤 맡은 예약을
+                // 담당 미정으로 (POL-RSV-020, #633). 예약 저장 · 방문 저장과 서로 기다려 교착하지 않는다 (PR #654 리뷰)
+                events.publishEvent(new StaffDeactivatingEvent(staffId));
                 staffRepository.deactivate(staffId, clock.now());
+                events.publishEvent(new StaffDeactivatedEvent(staffId));
                 endSessions = true;
             }
         }
