@@ -510,6 +510,17 @@ class CycleServiceTest {
         }
 
         @Test
+        void 미용_주기_두_칸이_어긋난_아이는_계산값이_비어도_다시_써서_바로잡는다_621() {
+            source.brokenGroom.add(1L); // 아이 1: 미용 기록 없음, days만 남은 행
+            schedules.groomIntervalWrites = 0;
+
+            service.recalculateByRule();
+
+            assertThat(schedules.groomIntervalWrites).isEqualTo(1);
+            assertThat(schedules.groomIntervals).containsEntry(1L, null);
+        }
+
+        @Test
         void 앱을_켤_때_마이그레이션으로_바뀐_규칙을_이미_있는_아이에게_반영한다() {
             // V4 전: 광견병 첫 예정 생후 90일로 열린 주기 (2026-10-01 + 90 = 2026-12-30), 종합백신 규칙 없음
             schedules.put(new Schedule(1, 1, ServiceType.VACCINE, RABIES, LocalDate.of(2026, 12, 30), Schedule.Status.OPEN,

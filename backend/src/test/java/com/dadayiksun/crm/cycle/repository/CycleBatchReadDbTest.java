@@ -70,7 +70,7 @@ class CycleBatchReadDbTest extends RealDbTest {
         schedules.saveGroomInterval(active, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
         schedules.saveGroomInterval(gone, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
         rainbow(gone);
-        // 기준 칸만 빈 어긋난 행: 다시 계산 전체를 멈추지 않고 저장값 없음으로 본다 (PR #621 CodeRabbit 리뷰)
+        // 기준 칸만 빈 어긋난 행: 다시 계산 전체를 멈추지 않고 저장값 없음 + broken으로 알린다 (PR #621 CodeRabbit 리뷰)
         jdbc.update("UPDATE pet SET groom_interval_days = 35, groom_interval_basis = NULL WHERE pet_id = ?", halfSaved);
 
         List<Schedule> opened = schedules.findOpenOfActivePets().stream()
@@ -84,6 +84,9 @@ class CycleBatchReadDbTest extends RealDbTest {
         assertThat(saved).containsEntry(active, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
         assertThat(saved).containsEntry(noInterval, null);
         assertThat(saved).containsEntry(halfSaved, null);
+        assertThat(source.activePets()).filteredOn(p -> p.profile().petId() == active || p.profile().petId() == noInterval
+                || p.profile().petId() == halfSaved).extracting(p -> p.profile().petId() + ":" + p.savedGroomIntervalBroken())
+                .containsExactlyInAnyOrder(active + ":false", noInterval + ":false", halfSaved + ":true");
         assertThat(saved).doesNotContainKey(gone);
     }
 }

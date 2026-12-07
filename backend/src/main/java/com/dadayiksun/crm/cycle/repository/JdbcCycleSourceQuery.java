@@ -52,10 +52,12 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
                   FROM pet p JOIN coat_type c ON c.coat_type_id = p.coat_type_id
                  WHERE p.status = ?
                  ORDER BY p.pet_id
-                """, (rs, i) -> new ActivePet(profile(rs), savedGroomInterval(rs)), PetStatus.ACTIVE.name());
+                """, (rs, i) -> new ActivePet(profile(rs), savedGroomInterval(rs),
+                        rs.getObject("groom_interval_days") == null != (rs.getString("groom_interval_basis") == null)),
+                PetStatus.ACTIVE.name());
     }
 
-    /** 두 칸 중 하나라도 비면 저장값 없음: 어긋난 행 하나로 규칙 다시 계산 전체가 멈추지 않게 (PR #621 CodeRabbit 리뷰) */
+    /** 두 칸 중 하나라도 비면 저장값 없음: 어긋난 행 하나로 규칙 다시 계산 전체가 멈추지 않게 (PR #621 CodeRabbit 리뷰). 그 행은 broken으로 따로 알린다 */
     private static GroomInterval savedGroomInterval(ResultSet rs) throws SQLException {
         Integer days = rs.getObject("groom_interval_days", Integer.class);
         String basis = rs.getString("groom_interval_basis");

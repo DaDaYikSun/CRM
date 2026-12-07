@@ -167,8 +167,11 @@ public class CycleService {
                 .collect(Collectors.groupingBy(Schedule::petId));
         for (CycleSourceQuery.ActivePet active : pets) {
             PetProfile pet = active.profile();
-            plan(pet, true, null, rules, preloaded(pet.petId(), visitsByPet.getOrDefault(pet.petId(), List.of()),
-                    openByPet.getOrDefault(pet.petId(), List.of()), active.savedGroomInterval()));
+            // 미용 주기 두 칸이 어긋난 아이는 한 마리 다시 계산처럼 읽고 언제나 써서 두 칸을 함께 바로잡는다 (PR #621 리뷰)
+            PetData data = active.savedGroomIntervalBroken() ? live(pet.petId())
+                    : preloaded(pet.petId(), visitsByPet.getOrDefault(pet.petId(), List.of()),
+                            openByPet.getOrDefault(pet.petId(), List.of()), active.savedGroomInterval());
+            plan(pet, true, null, rules, data);
         }
         return pets.size();
     }

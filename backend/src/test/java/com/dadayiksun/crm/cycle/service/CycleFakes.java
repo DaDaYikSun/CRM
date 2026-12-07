@@ -179,6 +179,8 @@ final class CycleFakes {
         int selectiveReads;
         /** 저장된 개인 미용 주기 (실제는 pet 행의 칸). 테스트에서 Schedules.groomIntervals를 넣는다 */
         Map<Long, GroomInterval> savedGroom = new HashMap<>();
+        /** 미용 주기 두 칸이 어긋난 아이 (실제는 days · basis 중 하나만 찬 pet 행) */
+        java.util.Set<Long> brokenGroom = new java.util.HashSet<>();
         /** 아이 한 마리씩 읽은 횟수 (규칙 다시 계산은 한 번에 읽고 아이마다 묻지 않는지, #616) */
         int perPetReads;
 
@@ -206,7 +208,7 @@ final class CycleFakes {
         public List<ActivePet> activePets() {
             return pets.values().stream().filter(PetProfile::active)
                     .sorted(Comparator.comparingLong(PetProfile::petId))
-                    .map(p -> new ActivePet(p, savedGroom.get(p.petId()))).toList();
+                    .map(p -> new ActivePet(p, savedGroom.get(p.petId()), brokenGroom.contains(p.petId()))).toList();
         }
 
         @Override

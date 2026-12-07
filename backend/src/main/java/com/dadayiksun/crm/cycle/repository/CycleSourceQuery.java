@@ -32,9 +32,10 @@ public interface CycleSourceQuery {
 
     /**
      * 규칙 다시 계산이 읽는 아이 한 마리 (DTO). 계산 값과 저장된 개인 미용 주기를 같은 행에서 읽는다 (#616).
-     * savedGroomInterval은 cycle이 채우는 pet.groom_interval_* 칸이고, 비어 있으면 null (DB 설계 5-1)
+     * savedGroomInterval은 cycle이 채우는 pet.groom_interval_* 칸이고, 비어 있으면 null (DB 설계 5-1).
+     * savedGroomIntervalBroken: 두 칸 중 하나만 찬 어긋난 행. 미리 읽은 값과 비교하지 말고 다시 써서 바로잡는다 (PR #621 리뷰)
      */
-    record ActivePet(PetProfile profile, GroomInterval savedGroomInterval) {
+    record ActivePet(PetProfile profile, GroomInterval savedGroomInterval, boolean savedGroomIntervalBroken) {
     }
 
     /** 규칙 다시 계산용: 쓰는 아이 모두의 방문 날짜, 아이 · 오래된 순 (#616 한 번에 읽기) */
