@@ -173,7 +173,12 @@ export function PetDetail({ petId, role }: { petId: number; role: Role }) {
       )}
       {rainbowOpen && (
         <RainbowDialog petId={pet.petId} petName={pet.name} onClose={() => setRainbowOpen(false)}
-          onDone={() => { setRainbowOpen(false); load(); }} />
+          onDone={() => {
+            setRainbowOpen(false);
+            // 표시는 서버에서 끝났다: 다시 읽기가 실패해도 기록 버튼이 남지 않게 먼저 바꿔 둔다 (POL-END-002)
+            setDetail((d) => (d && { ...d, pet: { ...d.pet, status: "RAINBOW" } }));
+            load();
+          }} />
       )}
 
       <section className={styles.schedules} aria-label="다음 예정일">
