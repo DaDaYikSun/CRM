@@ -233,4 +233,29 @@ class ContactRepositoryDbTest extends RealDbTest {
         assertThat(locks).containsExactly(true, false);
         assertThat(edits.forEdit(-1L)).isEmpty();
     }
+
+    // ---------------------------------------------------------------- bookedOpenScheduleIdsOf (#634)
+
+    @Test
+    void 예약_취소로_되돌릴_주기는_그_아이_서비스_종류의_예약함인_열린_주기만_고른다() {
+        long desk = staff("데스크가");
+        long pet = pet(guardian(desk, "OK"), "보리", desk);
+        long dhppl = vaccineSchedule(pet, "DHPPL", DUE, null);
+        long rabies = vaccineSchedule(pet, "RABIES", DUE, null);
+        long kennel = vaccineSchedule(pet, "KENNEL", DUE, null);
+        long groom = groomingSchedule(pet, DUE);
+        jdbc.update("UPDATE schedule SET contact_state = 'BOOKED' WHERE schedule_id IN (?, ?, ?)", dhppl, kennel, groom);
+        jdbc.update("UPDATE schedule SET contact_state = 'NO_ANSWER' WHERE schedule_id = ?", rabies);
+        long otherPet = groomingSchedule(pet(guardian(desk, "OK"), "콩이", desk), DUE);
+        jdbc.update("UPDATE schedule SET contact_state = 'BOOKED' WHERE schedule_id = ?", otherPet);
+        List<Long> types = jdbc.queryForList(
+                "SELECT vaccine_type_id FROM vaccine_type WHERE code IN ('DHPPL', 'RABIES') ORDER BY vaccine_type_id", Long.class);
+
+        // 접종: 고른 종류(DHPPL · RABIES) 중 '예약함'인 DHPPL만. KENNEL은 고르지 않은 종류, RABIES는 '전화 안 받음'
+        assertThat(query.bookedOpenScheduleIdsOf(pet, com.dadayiksun.crm.visit.domain.ServiceType.VACCINE, types))
+                .containsExactly(dhppl);
+        // 미용: 그 아이의 미용 주기만 (다른 아이 빠짐)
+        assertThat(query.bookedOpenScheduleIdsOf(pet, com.dadayiksun.crm.visit.domain.ServiceType.GROOMING, List.of()))
+                .containsExactly(groom);
+    }
 }

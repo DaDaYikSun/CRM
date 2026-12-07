@@ -194,12 +194,22 @@ public class JdbcContactQuery implements ContactQuery {
 
     @Override
     public List<Long> openScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds) {
+        return openScheduleIds(petId, serviceType, vaccineTypeIds, "");
+    }
+
+    @Override
+    public List<Long> bookedOpenScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds) {
+        return openScheduleIds(petId, serviceType, vaccineTypeIds, " AND contact_state = 'BOOKED'");
+    }
+
+    private List<Long> openScheduleIds(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds,
+            String stateFilter) {
         if (serviceType == ServiceType.VACCINE && vaccineTypeIds.isEmpty()) {
             return List.of();
         }
         String typeFilter = serviceType == ServiceType.VACCINE ? " AND vaccine_type_id IN (:types)" : "";
         return jdbc.queryForList("SELECT schedule_id FROM schedule WHERE pet_id = :petId AND service_type = :service"
-                        + " AND status = 'OPEN'" + typeFilter + " ORDER BY schedule_id",
+                        + " AND status = 'OPEN'" + typeFilter + stateFilter + " ORDER BY schedule_id",
                 Map.of("petId", petId, "service", serviceType.name(), "types", vaccineTypeIds.isEmpty() ? List.of(-1L) : vaccineTypeIds),
                 Long.class);
     }
