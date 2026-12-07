@@ -84,12 +84,14 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const load = useCallback(() => {
     const seq = ++loadSeq.current;
     setLoadError(null);
-    fetchGuardianDetail(guardianId)
+    return fetchGuardianDetail(guardianId)
       .then((d) => seq === loadSeq.current && setDetail(d))
       .catch((e: unknown) => seq === loadSeq.current && setLoadError(loadFailure(e)));
   }, [guardianId]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   // 버튼 숨김은 편의일 뿐이고 서버가 관리자만 허용한다. 역할을 못 받으면 버튼을 보이지 않는다
   useEffect(() => {
@@ -173,7 +175,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
       revertKey.current = null;
       setRevertTarget(null);
       setToast(REVERTED_TOAST);
-      load();
+      await load(); // 조회가 끝날 때까지 reverting을 유지해 저장이 끼어들지 못하게 한다
     } catch (e) {
       setRevertError(saveFailure(e).message);
     } finally {
