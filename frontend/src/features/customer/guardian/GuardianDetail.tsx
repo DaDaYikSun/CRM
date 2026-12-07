@@ -161,7 +161,8 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   }
 
   async function confirmRevert() {
-    if (!revertTarget) return;
+    // 저장 중에는 되돌리지 않는다: 저장 응답이 되돌리기 뒤 조회를 버리고 옛 상태를 남길 수 있다
+    if (!revertTarget || saving) return;
     setRevertError(null);
     revertKey.current ??= newIdempotencyKey();
     try {
@@ -273,14 +274,14 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
         {nextLine && <p className={styles.householdNext}>{nextLine}</p>}
         <div className={styles.petGrid}>
           {detail.pets.map((p) => (
-            <PetCard key={p.petId} pet={p} isAdmin={isAdmin} onRevert={() => { setRevertError(null); setRevertTarget(p); }} />
+            <PetCard key={p.petId} pet={p} isAdmin={isAdmin} revertDisabled={saving} onRevert={() => { setRevertError(null); setRevertTarget(p); }} />
           ))}
         </div>
         {revertTarget && (
           <Notice tone="warning" actions={
             <>
               <Button variant="ghost" size="sm" onClick={() => setRevertTarget(null)}>취소</Button>
-              <Button size="sm" onClick={confirmRevert}>되돌리기</Button>
+              <Button size="sm" onClick={confirmRevert} disabled={saving}>되돌리기</Button>
             </>
           }>
             {revertConfirmMessage(revertTarget.name)}
@@ -296,7 +297,12 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   );
 }
 
-function PetCard({ pet, isAdmin, onRevert }: { pet: GuardianDetailPet; isAdmin: boolean; onRevert: () => void }) {
+function PetCard({ pet, isAdmin, revertDisabled, onRevert }: {
+  pet: GuardianDetailPet;
+  isAdmin: boolean;
+  revertDisabled: boolean;
+  onRevert: () => void;
+}) {
   const rainbow = pet.status === "RAINBOW";
   const next = pet.nextSchedule;
   // 보류 중일 때만 보인다. 무지개다리 아이는 이미 연락 대상에서 빠져 보류가 남아도 숨긴다 (#252, SCR-S06-02)
@@ -322,7 +328,7 @@ function PetCard({ pet, isAdmin, onRevert }: { pet: GuardianDetailPet; isAdmin: 
       )}
       {rainbow &&
         (isAdmin ? (
-          <div><Button variant="secondary" size="sm" onClick={onRevert}>무지개다리 표시 되돌리기</Button></div>
+          <div><Button variant="secondary" size="sm" onClick={onRevert} disabled={revertDisabled}>무지개다리 표시 되돌리기</Button></div>
         ) : (
           <p className={styles.hint}>{GUARDIAN_COPY.rainbowAdminOnly}</p>
         ))}
