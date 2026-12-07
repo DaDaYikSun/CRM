@@ -9,6 +9,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
+import { isTransient } from "@/lib/api/failure";
 import {
   addPetToGuardian,
   checkPhone,
@@ -77,6 +78,9 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   // 폼 하나에 저장 키 하나. 저장이 성공할 때까지 입력을 고쳐도 같은 키 (K15, frontend/README.md). 응답만 잃은 뒤 고쳐 다시 보내면
   // 서버가 409 IDEMPOTENCY_BODY_CHANGED로 막아 두 번 등록되지 않는다 (#475, #635). 입력 오류(4xx)는 서버가 기억하지 않아 같은 키로 다시 보내도 된다
   const idempotencyKey = useRef<string | null>(null);
+  // 이 키로 보냈는데 응답을 잃은(네트워크 · 서버 오류) 전화번호. 409 뒤 처음 저장이 만든 보호자는 이 번호로 찾는다:
+  // 그 뒤 번호를 고쳤으면 지금 입력한 번호로는 못 찾거나 다른 보호자가 나온다 (PR #656 리뷰)
+  const lostPhones = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     Promise.all([fetchBreeds(), fetchCoatTypes()])
@@ -148,6 +152,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
     // 저장이 끝나 이동 중이면 다시 보내지 않는다 (키를 비워 새 등록이 되므로, K15)
     if (!canSave(form, mode) || saving || saved) return;
     idempotencyKey.current ??= newIdempotencyKey();
+    const sentPhone = phoneDigits;
     setSaving(true);
     setSaveError(null);
     try {
@@ -157,20 +162,22 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
           ? (await addPetToGuardian(mode.guardianId, toPetInput(form), options)).petId
           : (await registerGuardian(toRegisterInput(form), options)).petId;
       idempotencyKey.current = null;
+      lostPhones.current.clear();
       setSaved(true);
       // 저장 → 새 아이 S-07 (SCR-S08-07). 토스트 · 저장 뒤 문구는 S-07에서 띄운다 (RegisteredNotice)
       router.push(`/pets/${petId}?registered=1`);
     } catch (error) {
       if (error instanceof ApiError && error.code === "IDEMPOTENCY_BODY_CHANGED") {
         // 처음 등록이 이미 끝났다 (응답만 잃음). 다시 보내지 않고, 저장된 보호자 상세를 새로 불러와 보인 뒤 알린다
-        // (API 설계 1-2 409). 새 보호자는 번호로 찾아 가장 최근 보호자로 간다. 못 찾으면 이 화면에 문구만 둔다
+        // (API 설계 1-2 409). 새 보호자는 응답을 잃었을 때 보낸 번호로 찾아 가장 최근 보호자로 간다. 못 찾으면 이 화면에 문구만 둔다
         setSaved(true);
         setServerErrors({});
+        const phones = lostPhones.current.size > 0 ? [...lostPhones.current] : [sentPhone];
         const guardianId =
           mode.kind === "existing"
             ? mode.guardianId
-            : await checkPhone(phoneDigits)
-                .then((r) => Math.max(...r.guardians.map((g) => g.guardianId)))
+            : await Promise.all(phones.map((p) => checkPhone(p)))
+                .then((rs) => Math.max(...rs.flatMap((r) => r.guardians.map((g) => g.guardianId))))
                 .catch(() => -Infinity);
         if (Number.isFinite(guardianId)) {
           router.push(`/guardians/${guardianId}?resaved=1`);
@@ -179,6 +186,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
         setSaveError(error.message);
         return;
       }
+      if (isTransient(error)) lostPhones.current.add(sentPhone);
       if (error instanceof ApiError) {
         const next: Partial<Record<RequiredField, string>> = {};
         for (const f of error.fields) {
