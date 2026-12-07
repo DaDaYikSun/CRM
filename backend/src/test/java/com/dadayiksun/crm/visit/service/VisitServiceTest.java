@@ -102,6 +102,89 @@ class VisitServiceTest {
     }
 
     @Test
+    void 같은_요청_번호로_다시_오면_새로_저장하지_않고_저장된_방문을_돌려주고_이벤트도_다시_내지_않는다() {
+        VisitService.Recorded first = service.record(PET, vaccine(COMBO, TODAY), DESK, "key-0001");
+        events.clear();
+
+        VisitService.Recorded again = service.record(PET, vaccine(COMBO, TODAY), DESK, "key-0001");
+
+        assertThat(first.replayed()).isFalse();
+        assertThat(again.replayed()).isTrue();
+        assertThat(again.visitId()).isEqualTo(first.visitId());
+        assertThat(visits.rows).hasSize(1);
+        assertThat(events).isEmpty(); // 일정 · 예약 처리를 다시 돌리지 않는다 (POL-RSV-012)
+    }
+
+    @Test
+    void 번호가_저장된_방문의_날짜를_안_보낸_재전송은_날짜를_맞추지_않는다() {
+        service.record(PET, grooming(null, null), GROOMER, "key-0002");
+
+        VisitService.Recorded again = service.record(PET, grooming(null, null), GROOMER, "key-0002");
+
+        assertThat(again.replayed()).isTrue();
+        assertThat(visits.rows).hasSize(1);
+    }
+
+    @Test
+    void 같은_번호에_내용이_다르면_409로_거절하고_저장하지_않는다() {
+        service.record(PET, grooming(TODAY, "처음 메모"), GROOMER, "key-0003");
+        events.clear();
+
+        assertThatThrownBy(() -> service.record(PET, grooming(TODAY, "고친 메모"), GROOMER, "key-0003"))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo(ErrorCode.IDEMPOTENCY_BODY_CHANGED));
+        assertThat(visits.rows).hasSize(1);
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void 같은_번호에_다른_아이가_오면_409() {
+        service.record(PET, grooming(TODAY, null), GROOMER, "key-0004");
+
+        assertThatThrownBy(() -> service.record(RAINBOW_PET, grooming(TODAY, null), GROOMER, "key-0004"))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo(ErrorCode.IDEMPOTENCY_BODY_CHANGED));
+        assertThat(visits.rows).hasSize(1);
+    }
+
+    @Test
+    void 번호가_다르면_내용이_같아도_같은_날_중복_막기_400이_그대로다() {
+        service.record(PET, vaccine(COMBO, TODAY), DESK, "key-0005");
+
+        assertThatThrownBy(() -> service.record(PET, vaccine(COMBO, TODAY), DESK, "key-0006"))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.fields()).extracting("field").containsExactly("visitDate"));
+        assertThat(visits.rows).hasSize(1);
+    }
+
+    @Test
+    void 번호가_없는_요청은_번호로_판정하지_않고_지금처럼_400() {
+        service.record(PET, vaccine(COMBO, TODAY), DESK, null);
+
+        assertThatThrownBy(() -> service.record(PET, vaccine(COMBO, TODAY), DESK, "  "))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.fields()).extracting("field").containsExactly("visitDate"));
+        assertThat(visits.rows.get(0).requestKey()).isNull();
+    }
+
+    @Test
+    void 번호는_형식만_본다_이상한_글자는_400() {
+        assertThatThrownBy(() -> service.record(PET, vaccine(COMBO, TODAY), DESK, "bad key!"))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.fields()).extracting("field").containsExactly("idempotencyKey"));
+        assertThat(visits.rows).isEmpty();
+    }
+
+    @Test
+    void 미용사가_접종을_같은_번호로_다시_보내도_403이다() {
+        service.record(PET, vaccine(COMBO, TODAY), DESK, "key-0007");
+
+        assertThatThrownBy(() -> service.record(PET, vaccine(COMBO, TODAY), GROOMER, "key-0007"))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo(ErrorCode.FORBIDDEN));
+    }
+
+    @Test
     void 같은_아이_같은_날_같은_종류를_또_넣으면_400() {
         service.record(PET, vaccine(COMBO, TODAY), DESK);
 
@@ -243,6 +326,18 @@ class VisitServiceTest {
         public boolean existsSameDay(long petId, ServiceType serviceType, Long vaccineTypeId, LocalDate visitDate) {
             return rows.stream().anyMatch(r -> r.petId() == petId && r.serviceType() == serviceType
                     && Objects.equals(r.vaccineTypeId(), vaccineTypeId) && r.visitDate().equals(visitDate));
+        }
+
+        @Override
+        public Optional<Saved> findByRequestKey(String requestKey) {
+            for (int i = 0; i < rows.size(); i++) {
+                Row r = rows.get(i);
+                if (requestKey.equals(r.requestKey())) {
+                    return Optional.of(new Saved(500 + i + 1, r.petId(), r.serviceType(), r.vaccineTypeId(), r.visitDate(),
+                            r.memo(), r.broughtByPhone()));
+                }
+            }
+            return Optional.empty();
         }
 
         @Override

@@ -36,8 +36,10 @@ public class VisitSaveAssembler {
         this.pets = pets;
     }
 
-    public Response record(long petId, RecordVisitRequest req, CurrentStaff staff) {
-        long visitId = visits.record(petId, req, staff); // 서비스 글자는 여기서 이미 검사됐다
+    /** 요청 번호(Idempotency-Key)로 이미 저장된 방문이면 새로 저장하지 않고 지금 기준 응답을 준다 (#625). 저장 뒤 읽기가 실패해 다시 보낸 요청도 여기서 받는다 */
+    public Saved record(long petId, RecordVisitRequest req, CurrentStaff staff, String requestKey) {
+        VisitService.Recorded recorded = visits.record(petId, req, staff, requestKey); // 서비스 글자는 여기서 이미 검사됐다
+        long visitId = recorded.visitId();
         ServiceType service = ServiceType.valueOf(req.serviceType());
         List<Schedule> schedules = cycle.findSchedules(petId);
         Long completed = schedules.stream().filter(s -> Objects.equals(s.doneVisitId(), visitId))
@@ -50,7 +52,11 @@ public class VisitSaveAssembler {
                 .orElse(null);
         PetDetail.GroomInterval groom = service == ServiceType.GROOMING
                 ? pets.read(petId).pet().groomInterval() : null;
-        return new Response(visitId, completed, next, groom);
+        return new Saved(new Response(visitId, completed, next, groom), recorded.replayed());
+    }
+
+    /** @param replayed true면 같은 요청 번호로 이미 저장돼 있던 방문 (API 설계 3-5: 200, 처음 저장은 201) */
+    public record Saved(Response response, boolean replayed) {
     }
 
     public record Response(long visitId, Long completedScheduleId, NextSchedule nextSchedule,
