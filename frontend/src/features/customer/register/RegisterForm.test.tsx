@@ -50,14 +50,15 @@ it("S-08 등록 저장이 성공하면 새 아이 상세로 가고 [저장]이 �
   expect(registerGuardian).toHaveBeenCalledTimes(1);
 });
 
-it("S-08 응답을 잃은 뒤 고쳐 다시 저장해도 같은 키로 보내고, 이미 저장됐으면(409) 저장된 보호자 상세로 간다 (#635)", async () => {
+it("S-08 응답을 잃은 뒤 고쳐 다시 저장해도 같은 키로 보내고, 이미 저장됐으면(409) 처음 요청을 다시 보내 받은 보호자 상세로 간다 (#635)", async () => {
   vi.mocked(fetchBreeds).mockResolvedValue([]);
   vi.mocked(fetchCoatTypes).mockResolvedValue([]);
   vi.mocked(checkPhone).mockResolvedValue({ exists: false, guardians: [] });
   const changed = "이미 저장된 내용이 있어 화면을 새로 불러왔습니다. 고칠 것이 있으면 저장된 기록에서 고쳐 주세요.";
   vi.mocked(registerGuardian)
     .mockRejectedValueOnce(new TypeError("Failed to fetch")) // 서버는 저장했는데 응답이 끊김
-    .mockRejectedValueOnce(new ApiError(409, "IDEMPOTENCY_BODY_CHANGED", changed));
+    .mockRejectedValueOnce(new ApiError(409, "IDEMPOTENCY_BODY_CHANGED", changed))
+    .mockResolvedValueOnce({ guardianId: 9, petId: 7 }); // 처음 요청을 같은 키로 다시 보내면 서버가 기억한 결과
   const user = userEvent.setup();
   render(
     <RegisterForm
@@ -70,26 +71,25 @@ it("S-08 응답을 잃은 뒤 고쳐 다시 저장해도 같은 키로 보내고
   const petName = screen.getByLabelText(/아이 이름/);
   await user.clear(petName);
   await user.type(petName, "초코칩");
-  // 같은 번호 보호자 중 가장 최근(처음 저장이 만든 보호자)으로 간다
-  vi.mocked(checkPhone).mockResolvedValue({ exists: true, guardians: [{ guardianId: 2, name: "김보호", petCount: 1 }, { guardianId: 9, name: "김보호", petCount: 1 }] });
   await user.click(screen.getByRole("button", { name: "저장" }));
 
   await waitFor(() => expect(push).toHaveBeenCalledWith("/guardians/9?resaved=1"));
-  const keys = vi.mocked(registerGuardian).mock.calls.map((c) => c[1]?.idempotencyKey);
-  expect(keys[0]).toBeTruthy();
-  expect(keys[1]).toBe(keys[0]);
-  expect(registerGuardian).toHaveBeenCalledTimes(2);
+  const calls = vi.mocked(registerGuardian).mock.calls;
+  expect(calls).toHaveLength(3);
+  expect(calls[0][1]?.idempotencyKey).toBeTruthy();
+  expect(new Set(calls.map((c) => c[1]?.idempotencyKey)).size).toBe(1);
+  expect(calls[2][0]).toEqual(calls[0][0]); // 고친 '초코칩'이 아니라 처음 보낸 '초코'
   expect(screen.getByRole("button", { name: "저장" })).toHaveProperty("disabled", true);
 });
 
-it("S-08 응답을 잃은 뒤 전화번호를 고쳐 다시 저장해도, 409 뒤에는 응답을 잃었을 때 보낸 번호로 보호자를 찾는다 (PR #656 리뷰)", async () => {
+it("S-08 409 뒤 처음 요청을 다시 보내도 끊기면, 다른 보호자로 가지 않고 저장 실패와 [다시 시도]를 남긴다 (PR #656 리뷰)", async () => {
   vi.mocked(fetchBreeds).mockResolvedValue([]);
   vi.mocked(fetchCoatTypes).mockResolvedValue([]);
-  vi.mocked(checkPhone).mockResolvedValue({ exists: false, guardians: [] });
-  const changed = "이미 저장된 내용이 있어 화면을 새로 불러왔습니다. 고칠 것이 있으면 저장된 기록에서 고쳐 주세요.";
+  vi.mocked(checkPhone).mockResolvedValue({ exists: true, guardians: [{ guardianId: 5, name: "다른보호", petCount: 1 }] });
   vi.mocked(registerGuardian)
-    .mockRejectedValueOnce(new TypeError("Failed to fetch")) // 010-0000-0000으로 저장됐는데 응답이 끊김
-    .mockRejectedValueOnce(new ApiError(409, "IDEMPOTENCY_BODY_CHANGED", changed));
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockRejectedValueOnce(new ApiError(409, "IDEMPOTENCY_BODY_CHANGED", "이미 저장됨"))
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"));
   const user = userEvent.setup();
   render(
     <RegisterForm
@@ -99,17 +99,9 @@ it("S-08 응답을 잃은 뒤 전화번호를 고쳐 다시 저장해도, 409 �
 
   await user.click(screen.getByRole("button", { name: "저장" }));
   await screen.findByRole("button", { name: "다시 시도" });
-  const phone = screen.getByLabelText(/전화번호/);
-  await user.clear(phone);
-  await user.type(phone, "010-0000-0001");
-  // 새 번호에는 다른 보호자(5)가 있고, 처음 저장이 만든 보호자(9)는 옛 번호에 있다
-  vi.mocked(checkPhone).mockImplementation(async (digits: string) =>
-    digits === "01000000000"
-      ? { exists: true, guardians: [{ guardianId: 9, name: "김보호", petCount: 1 }] }
-      : { exists: true, guardians: [{ guardianId: 5, name: "다른보호", petCount: 1 }] },
-  );
-  await user.click(screen.getByRole("button", { name: "저장" }));
+  await user.click(screen.getByRole("button", { name: "다시 시도" }));
 
-  await waitFor(() => expect(push).toHaveBeenCalledWith("/guardians/9?resaved=1"));
-  expect(push).not.toHaveBeenCalledWith("/guardians/5?resaved=1");
+  await waitFor(() => expect(registerGuardian).toHaveBeenCalledTimes(3));
+  expect(await screen.findByRole("button", { name: "다시 시도" })).toBeTruthy();
+  expect(push).not.toHaveBeenCalled();
 });

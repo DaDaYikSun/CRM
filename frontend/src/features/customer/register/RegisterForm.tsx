@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/Notice";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
-import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey } from "@/lib/api/client";
+import { ApiError, LOAD_FAILED_MESSAGE, newIdempotencyKey, SAVE_FAILED_MESSAGE } from "@/lib/api/client";
 import { isTransient } from "@/lib/api/failure";
 import {
   addPetToGuardian,
@@ -52,6 +52,9 @@ import { useLeaveConfirm } from "@/lib/hooks/useLeaveConfirm";
 
 const PHONE_CHECK_DELAY_MS = 400;
 
+/** 등록 저장 결과: 새 보호자면 서버가 준 보호자, 있는 보호자에 아이 추가면 그 보호자 */
+type Saved = { guardianId: number; petId: number };
+
 // S-08 보호자 · 아이 등록 (#145, FR-CUS-001 · 002). 관리자 · 데스크만 쓴다 (POL-ACC-011, 서버도 막는다).
 export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState> } = {}) {
   const router = useRouter();
@@ -78,9 +81,9 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   // 폼 하나에 저장 키 하나. 저장이 성공할 때까지 입력을 고쳐도 같은 키 (K15, frontend/README.md). 응답만 잃은 뒤 고쳐 다시 보내면
   // 서버가 409 IDEMPOTENCY_BODY_CHANGED로 막아 두 번 등록되지 않는다 (#475, #635). 입력 오류(4xx)는 서버가 기억하지 않아 같은 키로 다시 보내도 된다
   const idempotencyKey = useRef<string | null>(null);
-  // 이 키로 보냈는데 응답을 잃은(네트워크 · 서버 오류) 전화번호. 409 뒤 처음 저장이 만든 보호자는 이 번호로 찾는다:
-  // 그 뒤 번호를 고쳤으면 지금 입력한 번호로는 못 찾거나 다른 보호자가 나온다 (PR #656 리뷰)
-  const lostPhones = useRef<Set<string>>(new Set());
+  // 이 키로 보냈는데 응답을 잃은(네트워크 · 서버 오류) 요청. 409 뒤에는 이것을 같은 키 · 같은 본문으로 다시 보내 서버가 기억한
+  // 처음 저장 결과(보호자 · 아이)를 받는다. 번호로 찾으면 고친 번호나 같은 번호의 다른 보호자로 갈 수 있다 (PR #656 리뷰)
+  const lostSends = useRef<Array<() => Promise<Saved>>>([]);
 
   useEffect(() => {
     Promise.all([fetchBreeds(), fetchCoatTypes()])
@@ -152,41 +155,45 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
     // 저장이 끝나 이동 중이면 다시 보내지 않는다 (키를 비워 새 등록이 되므로, K15)
     if (!canSave(form, mode) || saving || saved) return;
     idempotencyKey.current ??= newIdempotencyKey();
-    const sentPhone = phoneDigits;
+    const options = { idempotencyKey: idempotencyKey.current };
+    let send: () => Promise<Saved>;
+    if (mode.kind === "existing") {
+      const guardianId = mode.guardianId;
+      const input = toPetInput(form);
+      send = () => addPetToGuardian(guardianId, input, options).then((r) => ({ guardianId, petId: r.petId }));
+    } else {
+      const input = toRegisterInput(form);
+      send = () => registerGuardian(input, options);
+    }
     setSaving(true);
     setSaveError(null);
     try {
-      const options = { idempotencyKey: idempotencyKey.current };
-      const petId =
-        mode.kind === "existing"
-          ? (await addPetToGuardian(mode.guardianId, toPetInput(form), options)).petId
-          : (await registerGuardian(toRegisterInput(form), options)).petId;
+      const { petId } = await send();
       idempotencyKey.current = null;
-      lostPhones.current.clear();
+      lostSends.current = [];
       setSaved(true);
       // 저장 → 새 아이 S-07 (SCR-S08-07). 토스트 · 저장 뒤 문구는 S-07에서 띄운다 (RegisteredNotice)
       router.push(`/pets/${petId}?registered=1`);
     } catch (error) {
       if (error instanceof ApiError && error.code === "IDEMPOTENCY_BODY_CHANGED") {
-        // 처음 등록이 이미 끝났다 (응답만 잃음). 다시 보내지 않고, 저장된 보호자 상세를 새로 불러와 보인 뒤 알린다
-        // (API 설계 1-2 409). 새 보호자는 응답을 잃었을 때 보낸 번호로 찾아 가장 최근 보호자로 간다. 못 찾으면 이 화면에 문구만 둔다
-        setSaved(true);
-        setServerErrors({});
-        const phones = lostPhones.current.size > 0 ? [...lostPhones.current] : [sentPhone];
-        const guardianId =
-          mode.kind === "existing"
-            ? mode.guardianId
-            : await Promise.all(phones.map((p) => checkPhone(p)))
-                .then((rs) => Math.max(...rs.flatMap((r) => r.guardians.map((g) => g.guardianId))))
-                .catch(() => -Infinity);
-        if (Number.isFinite(guardianId)) {
-          router.push(`/guardians/${guardianId}?resaved=1`);
+        // 처음 등록이 이미 끝났다 (응답만 잃음). 고친 입력은 보내지 않고, 응답을 잃은 요청을 같은 키로 다시 보내 서버가 기억한
+        // 결과를 받아 그 보호자 상세를 새로 불러와 보인 뒤 알린다 (API 설계 1-2 409)
+        let first: Saved | null = null;
+        for (const resend of lostSends.current) {
+          first = await resend().catch(() => null);
+          if (first) break;
+        }
+        if (first) {
+          setSaved(true);
+          setServerErrors({});
+          router.push(`/guardians/${first.guardianId}?resaved=1`);
           return;
         }
-        setSaveError(error.message);
+        // 처음 결과를 받지 못했다 (다시 끊김 등). 저장 실패로 두고 [다시 시도]를 남긴다: 같은 키라 다시 409 → 다시 받아 본다
+        setSaveError(SAVE_FAILED_MESSAGE);
         return;
       }
-      if (isTransient(error)) lostPhones.current.add(sentPhone);
+      if (isTransient(error)) lostSends.current.push(send);
       if (error instanceof ApiError) {
         const next: Partial<Record<RequiredField, string>> = {};
         for (const f of error.fields) {
