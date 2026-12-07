@@ -31,6 +31,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.dadayiksun.crm.common.error.ApiException;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.service.ContactFollowUpService;
 import com.dadayiksun.crm.customer.domain.Chosung;
@@ -119,20 +120,32 @@ public class DummyDataLoader implements ApplicationRunner {
         // 영업시간 밖 · 겹침 같은 규칙 위반은 삼키지 않고 그대로 던져 적재를 실패시킨다 (#683)
         int booked = 0;
         int skipped = 0;
-        LocalDateTime now = clock.now();
         for (Ahead a : r.ahead()) {
-            if (!LocalDateTime.of(a.draft().reservedOn(), a.draft().startTime()).isAfter(now)) {
+            if (isPast(a.draft())) {
                 skipped++;
                 continue;
             }
-            reservations.create(a.draft(), a.contactLogId(), a.staffId());
-            booked++;
+            try {
+                reservations.create(a.draft(), a.contactLogId(), a.staffId());
+                booked++;
+            } catch (ApiException e) {
+                // 위 검사와 create 사이에 시작 시각이 지난 같은 날 예약만 뺀다. 그 밖의 규칙 위반은 그대로 던진다
+                if (!isPast(a.draft())) {
+                    throw e;
+                }
+                skipped++;
+            }
         }
         log.info("더미 데이터를 넣었습니다: 직원 {}, 보호자 {}, 반려견 {}, 접종 {}, 미용 {}, 예정 일정 {}, 누락 판정 {}, 연락 {}"
                         + " (붙일 예정 일정이 없어 뺀 연락: 등록 전 {}, 열린 예정 없음 {}), 지난 예약 {}, 앞날 예약 {}"
                         + " (지난 시각이라 뺀 앞날 예약 {})",
                 r.staff(), r.guardians(), r.pets(), r.vaccinations(), r.groomings(), r.schedules(), r.missed(),
                 r.contacts(), r.contactsBeforeRegistration(), r.contactsWithoutSchedule(), r.reservationsPast(), booked, skipped);
+    }
+
+    /** 시작 시각이 지금 이전이면 true. 호출할 때마다 지금 시각을 읽는다 */
+    private boolean isPast(ReservationCommands.Draft d) {
+        return !LocalDateTime.of(d.reservedOn(), d.startTime()).isAfter(clock.now());
     }
 
     record Result(int staff, int guardians, int pets, int vaccinations, int groomings, int schedules, int missed,
