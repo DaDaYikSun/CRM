@@ -40,6 +40,18 @@ public final class ContactFakes {
             return noShowSchedules;
         }
 
+        /** 취소 리스너가 찾을 '예약함' 열린 주기 id (#634) */
+        public final List<Long> bookedSchedules = new ArrayList<>();
+        public final List<Long> askedCanceledTypes = new ArrayList<>();
+
+        @Override
+        public List<Long> bookedOpenScheduleIdsOf(long petId, com.dadayiksun.crm.visit.domain.ServiceType serviceType,
+                Collection<Long> vaccineTypeIds) {
+            askedCanceledTypes.clear();
+            askedCanceledTypes.addAll(vaccineTypeIds);
+            return bookedSchedules;
+        }
+
         public ContactPanelResponse.Guardian guardian;
         public final List<PanelItem> panelItems = new ArrayList<>();
         public ContactPanelResponse.TodayContact todayContact;
