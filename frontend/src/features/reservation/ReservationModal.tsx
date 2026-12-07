@@ -97,9 +97,11 @@ export function ReservationModal({
   const [noShowCount, setNoShowCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 저장 키는 만들기가 성공할 때까지 그대로 쓴다 (K15). 응답을 못 받은 뒤 고쳐 다시 저장하면 서버가 409 IDEMPOTENCY_BODY_CHANGED를
-  // 준다: 처음 예약이 이미 잡혔으니 닫고 시간표를 새로 불러와 보여 준다 (#475, PR #465 · #466 CodeRabbit 리뷰)
-  const saveKey = useRef<string | null>(null);
+  // 저장 키는 버튼마다 하나, 성공할 때까지 그대로 쓴다 (K15). 응답만 잃은 뒤 같은 버튼을 다시 누르면 서버가 처음 응답을 돌려줘
+  // 성공으로 닫힌다 (취소 · 노쇼를 다시 눌러 '이미 처리된 예약'이 뜨지 않게, #635). 고쳐 다시 저장하면 서버가 409
+  // IDEMPOTENCY_BODY_CHANGED를 준다: 처음 저장이 이미 됐으니 닫고 시간표를 새로 불러와 보여 준다 (#475, PR #465 · #466 CodeRabbit 리뷰)
+  const keys = useRef<Partial<Record<"save" | "cancel" | "noShow", string>>>({});
+  const keyOf = (action: "save" | "cancel" | "noShow") => (keys.current[action] ??= newIdempotencyKey());
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -187,12 +189,11 @@ export function ReservationModal({
       vaccineTypeIds: value.serviceType === "VACCINE" ? value.vaccineTypeIds : [],
       memo: value.memo.trim() || null,
     };
+    const key = keyOf("save");
     if (mode.kind === "view") {
-      void run(() => updateReservation(mode.line.reservationId, input));
+      void run(() => updateReservation(mode.line.reservationId, input, key));
       return;
     }
-    saveKey.current ??= newIdempotencyKey();
-    const key = saveKey.current;
     void run(() => createReservation(input, key));
   }
 
@@ -248,12 +249,12 @@ export function ReservationModal({
               {canWrite && line.status === "BOOKED" && (
                 <>
                   <Button variant="secondary" size="sm" disabled={busy} onClick={() => setEditing(true)}>고치기</Button>
-                  <Button variant="secondary" size="sm" loading={busy} onClick={() => void run(() => cancelReservation(line.reservationId))}>
+                  <Button variant="secondary" size="sm" loading={busy} onClick={() => void run(() => cancelReservation(line.reservationId, keyOf("cancel")))}>
                     예약 취소
                   </Button>
                   {/* 시작 + 30분이 지나 '확인 필요'일 때만 노쇼 (서버도 그 전에는 400, POL-RSV-010, PR #461 리뷰) */}
                   {needsNoShowCheck(line, today, nowHhmm) && (
-                    <Button variant="danger" size="sm" loading={busy} onClick={() => void run(() => markNoShow(line.reservationId))}>
+                    <Button variant="danger" size="sm" loading={busy} onClick={() => void run(() => markNoShow(line.reservationId, keyOf("noShow")))}>
                       노쇼
                     </Button>
                   )}
