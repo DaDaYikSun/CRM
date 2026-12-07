@@ -1,5 +1,4 @@
 // 통합 검색 API (C7, API 설계 3-4). 공통 호출 함수만 쓴다.
-import type { PageData } from "@/types/common";
 import { api } from "./client";
 
 export interface SearchItem {
@@ -17,8 +16,4 @@ export interface SearchItem {
 
 export function searchPreview(q: string): Promise<SearchItem[]> {
   return api.get<SearchItem[]>(`/api/search/preview?q=${encodeURIComponent(q)}`);
-}
-
-export function searchPets(q: string, page: number): Promise<PageData<SearchItem>> {
-  return api.get<PageData<SearchItem>>(`/api/search?q=${encodeURIComponent(q)}&page=${page}`);
 }

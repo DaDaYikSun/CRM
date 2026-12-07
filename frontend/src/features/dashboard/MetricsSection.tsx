@@ -122,10 +122,20 @@ export function MetricsSection() {
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   // 추이 · 분포는 큰 카드와 가운데 카드가 같이 쓴다. 한 번만 부른다 (#185 API)
-  const trends = useQueryWithRetry(() => getTrends(period.from, period.to), [period.from, period.to]);
+  // 기간을 바꾼 직후 응답 전에는 이전 기간 숫자를 보이지 않는다: 결과에 기간 키를 붙여 다르면 없는 것으로 본다 (#636)
+  const periodKey = `${period.from}|${period.to}`;
+  const trends = useQueryWithRetry(
+    () => getTrends(period.from, period.to).then((result) => ({ key: periodKey, result })),
+    [period.from, period.to],
+  );
+  const trendData = trends.data?.key === periodKey ? trends.data.result : null;
 
   // 예약 지표 (#438): 같은 기간으로 센다
-  const reservation = useQueryWithRetry(() => getReservationMetrics(period.from, period.to), [period.from, period.to]);
+  const reservation = useQueryWithRetry(
+    () => getReservationMetrics(period.from, period.to).then((result) => ({ key: periodKey, result })),
+    [period.from, period.to],
+  );
+  const reservationData = reservation.data?.key === periodKey ? reservation.data.result : null;
 
   useEffect(() => {
     let stale = false;
@@ -168,7 +178,7 @@ export function MetricsSection() {
 
   /** 추이 · 분포 칸의 불러오는 중 · 실패 · 빈 상태. 그릴 수 있으면 null (지표 카드보다 늦게 올 수 있어 따로 둔다, PR #257 리뷰) */
   function trendState(): ReactNode {
-    if (trends.failure && !trends.data) {
+    if (trends.failure && !trendData) {
       return (
         <ErrorState
           message={trends.failure.message}
@@ -177,14 +187,14 @@ export function MetricsSection() {
         />
       );
     }
-    if (!trends.data) {
+    if (!trendData) {
       return (
         <p className={styles.status} role="status">
           {LOADING}
         </p>
       );
     }
-    if (!hasTrendData(trends.data.weeks, trends.data.distribution)) return <p className={styles.empty}>{METRICS_COPY.empty}</p>;
+    if (!hasTrendData(trendData.weeks, trendData.distribution)) return <p className={styles.empty}>{METRICS_COPY.empty}</p>;
     return null;
   }
   const trendFallback = trendState();
@@ -240,7 +250,7 @@ export function MetricsSection() {
 
       {/* 큰 카드: 위 추이, 아래 지표 4칸 */}
       <Card id="trend-heading" title="재방문율 추이" area={styles.areaMain} busy={trends.loading || metrics === null}>
-        {trendFallback ?? (trends.data && <TrendChart data={trends.data} />)}
+        {trendFallback ?? (trendData && <TrendChart data={trendData} />)}
         <div className={styles.metricRow}>
           {error ? (
             <ErrorState message={error.message} onRetry={retryMetrics} />
@@ -277,7 +287,7 @@ export function MetricsSection() {
       </Card>
 
       <Card id="distribution-heading" title="예정일 대비 실제 방문 분포" area={styles.areaDistribution} busy={trends.loading}>
-        {trendFallback ?? (trends.data && <DistributionBars data={trends.data} />)}
+        {trendFallback ?? (trendData && <DistributionBars data={trendData} />)}
       </Card>
 
       {/* 지표를 불러오는 중에도 두 카드 자리를 남겨 가운데 세 카드 크기를 맞춘다 (#541).
@@ -308,13 +318,13 @@ export function MetricsSection() {
       </Card>
 
       <Card id="reservation-heading" title="예약 지표" area={styles.areaReservation} busy={reservation.loading}>
-        {reservation.failure && !reservation.data ? (
+        {reservation.failure && !reservationData ? (
           <ErrorState
             message={reservation.failure.message}
             onRetry={reservation.failure.retry ? reservation.retry : undefined}
             retrying={reservation.loading}
           />
-        ) : !reservation.data || reservation.loading ? (
+        ) : !reservationData || reservation.loading ? (
           // 기간을 바꾸면 훅이 옛 기간 값을 들고 있으므로, 다시 읽는 동안은 숫자 대신 스켈레톤 (PR #529 리뷰)
           <>
             <div className={styles.metricGrid}>
@@ -330,7 +340,7 @@ export function MetricsSection() {
           </>
         ) : (
           <div className={styles.metricGrid}>
-            {reservationCells(reservation.data).map((c) => (
+            {reservationCells(reservationData).map((c) => (
               <div key={c.label} className={styles.metricCell}>
                 <span className={styles.metricLabel}>{c.label}</span>
                 <strong className={styles.metricValue}>{c.value ?? "-"}</strong>
