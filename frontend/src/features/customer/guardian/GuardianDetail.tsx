@@ -79,6 +79,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   // 폼 하나에 저장 키 하나 (K15). 성공하면 지운다
   const saveKey = useRef<string | null>(null);
   const saveBody = useRef<string | null>(null);
+  const sentFields = useRef<(keyof GuardianFormState)[]>([]); // 앞선 저장 요청에 담은 칸 (응답을 잃은 뒤 재시도 병합용)
   const revertKey = useRef<string | null>(null);
 
   // 저장 · 되돌리기 뒤에도 부른다. 시작할 때 이전 오류를 비워 [다시 시도]로 돌아올 수 있게 한다 (#636)
@@ -114,6 +115,7 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
   const g = detail.guardian;
 
   function startEdit() {
+    sentFields.current = [];
     setEditBase(toForm(detail!));
     setForm(toForm(detail!));
     setShowErrors(false);
@@ -141,9 +143,10 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
         return;
       }
     }
-    const patch = buildGuardianPatch(toForm(base), applyEdits(toForm(base), editBase ?? toForm(base), form));
+    const patch = buildGuardianPatch(toForm(base), applyEdits(toForm(base), editBase ?? toForm(base), form, sentFields.current));
     if (!patch) {
       saveKey.current = null;
+      sentFields.current = [];
       setSaving(false);
       setEditing(false);
       return;
@@ -154,11 +157,13 @@ export function GuardianDetail({ guardianId }: { guardianId: number }) {
       saveKey.current = newIdempotencyKey();
       saveBody.current = body;
     }
+    sentFields.current = Object.keys(patch) as (keyof GuardianFormState)[];
     try {
       const updated = await updateGuardian(guardianId, patch, { idempotencyKey: saveKey.current });
       loadSeq.current++; // 저장 전에 시작한 조회 응답은 이제 반영하지 않는다
       setDetail(updated);
       saveKey.current = null;
+      sentFields.current = [];
       setEditing(false);
       setToast(GUARDIAN_SAVED_TOAST);
     } catch (e) {

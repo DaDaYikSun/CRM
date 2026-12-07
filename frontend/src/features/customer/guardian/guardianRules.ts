@@ -56,17 +56,25 @@ export interface GuardianFormState {
 /**
  * 수정을 연 뒤 서버 값(current)이 바뀌었을 수 있다. 사용자가 고친 칸(original과 다른 칸)만 form 값을 쓰고,
  * 건드리지 않은 칸은 최신 서버 값을 그대로 둬 옛 값이 되돌아 저장되지 않게 한다. 같은 칸을 둘 다 고쳤으면 사용자 값이 이긴다.
+ * sent: 앞선 저장 요청에 담아 보낸 칸. 응답을 잃은 뒤 그 칸을 원래 값으로 되돌려 입력해도 고친 칸으로 본다.
+ * 연락 선호 시간 메모는 CONTACT_TIME 태그가 있어야 저장되니, 사용자가 메모를 고쳤는데 그 사이 태그가 지워졌으면 태그를 다시 켠다.
  */
 export function applyEdits(
   current: GuardianFormState,
   original: GuardianFormState,
   form: GuardianFormState,
+  sent: readonly (keyof GuardianFormState)[] = [],
 ): GuardianFormState {
   const merged = { ...current } as Record<keyof GuardianFormState, unknown>;
-  for (const key of Object.keys(form) as (keyof GuardianFormState)[]) {
-    if (JSON.stringify(form[key]) !== JSON.stringify(original[key])) merged[key] = form[key];
+  const edited = (Object.keys(form) as (keyof GuardianFormState)[]).filter(
+    (key) => sent.includes(key) || JSON.stringify(form[key]) !== JSON.stringify(original[key]),
+  );
+  for (const key of edited) merged[key] = form[key];
+  const result = merged as unknown as GuardianFormState;
+  if (edited.includes("contactTimeNote") && form.tags.includes("CONTACT_TIME") && !result.tags.includes("CONTACT_TIME")) {
+    result.tags = toggleTag(result.tags, "CONTACT_TIME");
   }
-  return merged as unknown as GuardianFormState;
+  return result;
 }
 
 /** 저장된 값과 다른 칸만 담는다. 바뀐 것이 없으면 null (저장 요청을 보내지 않는다) */
