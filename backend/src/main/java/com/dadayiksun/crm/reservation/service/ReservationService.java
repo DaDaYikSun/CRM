@@ -222,7 +222,7 @@ public class ReservationService implements ReservationCommands {
         events.publishEvent(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), types,
                 today, stillBooked, rebooked));
         boolean requeues = cur.serviceType() == ServiceType.GROOMING ? !stillBooked : rebooked.size() < types.size();
-        return requeues ? today.plusDays(1) : null;
+        return requeues ? today.plusDays(ReservationRules.NO_SHOW_NEXT_CONTACT_DAYS) : null;
     }
 
     /** 예약표 (취소 · 노쇼 포함, 날짜 · 시작 순). from ~ to는 7일까지 */

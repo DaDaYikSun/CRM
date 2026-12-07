@@ -14,7 +14,8 @@ import java.util.Optional;
  * <ul>
  *   <li>기준 안 = 방문일 ≤ 예정일 + 기준 (그날까지는 제때 온 것)</li>
  *   <li>판정: 진행 중이고 판정이 없고 예정일 + 기준 &lt; 오늘이면 누락. 저장값은 원래 판정일
- *       = 예정일 + 기준 + 1 (판정 작업을 늦게 다시 돌려도 같은 값)</li>
+ *       = 예정일 + 기준 + 1 (판정 작업을 늦게 다시 돌려도 같은 값). 매일 판정은
+ *       `JdbcScheduleRepository.markMissed` SQL 한 곳에서 한다 (#638)</li>
  *   <li>방문으로 완료할 때: 기준 안이면 판정을 지운다(T16, 늦게 입력한 기준 안 방문 포함).
  *       기준 밖이면 있던 판정을 두고, 없으면 원래 판정일로 채운다(완료한 날을 넣지 않는다)</li>
  * </ul>
@@ -41,20 +42,6 @@ public final class MissJudgement {
             throw new IllegalArgumentException("방문일이 비어 있다");
         }
         return !visitDate.isAfter(onTimeDeadline(dueDate, thresholdDays));
-    }
-
-    /**
-     * 매일 판정 작업이 진행 중(OPEN)이고 아직 판정이 없는 주기에 쓴다.
-     * 누락이면 저장할 원래 판정일, 아니면 비어 있다.
-     */
-    public static Optional<LocalDate> judge(LocalDate dueDate, int thresholdDays, LocalDate today) {
-        if (today == null) {
-            throw new IllegalArgumentException("오늘 날짜가 비어 있다");
-        }
-        if (onTimeDeadline(dueDate, thresholdDays).isBefore(today)) {
-            return Optional.of(originalJudgeDate(dueDate, thresholdDays));
-        }
-        return Optional.empty();
     }
 
     /**
