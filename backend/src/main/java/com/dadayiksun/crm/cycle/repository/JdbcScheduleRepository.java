@@ -55,6 +55,13 @@ public class JdbcScheduleRepository implements ScheduleRepository {
     }
 
     @Override
+    public List<Schedule> findOpenOfActivePets() {
+        return jdbc.query("SELECT " + COLUMNS + " FROM schedule WHERE status = 'OPEN'"
+                + " AND pet_id IN (SELECT pet_id FROM pet WHERE status = 'ACTIVE') ORDER BY pet_id, due_date",
+                (rs, i) -> map(rs));
+    }
+
+    @Override
     public List<Schedule> findByPet(long petId) {
         return jdbc.query("SELECT " + COLUMNS + " FROM schedule WHERE pet_id = ? ORDER BY due_date, schedule_id",
                 (rs, i) -> map(rs), petId);

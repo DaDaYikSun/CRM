@@ -21,6 +21,9 @@ public interface ScheduleRepository {
 
     List<Schedule> findOpenByPet(long petId);
 
+    /** 규칙 다시 계산용: 쓰는(ACTIVE) 아이 모두의 진행 중(OPEN) 행 (#616 한 번에 읽기) */
+    List<Schedule> findOpenOfActivePets();
+
     /** 아이의 모든 주기, 예정일 순 */
     List<Schedule> findByPet(long petId);
 
