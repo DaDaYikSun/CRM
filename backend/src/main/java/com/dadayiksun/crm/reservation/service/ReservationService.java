@@ -251,7 +251,7 @@ public class ReservationService implements ReservationCommands {
         StillBooked still = stillBooked(cur, today);
         publishLocked(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), still.types(),
                 today, still.grooming(), still.vaccineTypes()));
-        return still.leavesAny(cur.serviceType()) ? today.plusDays(1) : null;
+        return still.leavesAny(cur.serviceType()) ? today.plusDays(ReservationRules.NO_SHOW_NEXT_CONTACT_DAYS) : null;
     }
 
     /** 예약표 (취소 · 노쇼 포함, 날짜 · 시작 순). from ~ to는 7일까지 */
