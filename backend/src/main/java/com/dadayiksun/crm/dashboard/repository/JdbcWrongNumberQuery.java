@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * {@link WrongNumberQuery}의 MySQL 구현. '번호 오류'는 저장된 {@code guardian.phone_status}만 본다 (DB 설계 5-4).
- * 번호는 뒤 4자리만 읽는다 (NFR-SEC-003).
+ * 번호는 뒤 4자리만 읽는다 (NFR-SEC-003). 활성 아이가 없는 보호자는 수 · 목록에서 뺀다 (POL-END-002, 정책 2-9와 같게, #639).
  */
 @Repository
 public class JdbcWrongNumberQuery implements WrongNumberQuery {
@@ -25,7 +25,11 @@ public class JdbcWrongNumberQuery implements WrongNumberQuery {
 
     @Override
     public long count() {
-        Long n = jdbc.queryForObject("SELECT COUNT(*) FROM guardian WHERE phone_status = 'WRONG'", Map.of(), Long.class);
+        Long n = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM guardian g
+                 WHERE g.phone_status = 'WRONG'
+                   AND EXISTS (SELECT 1 FROM pet WHERE guardian_id = g.guardian_id AND status = 'ACTIVE')
+                """, Map.of(), Long.class);
         return n == null ? 0 : n;
     }
 
@@ -42,6 +46,7 @@ public class JdbcWrongNumberQuery implements WrongNumberQuery {
                          ORDER BY c.contacted_at DESC, c.contact_log_id DESC LIMIT 1)
                   LEFT JOIN staff s ON s.staff_id = w.created_by
                  WHERE g.phone_status = 'WRONG'
+                   AND EXISTS (SELECT 1 FROM pet WHERE guardian_id = g.guardian_id AND status = 'ACTIVE')
                  ORDER BY w.contacted_at IS NULL, w.contacted_at DESC, g.guardian_id
                  LIMIT :limit OFFSET :offset
                 """, Map.of("limit", limit, "offset", offset), (rs, i) -> {

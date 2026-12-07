@@ -21,6 +21,7 @@ frontend/
 │  │  ├─ (main)/                   로그인 뒤 공통 레이아웃 (사이드바 + 상단 바)
 │  │  │  ├─ dashboard/             S-02 대시보드
 │  │  │  ├─ targets/               S-03 연락 대상 + S-04 연락 패널
+│  │  │  ├─ search/                S-05 통합 검색
 │  │  │  ├─ guardians/[id]/        S-06 보호자 상세
 │  │  │  ├─ pets/[id]/             S-07 아이 상세 (+ S-09 방문 기록 모달)
 │  │  │  ├─ register/              S-08 보호자·아이 등록
