@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 import org.hibernate.annotations.DynamicUpdate;
 import org.junit.jupiter.api.Test;
@@ -24,9 +25,9 @@ class PetColumnOwnerGuardTest {
 
     @Test
     void Pet_엔티티는_cycle이_쓰는_미용_주기_칸을_매핑하지_않는다() {
-        assertThat(Arrays.stream(Pet.class.getDeclaredFields()).map(PetColumnOwnerGuardTest::mappedName))
+        assertThat(Arrays.stream(Pet.class.getDeclaredFields()).flatMap(PetColumnOwnerGuardTest::names))
                 .as("미용 주기 칸은 cycle이 JDBC로 쓴다. Pet에 매핑하면 프로필 저장이 그 값을 덮는다 (K17, #646)")
-                .noneMatch(name -> name.contains("groominterval") || name.contains("groom_interval"));
+                .noneMatch(name -> name.contains("groominterval"));
     }
 
     @Test
@@ -36,10 +37,10 @@ class PetColumnOwnerGuardTest {
                 .isTrue();
     }
 
-    /** 칸 이름: @Column(name)이 있으면 그것, 없으면 필드 이름 (소문자) */
-    private static String mappedName(Field field) {
+    /** 필드 이름과 @Column(name)을 둘 다, 글자 · 숫자만 남겨 소문자로: 명명 전략이 점 · 대문자를 밑줄로 바꿔도 잡는다 (PR #650 리뷰) */
+    private static Stream<String> names(Field field) {
         Column column = field.getAnnotation(Column.class);
-        String name = column != null && !column.name().isEmpty() ? column.name() : field.getName();
-        return name.toLowerCase(Locale.ROOT);
+        return Stream.of(field.getName(), column == null ? "" : column.name())
+                .map(n -> n.replaceAll("[^A-Za-z0-9]", "").toLowerCase(Locale.ROOT));
     }
 }
