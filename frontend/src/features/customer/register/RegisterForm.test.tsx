@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/client";
 import { checkPhone, fetchBreeds, fetchCoatTypes, registerGuardian } from "@/lib/api/customer";
 import { RegisterForm } from "./RegisterForm";
 
@@ -47,4 +48,35 @@ it("S-08 등록 저장이 성공하면 새 아이 상세로 가고 [저장]이 �
   await waitFor(() => expect(push).toHaveBeenCalledWith("/pets/7?registered=1"));
   expect(saveButton).toHaveProperty("disabled", true);
   expect(registerGuardian).toHaveBeenCalledTimes(1);
+});
+
+it("S-08 응답을 잃은 뒤 고쳐 다시 저장해도 같은 키로 보내고, 이미 저장됐으면(409) 다시 보내지 않는다 (#635)", async () => {
+  vi.mocked(fetchBreeds).mockResolvedValue([]);
+  vi.mocked(fetchCoatTypes).mockResolvedValue([]);
+  vi.mocked(checkPhone).mockResolvedValue({ exists: false, guardians: [] });
+  const changed = "이미 저장된 내용이 있어 화면을 새로 불러왔습니다. 고칠 것이 있으면 저장된 기록에서 고쳐 주세요.";
+  vi.mocked(registerGuardian)
+    .mockRejectedValueOnce(new TypeError("Failed to fetch")) // 서버는 저장했는데 응답이 끊김
+    .mockRejectedValueOnce(new ApiError(409, "IDEMPOTENCY_BODY_CHANGED", changed));
+  const user = userEvent.setup();
+  render(
+    <RegisterForm
+      initial={{ phone: "010-0000-0000", guardianName: "김보호", petName: "초코", birthDate: "2024-01-01", breedId: "1", coatTypeId: "1" }}
+    />,
+  );
+
+  await user.click(screen.getByRole("button", { name: "저장" }));
+  await screen.findByRole("button", { name: "다시 시도" });
+  const petName = screen.getByLabelText(/아이 이름/);
+  await user.clear(petName);
+  await user.type(petName, "초코칩");
+  await user.click(screen.getByRole("button", { name: "저장" }));
+
+  await screen.findByText(changed);
+  const keys = vi.mocked(registerGuardian).mock.calls.map((c) => c[1]?.idempotencyKey);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+  expect(screen.getByRole("button", { name: "저장" })).toHaveProperty("disabled", true);
+  expect(push).not.toHaveBeenCalled();
 });

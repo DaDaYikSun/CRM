@@ -74,9 +74,9 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  // 폼 하나에 저장 키 하나. 저장이 끝날 때까지 같은 키, 성공하면 다음 저장에 새 키 (K15, frontend/README.md)
+  // 폼 하나에 저장 키 하나. 저장이 성공할 때까지 입력을 고쳐도 같은 키 (K15, frontend/README.md). 응답만 잃은 뒤 고쳐 다시 보내면
+  // 서버가 409 IDEMPOTENCY_BODY_CHANGED로 막아 두 번 등록되지 않는다 (#475, #635). 입력 오류(4xx)는 서버가 기억하지 않아 같은 키로 다시 보내도 된다
   const idempotencyKey = useRef<string | null>(null);
-  const sentBody = useRef<string | null>(null);
 
   useEffect(() => {
     Promise.all([fetchBreeds(), fetchCoatTypes()])
@@ -147,12 +147,7 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
   async function save() {
     // 저장이 끝나 이동 중이면 다시 보내지 않는다 (키를 비워 새 등록이 되므로, K15)
     if (!canSave(form, mode) || saving || saved) return;
-    // 응답 없이 끊긴 뒤 본문을 고쳐 다시 저장하면 같은 키로 처음 응답이 돌아오므로, 본문이 바뀌면 키를 새로 만든다
-    const body = JSON.stringify([mode, toRegisterInput(form)]);
-    if (idempotencyKey.current === null || sentBody.current !== body) {
-      idempotencyKey.current = newIdempotencyKey();
-      sentBody.current = body;
-    }
+    idempotencyKey.current ??= newIdempotencyKey();
     setSaving(true);
     setSaveError(null);
     try {
@@ -166,6 +161,13 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
       // 저장 → 새 아이 S-07 (SCR-S08-07). 토스트 · 저장 뒤 문구는 S-07에서 띄운다 (RegisteredNotice)
       router.push(`/pets/${petId}?registered=1`);
     } catch (error) {
+      if (error instanceof ApiError && error.code === "IDEMPOTENCY_BODY_CHANGED") {
+        // 처음 등록이 이미 끝났다 (응답만 잃음). 다시 보내지 않고 정책 4-2 문구로 알린다
+        setSaved(true);
+        setServerErrors({});
+        setSaveError(error.message);
+        return;
+      }
       if (error instanceof ApiError) {
         const next: Partial<Record<RequiredField, string>> = {};
         for (const f of error.fields) {
@@ -409,9 +411,12 @@ export function RegisterForm({ initial }: { initial?: Partial<RegisterFormState>
           <Notice
             tone="danger"
             actions={
-              <Button size="sm" variant="danger" onClick={() => void save()} disabled={!canSave(form, mode)}>
-                다시 시도
-              </Button>
+              // 이미 등록됨(409 IDEMPOTENCY_BODY_CHANGED)이면 다시 보내지 않는다: 정책 4-2 문구만 보인다 (#635)
+              saved ? undefined : (
+                <Button size="sm" variant="danger" onClick={() => void save()} disabled={!canSave(form, mode)}>
+                  다시 시도
+                </Button>
+              )
             }
           >
             {saveError}

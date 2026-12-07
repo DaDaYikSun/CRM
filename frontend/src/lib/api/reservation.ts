@@ -100,12 +100,12 @@ export function createReservation(input: ReservationInput, idempotencyKey: strin
   return api.post("/api/reservations", input, { idempotencyKey });
 }
 
-export function updateReservation(id: number, input: ReservationInput): Promise<{ reservationId: number; endTime: string }> {
-  return api.patch(`/api/reservations/${id}`, input);
+export function updateReservation(id: number, input: ReservationInput, idempotencyKey: string): Promise<{ reservationId: number; endTime: string }> {
+  return api.patch(`/api/reservations/${id}`, input, { idempotencyKey });
 }
 
-export function cancelReservation(id: number): Promise<{ status: ReservationStatus }> {
-  return api.post(`/api/reservations/${id}/cancel`);
+export function cancelReservation(id: number, idempotencyKey: string): Promise<{ status: ReservationStatus }> {
+  return api.post(`/api/reservations/${id}/cancel`, undefined, { idempotencyKey });
 }
 
 /** 노쇼 표시 → 다음 날 연락 대상 (POL-RSV-010, #436) */
@@ -114,8 +114,8 @@ export function getGuardianNoShowCount(guardianId: number): Promise<{ count: num
   return api.get<{ count: number }>(`/api/reservations/no-show-count?guardianId=${guardianId}`);
 }
 
-export function markNoShow(id: number): Promise<{ status: ReservationStatus; nextContactDate: string }> {
-  return api.post(`/api/reservations/${id}/no-show`);
+export function markNoShow(id: number, idempotencyKey: string): Promise<{ status: ReservationStatus; nextContactDate: string }> {
+  return api.post(`/api/reservations/${id}/no-show`, undefined, { idempotencyKey });
 }
 
 // ---------------------------------------------------------------- B-03 예약 설정 (#439, FR-RSV-008)
