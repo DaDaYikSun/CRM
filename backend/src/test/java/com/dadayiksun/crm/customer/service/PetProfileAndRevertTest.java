@@ -56,6 +56,7 @@ class PetProfileAndRevertTest {
     private PetProfileService profile;
     private RainbowRevertService revert;
     private Map<Long, Pet> pets;
+    private JdbcTemplate jdbc;
 
     @BeforeEach
     void setUp() {
@@ -64,7 +65,7 @@ class PetProfileAndRevertTest {
         log = mock(ChangeLogWriter.class);
         events = new ArrayList<>();
         KstClock clock = new KstClock(Clock.fixed(Instant.parse("2026-11-26T01:00:00Z"), ZoneOffset.UTC));
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForObject(any(String.class), eq(String.class), anyLong())).thenReturn("이름");
         profile = new PetProfileService(repo, options, jdbc, clock, events::add);
         revert = new RainbowRevertService(repo, log, clock, events::add);
@@ -111,6 +112,24 @@ class PetProfileAndRevertTest {
 
         profile.update(1L, new PetProfilePatch(null, TODAY, null, null, null, null, null));
         assertThat(p.getBirthDate()).isEqualTo(TODAY);
+    }
+
+    @Test
+    void 첫_방문일보다_늦은_생년월일은_생년월일_칸_400이고_아무것도_바뀌지_않는다() {
+        Pet p = pet(1, false, null, null);
+        when(jdbc.queryForObject(anyString(), eq(LocalDate.class), eq(1L))).thenReturn(LocalDate.of(2026, 3, 1));
+
+        assertThatThrownBy(() -> profile.update(1L, new PetProfilePatch("보리", LocalDate.of(2026, 4, 1), null, null, null, null, null)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                    assertThat(e.fields()).extracting(f -> f.field()).containsExactly("birthDate");
+                });
+        assertThat(p.getBirthDate()).isEqualTo(LocalDate.of(2023, 5, 2));
+        assertThat(p.getName()).isEqualTo("아이1");
+        assertThat(events).isEmpty();
+
+        profile.update(1L, new PetProfilePatch(null, LocalDate.of(2026, 3, 1), null, null, null, null, null));
+        assertThat(p.getBirthDate()).isEqualTo(LocalDate.of(2026, 3, 1));
     }
 
     @Test
