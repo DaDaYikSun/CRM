@@ -4,6 +4,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import com.dadayiksun.crm.contact.repository.ContactQuery;
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
 import com.dadayiksun.crm.cycle.service.ScheduleContactUpdater;
 import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
 
@@ -39,11 +41,11 @@ public class ContactNoShowListener {
         // 접종은 다시 잡힌 종류만 빼고 올린다 (종류마다 주기가 따로, PR #461 · #465 · #466 리뷰)
         java.util.List<Long> types = event.vaccineTypeIds().stream()
                 .filter(t -> !event.rebookedVaccineTypeIds().contains(t)).toList();
-        if ("VACCINE".equals(event.serviceType()) && types.isEmpty()) {
+        if (event.serviceType() == ServiceType.VACCINE && types.isEmpty()) {
             return;
         }
         for (Long scheduleId : query.openScheduleIdsOf(event.petId(), event.serviceType(), types)) {
-            schedules.update(scheduleId, "NONE", 0, event.markedOn().plusDays(NEXT_CONTACT_DAYS));
+            schedules.update(scheduleId, ContactState.NONE, 0, event.markedOn().plusDays(NEXT_CONTACT_DAYS));
         }
     }
 }

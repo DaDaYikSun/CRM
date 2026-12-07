@@ -34,7 +34,7 @@ public final class ContactFakes {
         public final List<Long> askedNoShowTypes = new ArrayList<>();
 
         @Override
-        public List<Long> openScheduleIdsOf(long petId, String serviceType, Collection<Long> vaccineTypeIds) {
+        public List<Long> openScheduleIdsOf(long petId, com.dadayiksun.crm.cycle.domain.ServiceType serviceType, Collection<Long> vaccineTypeIds) {
             askedNoShowTypes.clear();
             askedNoShowTypes.addAll(vaccineTypeIds);
             return noShowSchedules;

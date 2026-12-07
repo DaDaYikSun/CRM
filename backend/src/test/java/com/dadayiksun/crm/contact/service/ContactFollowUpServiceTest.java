@@ -1,5 +1,7 @@
 package com.dadayiksun.crm.contact.service;
 
+import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.cycle.domain.ContactState;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -58,7 +60,7 @@ class ContactFollowUpServiceTest {
     private static GroupItem item(long scheduleId, String result, int prevNoAnswer, String prevState,
                                   LocalDate prevNext, String service, String vaccine, LocalDate due, boolean smsAgreed) {
         return new GroupItem(scheduleId, 12, "보리", 7, "01000000000", smsAgreed, result,
-                "NO_ANSWER".equals(result) ? TOMORROW : null, prevNoAnswer, prevState, prevNext, service, vaccine, vaccine != null, due,
+                "NO_ANSWER".equals(result) ? TOMORROW : null, prevNoAnswer, ContactState.valueOf(prevState), prevNext, ServiceType.valueOf(service), vaccine, vaccine != null, due,
                 AT, 3);
     }
 
@@ -68,7 +70,7 @@ class ContactFollowUpServiceTest {
 
         ContactFollowUpService.Outcome out = service.apply("g1");
 
-        verify(schedules).update(101, "NO_ANSWER", 1, TOMORROW);
+        verify(schedules).update(101, ContactState.NO_ANSWER, 1, TOMORROW);
         assertThat(out.closedScheduleIds()).isEmpty();
         assertThat(out.pendingSms()).isNull();
         assertThat(logs.mockSms).isEmpty();
@@ -82,8 +84,8 @@ class ContactFollowUpServiceTest {
 
         ContactFollowUpService.Outcome out = service.apply("g1");
 
-        verify(schedules).update(103, "CLOSED", 2, null);
-        verify(schedules).update(101, "CLOSED", 2, null);
+        verify(schedules).update(103, ContactState.CLOSED, 2, null);
+        verify(schedules).update(101, ContactState.CLOSED, 2, null);
         assertThat(out.closedScheduleIds()).containsExactly(103L, 101L);
         assertThat(logs.mockSms).containsExactly(new MockSmsRow("g1", 7, 12, 101, "VACCINE",
                 "[다다익선 동물병원] 보리의 종합백신 접종 예정일은 11월 20일(지남)입니다. 방문 전 02-0000-0000로 예약해 주세요.",
@@ -110,7 +112,7 @@ class ContactFollowUpServiceTest {
 
         ContactFollowUpService.Outcome out = service.apply("g1");
 
-        verify(schedules).update(101, "NO_ANSWER", 1, TOMORROW);
+        verify(schedules).update(101, ContactState.NO_ANSWER, 1, TOMORROW);
         assertThat(out.closedScheduleIds()).isEmpty();
         assertThat(logs.mockSms).isEmpty();
     }
@@ -122,7 +124,7 @@ class ContactFollowUpServiceTest {
 
         ContactFollowUpService.Outcome out = service.apply("g1");
 
-        verify(schedules).update(101, "CLOSED", 2, null);
+        verify(schedules).update(101, ContactState.CLOSED, 2, null);
         assertThat(out.closedScheduleIds()).isEmpty();
         assertThat(logs.mockSms).isEmpty();
     }
@@ -133,7 +135,7 @@ class ContactFollowUpServiceTest {
 
         ContactFollowUpService.Outcome out = service.apply("g1");
 
-        verify(schedules).update(101, "CLOSED", 2, null);
+        verify(schedules).update(101, ContactState.CLOSED, 2, null);
         assertThat(out.closedScheduleIds()).containsExactly(101L);
         assertThat(out.pendingSms()).isNull();
         assertThat(logs.mockSms).isEmpty();
@@ -154,7 +156,7 @@ class ContactFollowUpServiceTest {
 
         ContactFollowUpService.Outcome out = longService.apply("g1");
 
-        verify(schedules).update(101, "CLOSED", 2, null);
+        verify(schedules).update(101, ContactState.CLOSED, 2, null);
         String body = logs.mockSms.get(0).body();
         assertThat(body.codePointCount(0, body.length())).isEqualTo(1000);
         assertThat(body).startsWith("가".repeat(100) + "보리11월 20일(지남)나");
@@ -169,7 +171,7 @@ class ContactFollowUpServiceTest {
         service.apply("g1");
 
         verify(guardians, times(1)).markWrong(7);
-        verify(schedules).update(101, "WRONG_NUMBER", 0, null);
+        verify(schedules).update(101, ContactState.WRONG_NUMBER, 0, null);
     }
 
     @Test
@@ -178,7 +180,7 @@ class ContactFollowUpServiceTest {
 
         service.apply("g1");
 
-        verify(schedules).update(101, "BOOKED", 0, null);
+        verify(schedules).update(101, ContactState.BOOKED, 0, null);
         verify(guardians, never()).markWrong(anyLong());
     }
 }

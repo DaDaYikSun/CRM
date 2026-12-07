@@ -1,5 +1,7 @@
 package com.dadayiksun.crm.contact.repository;
 
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.cycle.domain.Schedule;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -158,7 +160,7 @@ class ContactRepositoryDbTest extends RealDbTest {
         phoneContact(otherSchedule, "BOOKED", DUE.plusDays(3).atTime(9, 0), desk); // 다른 주기의 더 늦은 결과
 
         assertThat(edits.scheduleState(schedule, tieHigh)).hasValue(
-                new ContactEditRepository.ScheduleState("OPEN", "CLOSED", 2, true));
+                new ContactEditRepository.ScheduleState(Schedule.Status.OPEN, ContactState.CLOSED, 2, true));
         assertThat(edits.scheduleState(schedule, tieLow).orElseThrow().latestResult()).isFalse();
         assertThat(edits.scheduleState(schedule, first).orElseThrow().latestResult()).isFalse();
         assertThat(edits.scheduleState(-1L, first)).isEmpty();

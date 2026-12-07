@@ -19,6 +19,9 @@ import org.springframework.stereotype.Repository;
 import com.dadayiksun.crm.contact.domain.ConversionRule;
 import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
+import com.dadayiksun.crm.customer.domain.PetStatus;
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
 
 /** {@link ContactQuery}의 MySQL 조회. 날짜는 백엔드가 한국 시간으로 정해 넘기고 {@code CURDATE()}는 쓰지 않는다 (DB 설계 1장). */
 @Repository
@@ -158,9 +161,9 @@ public class JdbcContactQuery implements ContactQuery {
                 rs.getLong("pet_id"), rs.getString("pet_name"), rs.getLong("guardian_id"), rs.getString("phone"),
                 rs.getBoolean("sms_agreed"), rs.getString("result"),
                 rs.getDate("next_contact_date") == null ? null : rs.getDate("next_contact_date").toLocalDate(),
-                rs.getInt("no_answer_count"), rs.getString("contact_state"),
+                rs.getInt("no_answer_count"), ContactState.valueOf(rs.getString("contact_state")),
                 rs.getDate("prev_next_contact_date") == null ? null : rs.getDate("prev_next_contact_date").toLocalDate(),
-                rs.getString("service_type"), rs.getString("vaccine_type_name"), rs.getBoolean("is_major"),
+                ServiceType.valueOf(rs.getString("service_type")), rs.getString("vaccine_type_name"), rs.getBoolean("is_major"),
                 rs.getDate("due_date").toLocalDate(), rs.getTimestamp("contacted_at").toLocalDateTime(),
                 rs.getLong("created_by")));
     }
@@ -190,14 +193,14 @@ public class JdbcContactQuery implements ContactQuery {
     }
 
     @Override
-    public List<Long> openScheduleIdsOf(long petId, String serviceType, Collection<Long> vaccineTypeIds) {
-        if ("VACCINE".equals(serviceType) && vaccineTypeIds.isEmpty()) {
+    public List<Long> openScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds) {
+        if (serviceType == ServiceType.VACCINE && vaccineTypeIds.isEmpty()) {
             return List.of();
         }
-        String typeFilter = "VACCINE".equals(serviceType) ? " AND vaccine_type_id IN (:types)" : "";
+        String typeFilter = serviceType == ServiceType.VACCINE ? " AND vaccine_type_id IN (:types)" : "";
         return jdbc.queryForList("SELECT schedule_id FROM schedule WHERE pet_id = :petId AND service_type = :service"
                         + " AND status = 'OPEN'" + typeFilter + " ORDER BY schedule_id",
-                Map.of("petId", petId, "service", serviceType, "types", vaccineTypeIds.isEmpty() ? List.of(-1L) : vaccineTypeIds),
+                Map.of("petId", petId, "service", serviceType.name(), "types", vaccineTypeIds.isEmpty() ? List.of(-1L) : vaccineTypeIds),
                 Long.class);
     }
 
@@ -220,8 +223,8 @@ public class JdbcContactQuery implements ContactQuery {
                   FROM schedule s JOIN pet p ON p.pet_id = s.pet_id
                  WHERE s.schedule_id IN (:ids) AND s.status = 'OPEN'
                 """, Map.of("ids", scheduleIds), (rs, i) -> new OpenSchedule(rs.getLong("schedule_id"),
-                rs.getLong("pet_id"), rs.getLong("guardian_id"), "ACTIVE".equals(rs.getString("pet_status")),
-                rs.getString("service_type"), rs.getObject("vaccine_type_id", Long.class)));
+                rs.getLong("pet_id"), rs.getLong("guardian_id"), PetStatus.valueOf(rs.getString("pet_status")) == PetStatus.ACTIVE,
+                ServiceType.valueOf(rs.getString("service_type")), rs.getObject("vaccine_type_id", Long.class)));
     }
 
     @Override
@@ -245,7 +248,7 @@ public class JdbcContactQuery implements ContactQuery {
                    AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL)
                  ORDER BY p.pet_id, s.due_date, s.schedule_id
                 """, Map.of("id", guardianId, "weekEnd", Date.valueOf(weekEnd)), (rs, i) -> new HouseholdRule.Schedule(rs.getLong("schedule_id"),
-                rs.getLong("pet_id"), "ACTIVE".equals(rs.getString("pet_status")),
+                rs.getLong("pet_id"), PetStatus.valueOf(rs.getString("pet_status")) == PetStatus.ACTIVE,
                 rs.getDate("contact_hold_until") == null ? null : rs.getDate("contact_hold_until").toLocalDate(),
                 rs.getInt("no_answer_count")));
     }
@@ -266,8 +269,8 @@ public class JdbcContactQuery implements ContactQuery {
                  WHERE s.schedule_id IN (:ids) AND s.status = 'OPEN'
                 """, Map.of("ids", scheduleIds), (rs, i) -> new SmsTarget(rs.getLong("schedule_id"),
                 rs.getLong("pet_id"), rs.getString("pet_name"), rs.getLong("guardian_id"), rs.getString("phone"),
-                rs.getBoolean("sms_agreed"), "ACTIVE".equals(rs.getString("pet_status")),
-                rs.getString("service_type"), rs.getString("vaccine_type_name"), rs.getBoolean("is_major"),
+                rs.getBoolean("sms_agreed"), PetStatus.valueOf(rs.getString("pet_status")) == PetStatus.ACTIVE,
+                ServiceType.valueOf(rs.getString("service_type")), rs.getString("vaccine_type_name"), rs.getBoolean("is_major"),
                 rs.getDate("due_date").toLocalDate()));
     }
 }

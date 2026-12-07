@@ -1,5 +1,7 @@
 package com.dadayiksun.crm.contact.service;
 
+import com.dadayiksun.crm.cycle.domain.Schedule;
+import com.dadayiksun.crm.cycle.domain.ContactState;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.contains;
@@ -63,7 +65,7 @@ class ContactEditServiceTest {
                 TODAY, LocalDateTime.of(2026, 11, 24, 23, 59), DESK, false));
         contacts.targets.put(91L, new ContactEditRepository.EditTarget(91, 101, "SMS", null, null, null, null,
                 TODAY_0001, DESK, false));
-        contacts.states.put(101L, new ContactEditRepository.ScheduleState("OPEN", "NO_ANSWER", 1, true));
+        contacts.states.put(101L, new ContactEditRepository.ScheduleState(Schedule.Status.OPEN, ContactState.NO_ANSWER, 1, true));
     }
 
     private static JsonNode body(String json) {
@@ -98,14 +100,14 @@ class ContactEditServiceTest {
         service.edit(88, body("{ \"nextContactDate\": \"2026-11-27\" }"), DESK);
 
         assertThat(contacts.updates.get(88L).get(2)).isEqualTo(LocalDate.of(2026, 11, 27));
-        verify(schedules).update(101L, "NO_ANSWER", 1, LocalDate.of(2026, 11, 27));
+        verify(schedules).update(101L, ContactState.NO_ANSWER, 1, LocalDate.of(2026, 11, 27));
         verify(jdbc).update(contains("'RECORD_EDIT'"), eq("CONTACT_LOG"), eq("88"),
                 eq("{\"nextContactDate\":\"2026-11-26\"}"), eq("{\"nextContactDate\":\"2026-11-27\"}"), eq(DESK));
     }
 
     @Test
     void 그_뒤에_다른_결과를_남긴_주기는_다음_연락일을_옮기지_않는다() {
-        contacts.states.put(101L, new ContactEditRepository.ScheduleState("OPEN", "BOOKED", 0, false));
+        contacts.states.put(101L, new ContactEditRepository.ScheduleState(Schedule.Status.OPEN, ContactState.BOOKED, 0, false));
         service.edit(88, body("{ \"nextContactDate\": \"2026-11-27\" }"), DESK);
 
         assertThat(contacts.updates).containsKey(88L);

@@ -9,6 +9,8 @@ import java.util.Optional;
 import com.dadayiksun.crm.contact.domain.ConversionRule;
 import com.dadayiksun.crm.contact.domain.HouseholdRule;
 import com.dadayiksun.crm.contact.dto.ContactPanelResponse;
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
 
 /**
  * 연락 패널 · 지난 연락 · 저장 검사에 필요한 값을 읽는 조회 전용 쿼리 (K17 ②).
@@ -43,7 +45,7 @@ public interface ContactQuery {
      * 노쇼 → 다음 날 연락 대상 (#436, POL-RSV-010): 그 아이 · 서비스의 열린(OPEN) 주기 id.
      * 접종이면 vaccineTypeIds에 든 종류만 (예약한 종류). 미용이면 vaccineTypeIds는 비어 있다
      */
-    List<Long> openScheduleIdsOf(long petId, String serviceType, Collection<Long> vaccineTypeIds);
+    List<Long> openScheduleIdsOf(long petId, ServiceType serviceType, Collection<Long> vaccineTypeIds);
 
     /**
      * 한 번 저장한 연락 결과 행들과 그 주기 · 아이 · 보호자 값 (후속 처리 C14). 결과가 있는 행만 읽는다: 문자로 남긴 결과는 들어가고, 2일차 자동 문자처럼 결과 없는 모의 발송 행은 빠진다 (#240).
@@ -71,8 +73,8 @@ public interface ContactQuery {
      * @param majorVaccine    주요 접종(vaccine_type.is_major)인지. 2일차 문자 문구 고르기에 쓴다 (#174)
      */
     record GroupItem(long scheduleId, long petId, String petName, long guardianId, String phone, boolean smsAgreed,
-                     String result, LocalDate nextContactDate, int noAnswerCount, String prevContactState,
-                     LocalDate prevNextContactDate, String serviceType,
+                     String result, LocalDate nextContactDate, int noAnswerCount, ContactState prevContactState,
+                     LocalDate prevNextContactDate, ServiceType serviceType,
                      String vaccineTypeName, boolean majorVaccine, LocalDate dueDate, LocalDateTime contactedAt,
                      long createdBy) {
     }
@@ -98,7 +100,7 @@ public interface ContactQuery {
     }
 
     /** serviceType · vaccineTypeId는 '예약함'에서 예약을 잡을 때 쓴다 (#434) */
-    record OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive, String serviceType,
+    record OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive, ServiceType serviceType,
                         Long vaccineTypeId) {
 
         public OpenSchedule(long scheduleId, long petId, long guardianId, boolean petActive) {
@@ -122,7 +124,7 @@ public interface ContactQuery {
      * majorVaccine은 주요 접종(vaccine_type.is_major)인지
      */
     record SmsTarget(long scheduleId, long petId, String petName, long guardianId, String phone, boolean smsAgreed,
-                     boolean petActive, String serviceType, String vaccineTypeName, boolean majorVaccine,
+                     boolean petActive, ServiceType serviceType, String vaccineTypeName, boolean majorVaccine,
                      LocalDate dueDate) {
     }
 }

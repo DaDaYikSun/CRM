@@ -2,6 +2,8 @@ package com.dadayiksun.crm.contact.domain;
 
 import java.time.LocalDate;
 
+import com.dadayiksun.crm.cycle.domain.ContactState;
+
 /**
  * 연락 결과별 후속 처리 규칙 (FR-CNT-003, POL-TGT-005~009, DB 설계 4-10 {@code contact_state}). 순수 함수.
  *
@@ -23,11 +25,11 @@ public final class FollowUpRule {
     }
 
     /** 저장 전 그 주기의 연락 상태 (schedule) */
-    public record Prev(String contactState, int noAnswerCount, LocalDate nextContactDate) {
+    public record Prev(ContactState contactState, int noAnswerCount, LocalDate nextContactDate) {
     }
 
     /** 결과를 남긴 뒤 그 주기의 연락 상태. {@code closed}면 이번 저장으로 주기 연락을 끝냄 (2일차, 문자 대상) */
-    public record ScheduleContact(String contactState, int noAnswerCount, LocalDate nextContactDate, boolean closed) {
+    public record ScheduleContact(ContactState contactState, int noAnswerCount, LocalDate nextContactDate, boolean closed) {
     }
 
     /**
@@ -37,20 +39,20 @@ public final class FollowUpRule {
     public static ScheduleContact after(ContactResult result, Prev prev, LocalDate rowNextContactDate,
                                         LocalDate contactDate) {
         if (result != ContactResult.NO_ANSWER) {
-            return new ScheduleContact(result.name(), 0, null, false);
+            return new ScheduleContact(ContactState.valueOf(result.name()), 0, null, false); // 결과 5가지는 연락 상태와 이름이 같다
         }
-        if ("CLOSED".equals(prev.contactState())) {
-            return new ScheduleContact("CLOSED", prev.noAnswerCount(), null, false);
+        if (prev.contactState() == ContactState.CLOSED) {
+            return new ScheduleContact(ContactState.CLOSED, prev.noAnswerCount(), null, false);
         }
-        boolean beforeRetryDay = "NO_ANSWER".equals(prev.contactState()) && prev.nextContactDate() != null
+        boolean beforeRetryDay = prev.contactState() == ContactState.NO_ANSWER && prev.nextContactDate() != null
                 && contactDate.isBefore(prev.nextContactDate());
         if (beforeRetryDay) {
-            return new ScheduleContact("NO_ANSWER", prev.noAnswerCount(), rowNextContactDate, false);
+            return new ScheduleContact(ContactState.NO_ANSWER, prev.noAnswerCount(), rowNextContactDate, false);
         }
         int count = prev.noAnswerCount() + 1;
         if (count >= NO_ANSWER_MAX_DAYS) {
-            return new ScheduleContact("CLOSED", count, null, true);
+            return new ScheduleContact(ContactState.CLOSED, count, null, true);
         }
-        return new ScheduleContact("NO_ANSWER", count, rowNextContactDate, false);
+        return new ScheduleContact(ContactState.NO_ANSWER, count, rowNextContactDate, false);
     }
 }

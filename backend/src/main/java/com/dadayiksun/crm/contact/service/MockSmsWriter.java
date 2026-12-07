@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.dadayiksun.crm.contact.domain.MessageFormat;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
+import com.dadayiksun.crm.cycle.domain.ServiceType;
 
 /**
  * 안내 문자 모의 발송 기록 (POL-CNT-005, DB 설계 4-11). 2일차 문자(#154)와 [문자 보내기](#174)가 같이 쓴다.
@@ -38,7 +39,7 @@ public class MockSmsWriter {
     @Transactional(propagation = Propagation.MANDATORY)
     public PendingSms write(String groupId, List<ContactQuery.SmsTarget> items, LocalDateTime at, long staffId) {
         ContactQuery.SmsTarget target = pick(items);
-        String template = target.serviceType();
+        String template = target.serviceType().name(); // 문구 코드 = 서비스 이름 (message_template.template_code)
         String body = render(target);
         logs.insertMockSms(new ContactLogRepository.MockSmsRow(groupId, target.guardianId(), target.petId(),
                 target.scheduleId(), template, body, at, staffId));
@@ -48,12 +49,12 @@ public class MockSmsWriter {
     /** 기록하지 않고 채운 문구만 ([문자 보내기] 미리보기, FR-CNT-007). 기록하는 문구와 같다 */
     public PendingSms preview(List<ContactQuery.SmsTarget> items) {
         ContactQuery.SmsTarget target = pick(items);
-        return new PendingSms(target.phone(), render(target), target.serviceType());
+        return new PendingSms(target.phone(), render(target), target.serviceType().name());
     }
 
     private static ContactQuery.SmsTarget pick(List<ContactQuery.SmsTarget> items) {
         return items.stream()
-                .min(Comparator.comparing((ContactQuery.SmsTarget i) -> !"VACCINE".equals(i.serviceType()))
+                .min(Comparator.comparing((ContactQuery.SmsTarget i) -> i.serviceType() != ServiceType.VACCINE)
                         .thenComparing(ContactQuery.SmsTarget::dueDate)
                         .thenComparing(i -> !i.majorVaccine()))
                 .orElseThrow();
@@ -62,6 +63,6 @@ public class MockSmsWriter {
     /** sms_body 1000자에서 자른 문구. 기록 · 발송 · 미리보기가 같은 문구를 쓴다 (#321, {@link MessageFormat#fitSmsBody}) */
     private String render(ContactQuery.SmsTarget target) {
         return MessageFormat.fitSmsBody(
-                renderer.render(target.serviceType(), target.petName(), target.vaccineTypeName(), target.dueDate()));
+                renderer.render(target.serviceType().name(), target.petName(), target.vaccineTypeName(), target.dueDate()));
     }
 }
