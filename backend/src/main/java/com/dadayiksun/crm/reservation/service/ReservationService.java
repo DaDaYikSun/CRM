@@ -183,7 +183,8 @@ public class ReservationService implements ReservationCommands {
                 ? ReservationStatus.CANCELED_SAME_DAY : ReservationStatus.CANCELED;
         reservations.cancel(reservationId, status, now, staffId);
         StillBooked still = stillBooked(cur, now.toLocalDate());
-        events.publishEvent(new ReservationCanceledEvent(reservationId, cur.petId(), cur.serviceType(), still.types(),
+        // 리스너가 주기 행을 잠그므로 교착 · 잠금 대기 초과도 다른 잠금처럼 409로 (PR #652 CodeRabbit 리뷰)
+        publishLocked(new ReservationCanceledEvent(reservationId, cur.petId(), cur.serviceType(), still.types(),
                 still.grooming(), still.vaccineTypes()));
         return status.name(); // 응답 글자 그대로
     }
@@ -248,7 +249,7 @@ public class ReservationService implements ReservationCommands {
         reservations.markNoShow(reservationId, now, staffId);
         LocalDate today = now.toLocalDate();
         StillBooked still = stillBooked(cur, today);
-        events.publishEvent(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), still.types(),
+        publishLocked(new ReservationNoShowMarkedEvent(reservationId, cur.petId(), cur.serviceType(), still.types(),
                 today, still.grooming(), still.vaccineTypes()));
         return still.leavesAny(cur.serviceType()) ? today.plusDays(1) : null;
     }
@@ -362,6 +363,14 @@ public class ReservationService implements ReservationCommands {
         } catch (PessimisticLockingFailureException e) {
             throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
         }
+    }
+
+    /** 주기 행을 잠그는 리스너가 듣는 이벤트. 잠금 예외는 RESERVATION_CONFLICT로 (트랜잭션 전체가 되돌아간다) */
+    private void publishLocked(Object event) {
+        lockSafe(() -> {
+            events.publishEvent(event);
+            return null;
+        });
     }
 
     private void lockWrites() {

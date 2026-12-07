@@ -146,6 +146,19 @@ class ReservationServiceTest {
     }
 
     @Test
+    void 취소_리스너에서_잠금이_실패하면_예약_충돌_409로_알린다_634() {
+        // 같은 집 일괄 연락 저장과 겹쳐 리스너가 주기 행에서 교착하면 500이 아니라 다시 시도할 수 있는 충돌 (PR #652 CodeRabbit 리뷰)
+        ReservationService locked = new ReservationService(repo, settings, clock, e -> {
+            throw new org.springframework.dao.CannotAcquireLockException("deadlock");
+        });
+        when(repo.lockById(48L)).thenReturn(Optional.of(new ReservationRepository.Current(48L, 12L, ServiceType.GROOMING, FRI,
+                LocalTime.of(15, 0), LocalTime.of(16, 0), null, ReservationStatus.BOOKED)));
+
+        assertThatThrownBy(() -> locked.cancel(48L, 3L))
+                .satisfies(e -> assertThat(((ApiException) e).code()).isEqualTo(ErrorCode.RESERVATION_CONFLICT));
+    }
+
+    @Test
     void 미용_취소는_다른_미용_예약이_있으면_이벤트에_알리고_예약됨이_아니면_이벤트를_내지_않는다_634() {
         LocalDate today = LocalDate.of(2026, 12, 3);
         when(repo.lockById(45L)).thenReturn(Optional.of(new ReservationRepository.Current(45L, 12L, ServiceType.GROOMING, FRI,
