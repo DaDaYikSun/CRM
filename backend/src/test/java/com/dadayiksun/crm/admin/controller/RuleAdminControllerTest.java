@@ -21,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.dadayiksun.crm.admin.service.SettingsAdminService;
 import com.dadayiksun.crm.auth.access.AuthTestSupport;
 import com.dadayiksun.crm.auth.access.AuthWebConfig;
 import com.dadayiksun.crm.auth.access.RoleAccessFilter;
@@ -41,7 +42,7 @@ import jakarta.servlet.http.Cookie;
 /** B-02 · B-03 API (FR-ADM-002 · 003 · 004, 계약 C17). 관리자만 (POL-ACC-002, NFR-SEC-002). */
 @WebMvcTest(controllers = RuleAdminController.class)
 @Import({SecurityConfig.class, JsonSecurityHandlers.class, GlobalExceptionHandler.class, RoleAccessFilter.class,
-        AuthWebConfig.class})
+        AuthWebConfig.class, SettingsAdminService.class})
 class RuleAdminControllerTest {
 
     @Autowired
