@@ -6,23 +6,9 @@ export function isActive(line: ReservationLine): boolean {
   return line.status !== "CANCELED" && line.status !== "CANCELED_SAME_DAY";
 }
 
-/** 미용사 첫 화면 '오늘 내 예약 n건': 내가 담당인 오늘 미용 예약 */
-export function countMine(lines: ReservationLine[], staffId: number): number {
-  return lines.filter((l) => isActive(l) && l.serviceType === "GROOMING" && l.groomer?.staffId === staffId).length;
-}
-
 /** 대시보드 '오늘 예약 n건 · 노쇼 n건' */
 export function todaySummary(lines: ReservationLine[]): { booked: number; noShow: number } {
   return { booked: lines.filter(isActive).length, noShow: lines.filter((l) => l.status === "NO_SHOW").length };
-}
-
-/** 미용 줄 배지용: 아이별로 가장 이른 오늘 미용 예약 시각 (HH:mm). 예약표는 시작 시각 순이라 처음 것이 가장 이르다 */
-export function groomingTimes(lines: ReservationLine[]): Map<number, string> {
-  const times = new Map<number, string>();
-  for (const l of lines) {
-    if (isActive(l) && l.serviceType === "GROOMING" && !times.has(l.petId)) times.set(l.petId, l.startTime);
-  }
-  return times;
 }
 
 export const TODAY_RESERVATION_COPY = {

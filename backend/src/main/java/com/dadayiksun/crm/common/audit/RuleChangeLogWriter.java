@@ -1,8 +1,6 @@
 package com.dadayiksun.crm.common.audit;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -39,20 +37,13 @@ public class RuleChangeLogWriter {
      * @return 이력을 남겼으면 true (바뀐 칸이 있었다)
      */
     public boolean log(String targetType, String targetId, Map<String, ?> before, Map<String, ?> after) {
-        Map<String, Object> changedBefore = new LinkedHashMap<>();
-        Map<String, Object> changedAfter = new LinkedHashMap<>();
-        after.forEach((field, value) -> {
-            if (!Objects.equals(before.get(field), value)) {
-                changedBefore.put(field, before.get(field));
-                changedAfter.put(field, value);
-            }
-        });
-        if (changedAfter.isEmpty()) {
+        RecordEditLogWriter.Changes changes = RecordEditLogWriter.changes(before, after); // 바뀐 칸 고르기는 한 곳 (#640)
+        if (changes.isEmpty()) {
             return false;
         }
         jdbc.update("INSERT INTO change_log (category, target_type, target_id, before_json, after_json, created_by)"
-                + " VALUES ('RULE_CHANGE', ?, ?, ?, ?, ?)", targetType, targetId, toJson(changedBefore),
-                toJson(changedAfter), currentStaffId());
+                + " VALUES ('RULE_CHANGE', ?, ?, ?, ?, ?)", targetType, targetId, toJson(changes.before()),
+                toJson(changes.after()), currentStaffId());
         return true;
     }
 

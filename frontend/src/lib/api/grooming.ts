@@ -1,6 +1,4 @@
 // 미용 예정 목록 API (S-11, API 설계 3장 GET /api/grooming [제안]). 공통 호출 함수만 쓴다.
-import type { PageData } from "@/types/common";
-import { api } from "./client";
 import type { GuardianTagCode } from "./customer";
 
 export type GroomingTab = "today" | "week";
@@ -22,8 +20,4 @@ export interface GroomingLine {
   lastGroomDate: string | null;
   groomInterval: { days: number; basis: "DEFAULT" | "MEDIAN" } | null;
   groomedToday: boolean;
-}
-
-export function getGrooming(tab: GroomingTab, page = 1): Promise<PageData<GroomingLine>> {
-  return api.get<PageData<GroomingLine>>(`/api/grooming?tab=${tab}&page=${page}`);
 }
