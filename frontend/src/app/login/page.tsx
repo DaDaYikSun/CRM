@@ -19,11 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         {/* 디자인 캔버스 로그인: 파란 원 안 마크 + 서비스 이름 (#381). '직원 전용' 문구는 정책 4장에 없어 넣지 않는다 */}
         <div className={styles.brand}>
           <span className={styles.mark}>
-            {/* #670: 흰 원 선(ring)만 돌리려고 마크를 선 / 얼굴 두 장으로 나눠 겹친다 */}
-            <span className={styles.markStack}>
-              <Image className={styles.markRing} src="/brand/dolaolgae-mark-ring.png" alt="" width={72} height={72} priority />
-              <Image className={styles.markFace} src="/brand/dolaolgae-mark-face.png" alt="" width={72} height={72} priority />
-            </span>
+            <Image src="/brand/dolaolgae-mark.png" alt="" width={72} height={72} priority />
           </span>
           <span className={styles.brandName}>돌아올개</span>
         </div>
