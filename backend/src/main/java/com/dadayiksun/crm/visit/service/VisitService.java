@@ -53,7 +53,7 @@ public class VisitService {
         this.clock = clock;
     }
 
-    /** 저장한 visit_id. 부르는 쪽(조립 자리) 트랜잭션에 함께 들어간다 (응답 DTO도 그 안에서, #193) */
+    /** 저장한 visit_id. 이 메서드의 트랜잭션이 저장과 cycle 리스너의 일정 변경을 한 번에 커밋한다 (#618) */
     @Transactional
     public long record(long petId, RecordVisitRequest req, CurrentStaff staff) {
         String raw = req.serviceType();
