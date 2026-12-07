@@ -91,13 +91,6 @@ export function parseWeight(input: string): number | undefined | null {
   return value > 0 ? value : null;
 }
 
-/** 전체 번호 표시용 (010-0000-0000) */
-export function formatPhone(digits: string): string {
-  if (digits.length === 11) return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
-  if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-  return digits;
-}
-
 // ---- 아이 선택 항목: 등록번호 · 펫보험 · 사진 (#169, FR-CUS-004) ----
 
 /** DB registration_no VARCHAR(20) */

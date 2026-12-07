@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { GuardianDetailPet } from "@/lib/api/customer";
 import {
   buildGuardianPatch,
-  formatPhone,
   patchLanded,
   PHOTO_FORMAT_MESSAGE,
   PHOTO_SIZE_MESSAGE,
@@ -74,10 +73,6 @@ describe("문구 · 체중", () => {
     expect(parseWeight("0")).toBeNull();
     expect(parseWeight("3.45")).toBeNull();
     expect(parseWeight("1000")).toBeNull();
-  });
-
-  it("전체 번호 표시", () => {
-    expect(formatPhone("01000000000")).toBe("010-0000-0000");
   });
 });
 

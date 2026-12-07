@@ -20,7 +20,7 @@ import {
   type GuardianDetail as Detail,
   type GuardianDetailPet,
 } from "@/lib/api/customer";
-import { normalizePhone, PHONE_PLACEHOLDER } from "@/lib/utils/phone";
+import { formatPhone, normalizePhone, PHONE_PLACEHOLDER } from "@/lib/utils/phone";
 import {
   CONTACT_TIME_NOTE_MAX,
   GUARDIAN_COPY,
@@ -32,7 +32,6 @@ import {
   TAG_LABELS,
   TAG_ORDER,
   buildGuardianPatch,
-  formatPhone,
   guardianFormErrors,
   holdLabel,
   revertConfirmMessage,
