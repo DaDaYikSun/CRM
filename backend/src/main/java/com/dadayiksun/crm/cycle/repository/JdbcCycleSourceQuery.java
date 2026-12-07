@@ -16,6 +16,8 @@ import org.springframework.stereotype.Repository;
 
 import com.dadayiksun.crm.customer.domain.PetSpecies;
 import com.dadayiksun.crm.customer.domain.PetStatus;
+import com.dadayiksun.crm.cycle.domain.GroomInterval;
+import com.dadayiksun.crm.cycle.domain.GroomIntervalBasis;
 import com.dadayiksun.crm.cycle.domain.PetProfile;
 import com.dadayiksun.crm.cycle.domain.VaccinePhase;
 import com.dadayiksun.crm.cycle.domain.VaccineRule;
@@ -43,9 +45,21 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
     }
 
     @Override
-    public List<PetProfile> activePetProfiles() {
-        return jdbc.query(PROFILE_SELECT + " WHERE p.status = ? ORDER BY p.pet_id", (rs, i) -> profile(rs),
-                PetStatus.ACTIVE.name());
+    public List<ActivePet> activePets() {
+        return jdbc.query("""
+                SELECT p.pet_id, p.birth_date, p.status, p.species, c.default_groom_weeks, DATE(p.created_at) AS registered_on,
+                       p.groom_interval_days, p.groom_interval_basis
+                  FROM pet p JOIN coat_type c ON c.coat_type_id = p.coat_type_id
+                 WHERE p.status = ?
+                 ORDER BY p.pet_id
+                """, (rs, i) -> new ActivePet(profile(rs), savedGroomInterval(rs)), PetStatus.ACTIVE.name());
+    }
+
+    /** 두 칸 중 하나라도 비면 저장값 없음: 어긋난 행 하나로 규칙 다시 계산 전체가 멈추지 않게 (PR #621 CodeRabbit 리뷰) */
+    private static GroomInterval savedGroomInterval(ResultSet rs) throws SQLException {
+        Integer days = rs.getObject("groom_interval_days", Integer.class);
+        String basis = rs.getString("groom_interval_basis");
+        return days == null || basis == null ? null : new GroomInterval(days, GroomIntervalBasis.valueOf(basis));
     }
 
     private static PetProfile profile(ResultSet rs) throws SQLException {

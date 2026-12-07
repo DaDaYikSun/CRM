@@ -6,9 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,7 +14,6 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 import com.dadayiksun.crm.cycle.domain.GroomInterval;
-import com.dadayiksun.crm.cycle.domain.GroomIntervalBasis;
 import com.dadayiksun.crm.cycle.domain.Schedule;
 import com.dadayiksun.crm.visit.domain.ServiceType;
 
@@ -62,19 +59,6 @@ public class JdbcScheduleRepository implements ScheduleRepository {
         return jdbc.query("SELECT " + COLUMNS + " FROM schedule WHERE status = 'OPEN'"
                 + " AND pet_id IN (SELECT pet_id FROM pet WHERE status = 'ACTIVE') ORDER BY pet_id, due_date",
                 (rs, i) -> map(rs));
-    }
-
-    @Override
-    public Map<Long, GroomInterval> findGroomIntervalsOfActivePets() {
-        Map<Long, GroomInterval> byPet = new HashMap<>();
-        jdbc.query("""
-                SELECT pet_id, groom_interval_days, groom_interval_basis FROM pet
-                 WHERE status = 'ACTIVE' AND groom_interval_days IS NOT NULL
-                """, rs -> {
-            byPet.put(rs.getLong("pet_id"), new GroomInterval(rs.getInt("groom_interval_days"),
-                    GroomIntervalBasis.valueOf(rs.getString("groom_interval_basis"))));
-        });
-        return byPet;
     }
 
     @Override

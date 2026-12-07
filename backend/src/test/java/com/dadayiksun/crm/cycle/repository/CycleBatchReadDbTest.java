@@ -43,7 +43,7 @@ class CycleBatchReadDbTest extends RealDbTest {
         groomingVisit(gone, day, desk);
         rainbow(gone);
 
-        List<PetProfile> profiles = source.activePetProfiles().stream()
+        List<PetProfile> profiles = source.activePets().stream().map(CycleSourceQuery.ActivePet::profile)
                 .filter(p -> p.petId() == active || p.petId() == gone).toList();
         assertThat(profiles).extracting(PetProfile::petId).containsExactly(active);
         assertThat(profiles.get(0).birthDate()).isEqualTo(LocalDate.of(2023, 5, 2));
@@ -62,6 +62,7 @@ class CycleBatchReadDbTest extends RealDbTest {
         long active = pet(g, "콩이", desk);
         long noInterval = pet(g, "밤이", desk);
         long gone = pet(g, "솜이", desk);
+        long halfSaved = pet(g, "별이", desk);
         long open = groomingSchedule(active, day.plusDays(20));
         long closed = vaccineSchedule(active, "DHPPL", day.minusDays(10), null);
         jdbc.update("UPDATE schedule SET status = 'VOID' WHERE schedule_id = ?", closed); // DONE은 완료 방문 · 완료일이 있어야 해서 (ck_schedule_done) VOID로
@@ -69,13 +70,20 @@ class CycleBatchReadDbTest extends RealDbTest {
         schedules.saveGroomInterval(active, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
         schedules.saveGroomInterval(gone, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
         rainbow(gone);
+        // 기준 칸만 빈 어긋난 행: 다시 계산 전체를 멈추지 않고 저장값 없음으로 본다 (PR #621 CodeRabbit 리뷰)
+        jdbc.update("UPDATE pet SET groom_interval_days = 35, groom_interval_basis = NULL WHERE pet_id = ?", halfSaved);
 
         List<Schedule> opened = schedules.findOpenOfActivePets().stream()
                 .filter(s -> s.petId() == active || s.petId() == gone).toList();
         assertThat(opened).extracting(Schedule::scheduleId).containsExactly(open);
 
-        var intervals = schedules.findGroomIntervalsOfActivePets();
-        assertThat(intervals).containsEntry(active, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
-        assertThat(intervals).doesNotContainKeys(noInterval, gone);
+        // 저장된 미용 주기는 아이 정보와 같은 쿼리 한 번으로 읽는다. 비어 있으면 null, 무지개다리 아이는 빠진다
+        var saved = new java.util.HashMap<Long, GroomInterval>();
+        source.activePets().stream().filter(p -> p.profile().petId() == active || p.profile().petId() == noInterval
+                || p.profile().petId() == gone || p.profile().petId() == halfSaved).forEach(p -> saved.put(p.profile().petId(), p.savedGroomInterval()));
+        assertThat(saved).containsEntry(active, new GroomInterval(42, GroomIntervalBasis.MEDIAN));
+        assertThat(saved).containsEntry(noInterval, null);
+        assertThat(saved).containsEntry(halfSaved, null);
+        assertThat(saved).doesNotContainKey(gone);
     }
 }

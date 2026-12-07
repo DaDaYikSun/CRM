@@ -40,6 +40,7 @@ class CycleServiceTest {
     void setUp() {
         schedules = new CycleFakes.Schedules();
         source = new CycleFakes.Source();
+        source.savedGroom = schedules.groomIntervals;
         source.rules.put(RABIES, RABIES_RULES);
         schedules.activePet = petId -> source.petProfile(petId).map(PetProfile::active).orElse(false);
         service = new CycleService(schedules, source, CycleFakes.settings(14), CycleFakes.clockAt(TODAY));

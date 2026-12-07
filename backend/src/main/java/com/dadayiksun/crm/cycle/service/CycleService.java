@@ -154,20 +154,21 @@ public class CycleService {
     /**
      * 규칙 저장 뒤: 쓰는 아이 모두 다시 계산하고 그 수를 돌려준다 (#144 남은 질문 2: 저장 요청 안에서 한다, 400마리 규모).
      * 규칙 · 선택 접종 · 누락 기준은 아이마다 같으니 한 번만 읽는다 (#330, PR #239 리뷰).
-     * 아이 정보 · 방문일 · 열린 주기 · 미용 주기도 아이마다 묻지 않고 종류별로 한 번에 읽어 아이별로 나눈다 (#616: 394마리에 쿼리 약 7,500번).
+     * 아이 정보 · 방문일 · 열린 주기도 아이마다 묻지 않고 종류별로 한 번에 읽어 아이별로 나눈다 (#616: 394마리에 쿼리 약 7,500번).
+     * 아이는 저장된 미용 주기까지 쿼리 한 번으로 DTO({@link CycleSourceQuery.ActivePet})에 담아 읽는다.
      * 계산 결과는 아이 한 마리 다시 계산과 같다: 같은 plan을 읽는 자리만 바꿔 부른다
      */
     public int recalculateByRule() {
         Rules rules = loadRules();
-        List<PetProfile> pets = source.activePetProfiles();
+        List<CycleSourceQuery.ActivePet> pets = source.activePets();
         Map<Long, List<CycleSourceQuery.VisitDate>> visitsByPet = source.activePetVisitDates().stream()
                 .collect(Collectors.groupingBy(CycleSourceQuery.VisitDate::petId));
         Map<Long, List<Schedule>> openByPet = schedules.findOpenOfActivePets().stream()
                 .collect(Collectors.groupingBy(Schedule::petId));
-        Map<Long, GroomInterval> savedGroom = schedules.findGroomIntervalsOfActivePets();
-        for (PetProfile pet : pets) {
+        for (CycleSourceQuery.ActivePet active : pets) {
+            PetProfile pet = active.profile();
             plan(pet, true, null, rules, preloaded(pet.petId(), visitsByPet.getOrDefault(pet.petId(), List.of()),
-                    openByPet.getOrDefault(pet.petId(), List.of()), savedGroom.get(pet.petId())));
+                    openByPet.getOrDefault(pet.petId(), List.of()), active.savedGroomInterval()));
         }
         return pets.size();
     }

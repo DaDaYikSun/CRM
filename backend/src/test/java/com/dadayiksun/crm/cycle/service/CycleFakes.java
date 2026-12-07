@@ -74,17 +74,6 @@ final class CycleFakes {
         }
 
         @Override
-        public Map<Long, GroomInterval> findGroomIntervalsOfActivePets() {
-            Map<Long, GroomInterval> saved = new HashMap<>();
-            groomIntervals.forEach((petId, interval) -> {
-                if (interval != null) {
-                    saved.put(petId, interval);
-                }
-            });
-            return saved;
-        }
-
-        @Override
         public List<Schedule> findByPet(long petId) {
             return rows.stream().filter(s -> s.petId() == petId).sorted(Comparator.comparing(Schedule::dueDate)).toList();
         }
@@ -188,6 +177,8 @@ final class CycleFakes {
         /** 규칙 · 선택 접종 조회 횟수 (규칙 저장 한 번에 한 번만 읽는지, #330) */
         int ruleReads;
         int selectiveReads;
+        /** 저장된 개인 미용 주기 (실제는 pet 행의 칸). 테스트에서 Schedules.groomIntervals를 넣는다 */
+        Map<Long, GroomInterval> savedGroom = new HashMap<>();
         /** 아이 한 마리씩 읽은 횟수 (규칙 다시 계산은 한 번에 읽고 아이마다 묻지 않는지, #616) */
         int perPetReads;
 
@@ -212,9 +203,10 @@ final class CycleFakes {
         }
 
         @Override
-        public List<PetProfile> activePetProfiles() {
+        public List<ActivePet> activePets() {
             return pets.values().stream().filter(PetProfile::active)
-                    .sorted(Comparator.comparingLong(PetProfile::petId)).toList();
+                    .sorted(Comparator.comparingLong(PetProfile::petId))
+                    .map(p -> new ActivePet(p, savedGroom.get(p.petId()))).toList();
         }
 
         @Override
