@@ -32,7 +32,7 @@
   background: var(--action-primary);
 }
 
-/* #670: 선은 꼬리 화살표 방향(반시계)으로 계속 돌고, 얼굴 · 귀 · 화살표는 그대로 */
+/* #670: 선은 시계 방향으로 계속 돌고(이슈 #670 완료 조건), 얼굴 · 귀 · 화살표는 그대로 */
 .markStack {
   position: relative;
   display: block;
@@ -53,7 +53,7 @@
 
 @keyframes markSpin {
   to {
-    transform: rotate(-360deg);
+    transform: rotate(360deg);
   }
 }
 
