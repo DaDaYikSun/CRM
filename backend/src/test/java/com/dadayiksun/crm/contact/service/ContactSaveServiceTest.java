@@ -282,11 +282,23 @@ class ContactSaveServiceTest {
 
     @Test
     void 예약_없는_저장도_연락_행을_넣기_전에_아이를_잠근다() { // 아이 → 주기 순서, 교착 막기 (#638)
+        List<Integer> rowsAtPetLock = new ArrayList<>();
+        ContactFakes.Query recording = new ContactFakes.Query() {
+            @Override
+            public void lockPets(java.util.Collection<Long> petIds) {
+                super.lockPets(petIds);
+                rowsAtPetLock.add(logs.rows.size());
+            }
+        };
+        recording.open.addAll(query.open);
+        service = new ContactSaveService(recording, logs, followUp, ContactFakes.clock(), reservations);
+
         service.save(request(null, null, item(101, "NO_ANSWER"), item(103, "REFUSED")), STAFF);
 
-        assertThat(lockedPets).hasSize(1);
-        assertThat(lockedPets.get(0)).containsExactlyInAnyOrder(12L, 13L);
-        assertThat(rowsWhenLocked).containsExactly(0);
+        assertThat(recording.lockedPets).hasSize(1);
+        assertThat(recording.lockedPets.get(0)).containsExactlyInAnyOrder(12L, 13L);
+        assertThat(rowsAtPetLock).containsExactly(0);
+        assertThat(lockedPets).isEmpty(); // 예약이 없으면 예약 설정 행 잠금(lockBeforeContact)은 걸지 않는다 (PR #648 리뷰)
     }
 
     @Test

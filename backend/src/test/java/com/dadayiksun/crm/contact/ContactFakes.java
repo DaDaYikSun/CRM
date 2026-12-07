@@ -32,6 +32,13 @@ public final class ContactFakes {
         public final List<Long> noShowSchedules = new ArrayList<>();
         /** 마지막으로 물은 접종 종류 (노쇼 뒤 종류마다 올리는지 보려고) */
         public final List<Long> askedNoShowTypes = new ArrayList<>();
+        /** 예약 없는 연락 저장이 잠근 아이 id (#638) */
+        public final List<Collection<Long>> lockedPets = new ArrayList<>();
+
+        @Override
+        public void lockPets(Collection<Long> petIds) {
+            lockedPets.add(List.copyOf(petIds));
+        }
 
         @Override
         public List<Long> openScheduleIdsOf(long petId, com.dadayiksun.crm.visit.domain.ServiceType serviceType, Collection<Long> vaccineTypeIds) {

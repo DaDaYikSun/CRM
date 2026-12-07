@@ -214,6 +214,15 @@ public class JdbcContactQuery implements ContactQuery {
     }
 
     @Override
+    public void lockPets(Collection<Long> petIds) {
+        if (petIds.isEmpty()) {
+            return;
+        }
+        jdbc.queryForList("SELECT pet_id FROM pet WHERE pet_id IN (:ids) ORDER BY pet_id FOR UPDATE",
+                Map.of("ids", petIds), Long.class);
+    }
+
+    @Override
     public List<OpenSchedule> openSchedules(Collection<Long> scheduleIds) {
         if (scheduleIds.isEmpty()) {
             return List.of();

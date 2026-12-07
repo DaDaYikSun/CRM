@@ -138,8 +138,14 @@ public class ContactSaveService {
         }
         List<ReservationCommands.Draft> drafts = reservationDrafts(req, items, results, open);
         // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
-        // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래). 예약 없는 평범한 저장도 같다 (#638)
-        reservations.lockBeforeContact(open.values().stream().map(ContactQuery.OpenSchedule::petId).toList());
+        // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래). 예약 없는 평범한 저장도 아이 행을
+        // 먼저 잡되, 예약 설정 행 잠금은 예약을 함께 잡을 때만 건다: 연락만 저장할 때 예약 쓰기와 줄 서지 않게 (#638, PR #648 리뷰)
+        List<Long> petIds = open.values().stream().map(ContactQuery.OpenSchedule::petId).toList();
+        if (drafts.isEmpty()) {
+            query.lockPets(petIds);
+        } else {
+            reservations.lockBeforeContact(petIds);
+        }
         if (open.values().stream().anyMatch(s -> !s.petActive())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
