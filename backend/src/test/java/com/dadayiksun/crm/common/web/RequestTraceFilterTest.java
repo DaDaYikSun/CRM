@@ -47,6 +47,11 @@ class RequestTraceFilterTest {
         String boom() {
             throw new IllegalStateException("의도한 오류");
         }
+
+        @GetMapping("/probe/guardians/{phone}/boom")
+        String guardianBoom(@org.springframework.web.bind.annotation.PathVariable String phone) {
+            throw new IllegalStateException("의도한 오류");
+        }
     }
 
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -135,6 +140,21 @@ class RequestTraceFilterTest {
         assertThat(events().get(0).getLevel()).isEqualTo(Level.ERROR);
         assertThat(events().get(1).getLevel()).isEqualTo(Level.WARN);
         assertThat(events().get(1).getFormattedMessage()).matches("GET /probe/boom -> 500 \\(\\d+ms\\)");
+    }
+
+    @Test
+    void 서버_오류_로그에도_경로_값을_남기지_않고_같은_ID로_묶인다() throws Exception {
+        MockHttpServletResponse response = mvc.perform(get("/probe/guardians/010-0000-0000/boom"))
+                .andExpect(status().isInternalServerError()).andReturn().getResponse();
+        String id = response.getHeader(RequestTraceFilter.HEADER);
+
+        // 오류 로그(GlobalExceptionHandler)와 요청 한 줄 로그 둘 다에 전화번호가 없어야 한다 (#687, CLAUDE.md 8번)
+        assertThat(events()).hasSize(2);
+        assertThat(events().get(0).getLevel()).isEqualTo(Level.ERROR);
+        assertThat(events()).allSatisfy(e -> {
+            assertThat(e.getFormattedMessage()).doesNotContain("010-0000-0000");
+            assertThat(e.getMDCPropertyMap()).containsEntry("requestId", id);
+        });
     }
 
     @Test
