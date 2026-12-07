@@ -89,7 +89,8 @@ export function ContactPanel({
   onBusyChange,
 }: {
   guardianId: number;
-  onSaved: () => void;
+  /** 저장 뒤 목록을 다시 부르게 알린다. 연락 결과 저장이면 정책 4-2 안내 문구를 넘긴다: 부르는 쪽이 패널을 닫고 안내를 띄운다 (#680) */
+  onSaved: (savedMessage?: string) => void;
   onClose: () => void;
   /** 저장하지 않은 입력이 생기거나 없어질 때 알린다. 다른 보호자 줄 · [닫기]의 나가기 경고는 부르는 쪽이 한다 (#243) */
   onDirtyChange?: (dirty: boolean) => void;
@@ -304,8 +305,8 @@ export function ContactPanel({
       };
       saveKey.current ??= newIdempotencyKey();
       const saved = await saveContact(input, saveKey.current);
-      setToast(savedToast(saved.followUp));
-      clearAfterSave();
+      // 안내는 부르는 쪽이 패널을 닫으며 띄운다 (#680)
+      clearAfterSave(savedToast(saved.followUp));
     } catch (e) {
       if (e instanceof ApiError && e.code === "IDEMPOTENCY_BODY_CHANGED") {
         // 처음 저장이 이미 끝났다: 입력을 비우고 새로 불러오면 '오늘 이미 연락함'과 지난 연락에 저장된 내용이 보인다
@@ -320,7 +321,7 @@ export function ContactPanel({
     }
   }
 
-  function clearAfterSave() {
+  function clearAfterSave(savedMessage?: string) {
     saveKey.current = null;
     setResults({});
     setReservationInputs({});
@@ -329,7 +330,7 @@ export function ContactPanel({
     setNextDateTouched(false);
     setMemo("");
     setReload((n) => n + 1);
-    onSaved();
+    onSaved(savedMessage);
   }
 
   const g = panel?.guardian;
