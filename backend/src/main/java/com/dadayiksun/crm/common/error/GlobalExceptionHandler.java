@@ -77,7 +77,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception e, HttpServletRequest request) {
-        log.error("처리하지 못한 오류: {} {}", request.getMethod(), request.getRequestURI(), e);
+        // 주소는 남기지 않는다: 경로 값(전화번호 · 이름)이 로그에 남는다. 요청 추적 ID가 이 줄에 붙고,
+        // 같은 ID의 요청 한 줄 로그(RequestTraceFilter)에 메서드 · 경로 틀 · 상태가 있다 (#687, CLAUDE.md 8번)
+        log.error("처리하지 못한 오류", e);
         boolean read = HttpMethod.GET.matches(request.getMethod());
         return respond(ErrorCode.INTERNAL_ERROR, ErrorCode.internalErrorMessage(read), List.of());
     }
