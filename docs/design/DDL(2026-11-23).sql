@@ -1,6 +1,7 @@
 -- =====================================================================
 -- 동물병원 재방문 관리 CRM - DDL
 -- 기준: DB 설계(2026-11-23).md 초안 v3, MySQL 8.0 (8.0.16 이상: CHECK 제약 동작)
+-- 2026-12-07: visit.request_key 추가 (V13__visit_request_key.sql, #625 PR #660). 앱 DB는 V1 뒤 V13까지 마이그레이션으로 바뀐다
 -- 2026-12-02: 예약 reservation · reservation_vaccine_type, 예약 설정값 9행 (팀 결정 K26, DB 설계 4-15 · 4-16, #426)
 -- 2026-11-30: vaccine_rule.complete_from_age_days 추가 (V6__vaccine_rule_complete_from_age.sql, #266). 종합백신 PRIMARY만 112
 -- 2026-11-27: schedule.opened_by_visit_id 추가 (V3__schedule_opened_by_visit.sql, #144 PR #202). 앱 DB는 V1 뒤 V3 마이그레이션으로 바뀐다
@@ -263,12 +264,14 @@ CREATE TABLE visit (
   memo              VARCHAR(200)  NULL COMMENT '메모 200자 [POL-DATA-010]',
   brought_by_phone  VARCHAR(11)   NULL COMMENT '데려온 가족 번호 (보호자 정보는 안 바꿈) [POL-REG-006]',
   is_edited         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '1 = 수정됨 [POL-DATA-007]',
+  request_key       VARCHAR(64)   COLLATE utf8mb4_bin NULL COMMENT '저장 요청 번호(Idempotency-Key). NULL 허용 [K15, #625]',
   created_by        BIGINT        NOT NULL,
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_by        BIGINT        NULL,
   updated_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (visit_id),
   KEY idx_visit_pet (pet_id, service_type, visit_date),
+  UNIQUE KEY uk_visit_request_key (request_key),
   CONSTRAINT ck_visit_vaccine CHECK (
     (service_type = 'VACCINE'  AND vaccine_type_id IS NOT NULL) OR
     (service_type = 'GROOMING' AND vaccine_type_id IS NULL)
