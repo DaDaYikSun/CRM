@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReservationLine } from "@/lib/api/reservation";
-import { blockLabel, byDay, dayLabel, gridRange, groupsOf, placeDay, weekDays, weekOf } from "./reservationView";
+import { weekOf } from "@/lib/utils/date";
+import { blockLabel, byDay, dayLabel, gridRange, groupsOf, placeDay, weekDays } from "./reservationView";
 
 const line = (over: Partial<ReservationLine>): ReservationLine => ({
   reservationId: 1, petId: 12, petName: "체리", guardianName: "김보호", phoneLast4: "0000", serviceType: "VACCINE",

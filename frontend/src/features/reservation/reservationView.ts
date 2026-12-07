@@ -1,6 +1,7 @@
 // 예약 탭 시간표 규칙 (#433, FR-RSV-002, POL-RSV-005 · 009 · 015). 화면 그리기와 떼어 테스트한다. 날짜는 한국 날짜 'YYYY-MM-DD'.
 import type { ReservationLine, ReservationStatus } from "@/lib/api/reservation";
-import { addDays } from "@/lib/utils/date";
+import { addDays, weekOf } from "@/lib/utils/date";
+import { toMinutes, weekdayOf } from "@/features/contact/reservation/reservationSlots";
 
 /** 정책 POL-RSV-009 상태 이름 */
 export const STATUS_LABEL: Record<ReservationStatus, string> = {
@@ -15,14 +16,6 @@ export const STATUS_LABEL: Record<ReservationStatus, string> = {
 export const NEEDS_CHECK_LABEL = "확인 필요";
 
 export type ServiceFilter = "ALL" | "VACCINE" | "GROOMING";
-
-/** 그 날짜가 든 주의 월요일 ~ 일요일 (이번 주(월~일) 판단과 같게, CLAUDE.md 7번) */
-export function weekOf(date: string): { start: string; end: string } {
-  const [y, m, d] = date.split("-").map(Number);
-  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = 일요일
-  const start = addDays(date, weekday === 0 ? -6 : 1 - weekday);
-  return { start, end: addDays(start, 6) };
-}
 
 /** 주의 7일 (월 ~ 일) */
 export function weekDays(date: string): string[] {
@@ -47,15 +40,8 @@ export function byDay(lines: ReservationLine[]): Map<string, ReservationLine[]> 
 
 /** 'M/D (요일)' */
 export function dayLabel(date: string): string {
-  const [y, m, d] = date.split("-").map(Number);
-  const weekday = "일월화수목금토"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  return `${m}/${d} (${weekday})`;
-}
-
-/** 'HH:mm' → 하루 시작부터 분 */
-function minutesOf(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
+  const [, m, d] = date.split("-").map(Number);
+  return `${m}/${d} (${weekdayOf(date)})`;
 }
 
 /** 시간 격자 한 칸의 예약 자리 (#604). lane: 왼쪽부터 몇 번째 줄(0부터), lanes: 그 겹침 묶음의 줄 수 */
@@ -76,7 +62,7 @@ export interface PlacedLine {
  * 같은 묶음은 모두 같은 줄 수(lanes)로 나눠 폭이 같다. 끝 시각 = 다음 시작 시각이면 겹치지 않는다.
  */
 export function placeDay(lines: ReservationLine[], rangeStart: number): PlacedLine[] {
-  const sorted = [...lines].sort((a, b) => minutesOf(a.startTime) - minutesOf(b.startTime) || minutesOf(b.endTime) - minutesOf(a.endTime));
+  const sorted = [...lines].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime) || toMinutes(b.endTime) - toMinutes(a.endTime));
   const placed: PlacedLine[] = [];
   let group: PlacedLine[] = [];
   let laneEnds: number[] = []; // 줄마다 마지막 예약의 끝 분
@@ -90,8 +76,8 @@ export function placeDay(lines: ReservationLine[], rangeStart: number): PlacedLi
     laneEnds = [];
   };
   for (const line of sorted) {
-    const start = minutesOf(line.startTime);
-    const end = Math.max(minutesOf(line.endTime), start + 1);
+    const start = toMinutes(line.startTime);
+    const end = Math.max(toMinutes(line.endTime), start + 1);
     if (start >= groupEnd && group.length) close();
     let lane = laneEnds.findIndex((e) => e <= start);
     if (lane < 0) lane = laneEnds.push(end) - 1;
@@ -105,11 +91,11 @@ export function placeDay(lines: ReservationLine[], rangeStart: number): PlacedLi
 
 /** 격자 세로 범위(분): 영업시간에 그 밖에 잡힌 예약까지 넣고 정시로 넓힌다 (#604, 영업시간 밖 예약도 보인다 POL-RSV-023) */
 export function gridRange(openTime: string, closeTime: string, lines: ReservationLine[]): { start: number; end: number } {
-  let start = minutesOf(openTime);
-  let end = minutesOf(closeTime);
+  let start = toMinutes(openTime);
+  let end = toMinutes(closeTime);
   for (const l of lines) {
-    start = Math.min(start, minutesOf(l.startTime));
-    end = Math.max(end, minutesOf(l.endTime));
+    start = Math.min(start, toMinutes(l.startTime));
+    end = Math.max(end, toMinutes(l.endTime));
   }
   return { start: Math.floor(start / 60) * 60, end: Math.ceil(end / 60) * 60 };
 }
