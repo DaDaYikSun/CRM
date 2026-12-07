@@ -13,6 +13,7 @@ import com.dadayiksun.crm.common.setting.SettingKey;
 import com.dadayiksun.crm.common.setting.SettingService;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.domain.ContactResult;
+import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.customer.dto.PetDetail;
 import com.dadayiksun.crm.customer.service.PetDetailReader;
 import com.dadayiksun.crm.report.domain.ReportTemplate;
@@ -57,7 +58,7 @@ public class ReportAssembler {
     /** 없는 아이면 404 NOT_FOUND (customer가 던진다). 무지개다리 아이는 만들지 않는다: 409 PET_RAINBOW_REPORT (POL-END-002, #277) */
     public Response assemble(long petId) {
         PetDetail detail = customer.read(petId);
-        if ("RAINBOW".equals(detail.pet().status())) {
+        if (PetStatus.valueOf(detail.pet().status()) == PetStatus.RAINBOW) {
             throw new ApiException(ErrorCode.PET_RAINBOW_REPORT);
         }
         ReportTemplate t = templates.read();

@@ -14,11 +14,13 @@ import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import com.dadayiksun.crm.customer.domain.PetSpecies;
+import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.cycle.domain.PetProfile;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
 import com.dadayiksun.crm.cycle.domain.VaccinePhase;
 import com.dadayiksun.crm.cycle.domain.VaccineRule;
 import com.dadayiksun.crm.cycle.domain.VisitInfo;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /** {@link CycleSourceQuery}의 MySQL 구현 (읽기만). */
 @Repository
@@ -42,17 +44,18 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
 
     @Override
     public List<PetProfile> activePetProfiles() {
-        return jdbc.query(PROFILE_SELECT + " WHERE p.status = 'ACTIVE' ORDER BY p.pet_id", (rs, i) -> profile(rs));
+        return jdbc.query(PROFILE_SELECT + " WHERE p.status = ? ORDER BY p.pet_id", (rs, i) -> profile(rs),
+                PetStatus.ACTIVE.name());
     }
 
     private static PetProfile profile(ResultSet rs) throws SQLException {
         return new PetProfile(
                 rs.getLong("pet_id"),
                 rs.getDate("birth_date").toLocalDate(),
-                "ACTIVE".equals(rs.getString("status")),
+                PetStatus.valueOf(rs.getString("status")) == PetStatus.ACTIVE,
                 rs.getInt("default_groom_weeks") * 7,
                 rs.getDate("registered_on").toLocalDate(),
-                "DOG".equals(rs.getString("species")));
+                PetSpecies.valueOf(rs.getString("species")) == PetSpecies.DOG);
     }
 
     @Override
@@ -83,13 +86,13 @@ public class JdbcCycleSourceQuery implements CycleSourceQuery {
         return jdbc.query("""
                 SELECT v.pet_id, v.service_type, v.vaccine_type_id, v.visit_date
                   FROM visit v JOIN pet p ON p.pet_id = v.pet_id
-                 WHERE p.status = 'ACTIVE'
+                 WHERE p.status = ?
                  ORDER BY v.pet_id, v.visit_date, v.visit_id
                 """, (rs, i) -> new VisitDate(
                         rs.getLong("pet_id"),
                         ServiceType.valueOf(rs.getString("service_type")),
                         rs.getObject("vaccine_type_id", Long.class),
-                        rs.getDate("visit_date").toLocalDate()));
+                        rs.getDate("visit_date").toLocalDate()), PetStatus.ACTIVE.name());
     }
 
     @Override

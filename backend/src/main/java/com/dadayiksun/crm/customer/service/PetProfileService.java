@@ -1,6 +1,7 @@
 package com.dadayiksun.crm.customer.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,6 +75,11 @@ public class PetProfileService {
         // 미래 생년월일은 예정일을 몇 년 뒤로 밀어 연락 대상에서 조용히 빠지게 한다 (POL-REG-004)
         if (patch.birthDate() != null && patch.birthDate().isAfter(clock.today())) {
             errors.add(invalid("birthDate"));
+        } else if (patch.birthDate() != null && !patch.birthDate().equals(pet.getBirthDate())
+                && patch.birthDate().isAfter(firstVisitDate(petId))) {
+            // 방문보다 늦은 생년월일은 접종 예정일 계산이 500으로 끝난다. 방문 저장과 같은 400 (#637, K17: visit 조회만)
+            // 같은 날짜는 '추정' 떼기라 막지 않는다 (PR #644 리뷰)
+            errors.add(invalid("birthDate"));
         }
         BigDecimal w = patch.weightKg();
         if (w != null && (w.signum() <= 0 || w.compareTo(WEIGHT_MAX) > 0 || w.stripTrailingZeros().scale() > 1)) {
@@ -138,6 +144,12 @@ public class PetProfileService {
                 new PetProfileResponse.Named(p.getCoatTypeId(), coat), p.getBirthDate(), p.isBirthDateEstimated(),
                 p.getRegistrationNo(), PetPhotoService.urlOf(p.getPetId(), p.getPhotoUrl()), p.getHasPetInsurance(),
                 p.getWeightKg(), p.getContactHoldUntil()));
+    }
+
+    /** 방문이 없으면 LocalDate.MAX (막을 것이 없다). */
+    private LocalDate firstVisitDate(Long petId) {
+        LocalDate first = jdbc.queryForObject("SELECT MIN(visit_date) FROM visit WHERE pet_id = ?", LocalDate.class, petId);
+        return first == null ? LocalDate.MAX : first;
     }
 
     private static ErrorResponse.FieldError invalid(String field) {

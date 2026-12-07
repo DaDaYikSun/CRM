@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReservationLine } from "@/lib/api/reservation";
-import { countMine, groomingTimes, todaySummary } from "./todayReservations";
+import { todaySummary } from "./todayReservations";
 
 function line(over: Partial<ReservationLine>): ReservationLine {
   return {
@@ -22,19 +22,8 @@ describe("오늘 예약 (#437)", () => {
     line({ reservationId: 8, petId: 8, serviceType: "VACCINE", groomer: null }),
   ];
 
-  it("내 예약은 내가 담당인 취소 아닌 미용 예약만 센다", () => {
-    expect(countMine(lines, 7)).toBe(3); // 1 · 2 · 5
-  });
-
   it("대시보드 숫자는 취소를 빼고 노쇼는 따로 센다", () => {
     expect(todaySummary(lines)).toEqual({ booked: 6, noShow: 1 });
     expect(todaySummary([])).toEqual({ booked: 0, noShow: 0 });
-  });
-
-  it("미용 줄 배지는 아이별 가장 이른 미용 예약 시각이다", () => {
-    const times = groomingTimes([line({ petId: 1, startTime: "10:00" }), line({ petId: 1, startTime: "14:00" }), ...lines.slice(2, 4), line({ petId: 8, serviceType: "VACCINE", groomer: null })]);
-    expect(times.get(1)).toBe("10:00");
-    expect(times.has(3)).toBe(false); // 취소
-    expect(times.has(8)).toBe(false); // 접종
   });
 });

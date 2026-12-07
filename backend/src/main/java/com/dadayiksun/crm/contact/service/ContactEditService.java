@@ -19,7 +19,11 @@ import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.common.web.PatchBody;
 import com.dadayiksun.crm.contact.domain.ContactEditRule;
+import com.dadayiksun.crm.contact.domain.ContactMethod;
+import com.dadayiksun.crm.contact.domain.TalkedWith;
 import com.dadayiksun.crm.contact.repository.ContactEditRepository;
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.cycle.domain.Schedule;
 import com.dadayiksun.crm.cycle.service.ScheduleContactUpdater;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -45,7 +49,6 @@ public class ContactEditService {
     static final String TALKED_WITH = "talkedWith";
     static final String NEXT_CONTACT_DATE = "nextContactDate";
     private static final Set<String> FIELDS = Set.of(MEMO, TALKED_WITH, NEXT_CONTACT_DATE);
-    private static final Set<String> TALKED_WITH_VALUES = Set.of("SELF", "FAMILY");
 
     private final ContactEditRepository contacts;
     private final ScheduleContactUpdater schedules;
@@ -84,15 +87,15 @@ public class ContactEditService {
         Map<String, Object> after = new LinkedHashMap<>();
         if (patch.has(MEMO)) {
             String memo = patch.get(MEMO) == null || patch.get(MEMO).isBlank() ? null : patch.get(MEMO).strip();
-            if (memo != null && memo.length() > ContactSaveService.MEMO_MAX) {
+            if (memo != null && memo.codePointCount(0, memo.length()) > ContactSaveService.MEMO_MAX) {
                 throw invalid(MEMO);
             }
             after.put(MEMO, memo);
         }
         if (patch.has(TALKED_WITH)) {
             String talkedWith = patch.get(TALKED_WITH);
-            boolean ok = talkedWith == null || TALKED_WITH_VALUES.contains(talkedWith);
-            if (!ok || (talkedWith != null && !ContactEditRule.talkedWithEditable(target.method()))) {
+            boolean ok = talkedWith == null || TalkedWith.parse(talkedWith).isPresent();
+            if (!ok || (talkedWith != null && !ContactEditRule.talkedWithEditable(ContactMethod.parse(target.method()).orElse(null)))) {
                 throw invalid(TALKED_WITH);
             }
             after.put(TALKED_WITH, talkedWith);
@@ -129,7 +132,7 @@ public class ContactEditService {
     /** 그 주기가 아직 이 '전화 안 받음' 결과를 따르고 있으면 주기의 다음 연락 예정일도 옮긴다 (C12, 상태 · 횟수는 그대로) */
     private void moveScheduleNextContact(ContactEditRepository.EditTarget target, LocalDate next) {
         contacts.scheduleState(target.scheduleId(), target.contactLogId())
-                .filter(s -> "OPEN".equals(s.status()) && "NO_ANSWER".equals(s.contactState()) && s.latestResult())
+                .filter(s -> s.status() == Schedule.Status.OPEN && s.contactState() == ContactState.NO_ANSWER && s.latestResult())
                 .ifPresent(s -> schedules.update(target.scheduleId(), s.contactState(), s.noAnswerCount(), next));
     }
 

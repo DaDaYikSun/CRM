@@ -1,5 +1,6 @@
 package com.dadayiksun.crm.cycle.service;
 
+import com.dadayiksun.crm.cycle.domain.ContactState;
 import static com.dadayiksun.crm.cycle.domain.VaccinePhase.BOOSTER;
 import static com.dadayiksun.crm.cycle.domain.VaccinePhase.PRIMARY;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,7 +19,7 @@ import com.dadayiksun.crm.cycle.domain.GroomInterval;
 import com.dadayiksun.crm.cycle.domain.GroomIntervalBasis;
 import com.dadayiksun.crm.cycle.domain.PetProfile;
 import com.dadayiksun.crm.cycle.domain.Schedule;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.domain.VaccineRule;
 import com.dadayiksun.crm.cycle.domain.VisitInfo;
 
@@ -685,10 +686,10 @@ class CycleServiceTest {
             ScheduleContactUpdater updater = new ScheduleContactUpdater(schedules);
             TransactionSynchronizationManager.setActualTransactionActive(true);
             try {
-                updater.update(1, "NO_ANSWER", 1, TODAY.plusDays(1));
+                updater.update(1, ContactState.NO_ANSWER, 1, TODAY.plusDays(1));
                 assertThat(schedules.findById(1).orElseThrow().contactState()).isEqualTo("NO_ANSWER");
-                assertThatThrownBy(() -> updater.update(1, "SOMETHING", 0, null)).isInstanceOf(IllegalArgumentException.class);
-                assertThatThrownBy(() -> updater.update(1, "BOOKED", -1, null)).isInstanceOf(IllegalArgumentException.class);
+                assertThatThrownBy(() -> updater.update(1, null, 0, null)).isInstanceOf(IllegalArgumentException.class);
+                assertThatThrownBy(() -> updater.update(1, ContactState.BOOKED, -1, null)).isInstanceOf(IllegalArgumentException.class);
             } finally {
                 TransactionSynchronizationManager.setActualTransactionActive(false);
             }

@@ -18,7 +18,7 @@ import org.springframework.stereotype.Repository;
 import com.dadayiksun.crm.cycle.domain.GroomInterval;
 import com.dadayiksun.crm.cycle.domain.GroomIntervalBasis;
 import com.dadayiksun.crm.cycle.domain.Schedule;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 
 /** {@link ScheduleRepository}의 MySQL 구현. 날짜 더하기는 DATE_ADD, '오늘'은 백엔드가 넘긴다 (DB 설계 1장). */
 @Repository

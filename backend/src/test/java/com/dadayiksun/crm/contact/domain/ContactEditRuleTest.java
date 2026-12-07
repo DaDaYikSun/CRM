@@ -21,8 +21,8 @@ class ContactEditRuleTest {
 
     @Test
     void 통화한_사람은_전화_기록만_다음_연락_예정일은_전화_안_받음_행만() {
-        assertThat(ContactEditRule.talkedWithEditable("PHONE")).isTrue();
-        assertThat(ContactEditRule.talkedWithEditable("SMS")).isFalse();
+        assertThat(ContactEditRule.talkedWithEditable(ContactMethod.PHONE)).isTrue();
+        assertThat(ContactEditRule.talkedWithEditable(ContactMethod.SMS)).isFalse();
         assertThat(ContactEditRule.nextContactDateEditable("NO_ANSWER")).isTrue();
         assertThat(ContactEditRule.nextContactDateEditable("BOOKED")).isFalse();
         assertThat(ContactEditRule.nextContactDateEditable(null)).isFalse();

@@ -1,5 +1,6 @@
 package com.dadayiksun.crm.contact.service;
 
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.reservation.service.ReservationCommands;
 import java.util.ArrayList;
@@ -35,9 +36,21 @@ class ContactSaveServiceTest {
     private ContactSaveService service;
     /** 예약 주인 인터페이스 가짜: 부른 값만 남긴다 (#434) */
     private final List<Object[]> reserved = new ArrayList<>();
-    private final ReservationCommands reservations = (draft, contactLogId, staffId) -> {
-        reserved.add(new Object[] {draft, contactLogId, staffId});
-        return new ReservationCommands.Created(500L + reserved.size(), draft.startTime().plusMinutes(30));
+    /** 연락 행을 넣기 전에 아이 잠금을 불렀는지 (#638): 부를 때 이미 들어간 연락 행 수도 남긴다 */
+    private final List<java.util.Collection<Long>> lockedPets = new ArrayList<>();
+    private final List<Integer> rowsWhenLocked = new ArrayList<>();
+    private final ReservationCommands reservations = new ReservationCommands() {
+        @Override
+        public void lockBeforeContact(java.util.Collection<Long> petIds) {
+            lockedPets.add(List.copyOf(petIds));
+            rowsWhenLocked.add(logs.rows.size());
+        }
+
+        @Override
+        public ReservationCommands.Created create(ReservationCommands.Draft draft, Long contactLogId, long staffId) {
+            reserved.add(new Object[] {draft, contactLogId, staffId});
+            return new ReservationCommands.Created(500L + reserved.size(), draft.startTime().plusMinutes(30));
+        }
     };
 
     @BeforeEach
@@ -54,8 +67,8 @@ class ContactSaveServiceTest {
     @Test
     void 예약함에서_같은_아이_접종_두_항목은_예약_하나로_잡고_첫_연락_행을_잇는다() {
         query.open.clear();
-        query.open.addAll(List.of(new OpenSchedule(101, 12, GUARDIAN, true, "VACCINE", 1L),
-                new OpenSchedule(102, 12, GUARDIAN, true, "VACCINE", 4L)));
+        query.open.addAll(List.of(new OpenSchedule(101, 12, GUARDIAN, true, ServiceType.VACCINE, 1L),
+                new OpenSchedule(102, 12, GUARDIAN, true, ServiceType.VACCINE, 4L)));
         SaveContactRequest req = new SaveContactRequest(GUARDIAN, "PHONE", "SELF", null, null,
                 List.of(new SaveContactRequest.Item(101L, "BOOKED"), new SaveContactRequest.Item(102L, "BOOKED")), false,
                 List.of(new SaveContactRequest.Reservation(12L, "VACCINE", List.of(101L, 102L), LocalDate.of(2026, 12, 9),
@@ -75,8 +88,8 @@ class ContactSaveServiceTest {
     void 잠금을_기다리는_사이_주기가_끝났으면_400이고_연락도_예약도_저장하지_않는다() {
         // 같은 아이의 방문 저장이 먼저 주기를 끝낸 경우 (PR #487 CodeRabbit 리뷰)
         query.open.clear();
-        query.open.addAll(List.of(new OpenSchedule(101, 12, GUARDIAN, true, "VACCINE", 1L),
-                new OpenSchedule(102, 12, GUARDIAN, true, "VACCINE", 4L)));
+        query.open.addAll(List.of(new OpenSchedule(101, 12, GUARDIAN, true, ServiceType.VACCINE, 1L),
+                new OpenSchedule(102, 12, GUARDIAN, true, ServiceType.VACCINE, 4L)));
         query.closedAfterLock.add(102L);
         SaveContactRequest req = new SaveContactRequest(GUARDIAN, "PHONE", "SELF", null, null,
                 List.of(new SaveContactRequest.Item(101L, "BOOKED"), new SaveContactRequest.Item(102L, "BOOKED")), false,
@@ -93,7 +106,7 @@ class ContactSaveServiceTest {
     @Test
     void 예약함이_아닌_항목으로_예약을_잡으면_400이고_연락도_저장하지_않는다() {
         query.open.clear();
-        query.open.add(new OpenSchedule(103, 13, GUARDIAN, true, "GROOMING", null));
+        query.open.add(new OpenSchedule(103, 13, GUARDIAN, true, ServiceType.GROOMING, null));
         SaveContactRequest req = new SaveContactRequest(GUARDIAN, "PHONE", "SELF", null, null,
                 List.of(new SaveContactRequest.Item(103L, "NO_ANSWER")), false,
                 List.of(new SaveContactRequest.Reservation(13L, "GROOMING", List.of(103L), LocalDate.of(2026, 12, 9),
@@ -260,6 +273,45 @@ class ContactSaveServiceTest {
     }
 
     @Test
+    void 메모_글자_수는_이모지도_한_글자로_센다() { // 예약 메모와 같은 codePointCount (#638)
+        service.save(request("🐶".repeat(200), null, item(101, "BOOKED")), STAFF);
+        assertThat(logs.rows).hasSize(1);
+        assertThatThrownBy(() -> service.save(request("🐶".repeat(201), null, item(101, "BOOKED")), STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields()).extracting("field").contains("memo"));
+    }
+
+    @Test
+    void 예약_없는_저장도_연락_행을_넣기_전에_아이를_잠근다() { // 아이 → 주기 순서, 교착 막기 (#638)
+        List<Integer> rowsAtPetLock = new ArrayList<>();
+        ContactFakes.Query recording = new ContactFakes.Query() {
+            @Override
+            public void lockPets(java.util.Collection<Long> petIds) {
+                super.lockPets(petIds);
+                rowsAtPetLock.add(logs.rows.size());
+            }
+        };
+        recording.open.addAll(query.open);
+        service = new ContactSaveService(recording, logs, followUp, ContactFakes.clock(), reservations);
+
+        service.save(request(null, null, item(101, "NO_ANSWER"), item(103, "REFUSED")), STAFF);
+
+        assertThat(recording.lockedPets).hasSize(1);
+        assertThat(recording.lockedPets.get(0)).containsExactlyInAnyOrder(12L, 13L);
+        assertThat(rowsAtPetLock).containsExactly(0);
+        assertThat(lockedPets).isEmpty(); // 예약이 없으면 예약 설정 행 잠금(lockBeforeContact)은 걸지 않는다 (PR #648 리뷰)
+    }
+
+    @Test
+    void 예약_없는_저장도_잠그는_사이_끝난_주기면_400이고_저장하지_않는다() { // #638
+        query.closedAfterLock.add(101L);
+
+        assertThatThrownBy(() -> service.save(request(null, null, item(101, "NO_ANSWER")), STAFF))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.fields())
+                        .extracting(ErrorResponse.FieldError::field).containsExactly("items"));
+        assertThat(logs.rows).isEmpty();
+    }
+
+    @Test
     void 연락_방법_통화한_사람도_정해진_값만() {
         SaveContactRequest bad = new SaveContactRequest(GUARDIAN, "KAKAO", "FRIEND", null, null,
                 List.of(item(101, "BOOKED")), false);
@@ -279,6 +331,16 @@ class ContactSaveServiceTest {
                 new HouseholdRule.Schedule(201, 14, true, null), new HouseholdRule.Schedule(202, 15, false, null),
                 new HouseholdRule.Schedule(203, 16, true, LocalDate.of(2026, 11, 25)),
                 new HouseholdRule.Schedule(204, 17, true, LocalDate.of(2026, 11, 24))));
+    }
+
+    @Test
+    void 같은_집_일괄_적용이면_형제_아이까지_먼저_잠근다() { // 형제 주기만 잠그면 형제 평범한 저장과 교착 (PR #648 리뷰)
+        household();
+        query.guardianPets.addAll(List.of(12L, 13L, 14L, 15L, 16L, 17L));
+
+        service.save(householdRequest(true, item(101, "BOOKED")), STAFF);
+
+        assertThat(query.lockedPets).containsExactly(List.of(12L, 13L, 14L, 15L, 16L, 17L));
     }
 
     private static SaveContactRequest householdRequest(Boolean apply, SaveContactRequest.Item... items) {

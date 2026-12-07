@@ -23,12 +23,15 @@ import com.dadayiksun.crm.common.error.ErrorCode;
 import com.dadayiksun.crm.common.response.ErrorResponse;
 import com.dadayiksun.crm.common.time.KstClock;
 import com.dadayiksun.crm.contact.domain.ContactEditRule;
+import com.dadayiksun.crm.contact.domain.ContactMethod;
 import com.dadayiksun.crm.contact.domain.ContactResult;
 import com.dadayiksun.crm.contact.domain.FollowUpRule;
 import com.dadayiksun.crm.contact.domain.HouseholdRule;
+import com.dadayiksun.crm.contact.domain.TalkedWith;
 import com.dadayiksun.crm.contact.dto.SaveContactRequest;
 import com.dadayiksun.crm.contact.repository.ContactLogRepository;
 import com.dadayiksun.crm.contact.repository.ContactQuery;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.reservation.service.ReservationCommands;
 
 /**
@@ -51,8 +54,6 @@ import com.dadayiksun.crm.reservation.service.ReservationCommands;
 public class ContactSaveService {
 
     static final int MEMO_MAX = 200;
-    private static final Set<String> METHODS = Set.of("PHONE", "SMS");
-    private static final Set<String> TALKED_WITH = Set.of("SELF", "FAMILY");
 
     private final ContactQuery query;
     private final ContactLogRepository logs;
@@ -83,16 +84,17 @@ public class ContactSaveService {
         }
         if (req.method() == null || req.method().isBlank()) {
             errors.add(required("method", "연락 방법"));
-        } else if (!METHODS.contains(req.method())) {
+        } else if (ContactMethod.parse(req.method()).isEmpty()) {
             errors.add(invalid("method"));
         }
-        if (req.talkedWith() != null && !TALKED_WITH.contains(req.talkedWith())) {
+        ContactMethod method = ContactMethod.parse(req.method()).orElse(null);
+        if (req.talkedWith() != null && TalkedWith.parse(req.talkedWith()).isEmpty()) {
             errors.add(invalid("talkedWith"));
         }
         // 통화한 사람은 전화 기록에만 남긴다 (POL-CNT-003, API 설계 3-6 '문자면 null', #361). 문자면 받은 값을 버린다
-        String talkedWith = ContactEditRule.talkedWithEditable(req.method()) ? req.talkedWith() : null;
+        String talkedWith = ContactEditRule.talkedWithEditable(method) ? req.talkedWith() : null;
         String memo = req.memo() == null || req.memo().isBlank() ? null : req.memo().strip();
-        if (memo != null && memo.length() > MEMO_MAX) {
+        if (memo != null && memo.codePointCount(0, memo.length()) > MEMO_MAX) {
             errors.add(invalid("memo"));
         }
         List<SaveContactRequest.Item> items = req.items() == null ? List.of() : req.items();
@@ -135,16 +137,24 @@ public class ContactSaveService {
             throwIfAny(List.of(invalid("items")));
         }
         List<ReservationCommands.Draft> drafts = reservationDrafts(req, items, results, open);
-        if (!drafts.isEmpty()) {
-            // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
-            // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래)
-            reservations.lockBeforeContact(drafts.stream().map(ReservationCommands.Draft::petId).toList());
+        // 연락 기록 INSERT가 주기 행에 잠금(외래 키)을 걸기 전에 예약 쓰기 → 아이 행을 먼저 잡는다. 방문 기록(아이 → 주기)과
+        // 순서가 같아야 교착하지 않는다 (PR #459 · #466 CodeRabbit 리뷰, DB 설계 4-16 아래). 예약 없는 평범한 저장도 아이 행을
+        // 먼저 잡되, 예약 설정 행 잠금은 예약을 함께 잡을 때만 건다: 연락만 저장할 때 예약 쓰기와 줄 서지 않게 (#638, PR #648 리뷰)
+        // 같은 집 일괄 적용이면 형제 아이에게도 연락 행을 넣으므로 그 보호자의 아이를 모두 먼저 잠근다. 형제 주기만 잠그면
+        // 형제를 평범하게 저장하는 쪽(아이 → 주기)과 거꾸로 잡혀 교착한다 (PR #648 CodeRabbit 리뷰)
+        List<Long> petIds = applyToHousehold
+                ? query.petIdsOf(req.guardianId())
+                : open.values().stream().map(ContactQuery.OpenSchedule::petId).toList();
+        if (drafts.isEmpty()) {
+            query.lockPets(petIds);
+        } else {
+            reservations.lockBeforeContact(petIds);
         }
         if (open.values().stream().anyMatch(s -> !s.petActive())) {
             throw new ApiException(ErrorCode.PET_RAINBOW);
         }
         // 수신 동의가 없으면 문자 연락 기록도 남기지 않는다 (POL-REG-010, 화면 설계 SCR-S04-03). 화면은 버튼을 끄기만 한다
-        if ("SMS".equals(req.method())
+        if (ContactMethod.parse(req.method()).orElse(null) == ContactMethod.SMS
                 && !query.guardian(req.guardianId()).map(g -> g.smsAgreed()).orElse(false)) {
             throw new ApiException(ErrorCode.SMS_NOT_AGREED);
         }
@@ -159,7 +169,8 @@ public class ContactSaveService {
         // 잠금을 기다리는 사이 같은 아이의 방문 저장이 주기를 끝냈을 수 있다: 잠가 읽어 아직 열린 주기만 받는다.
         // 끝난 주기에 연락 기록과 예약을 잇지 않는다 (PR #487 리뷰). 같은 집 주기 잠금 뒤에 해야 두 저장이 주기 행을
         // 같은 순서(같은 집 → 요청)로 잡아 교착하지 않는다 (PR #481 CodeRabbit 리뷰)
-        if (!drafts.isEmpty() && query.lockOpenScheduleIds(seen).size() != seen.size()) {
+        // 평범한 저장도 INSERT 전에 주기를 잠근다: 뒤 후속 처리의 FOR UPDATE가 INSERT의 공유 잠금을 올리다 두 저장이 서로 기다리지 않게 (#638)
+        if (query.lockOpenScheduleIds(seen).size() != seen.size()) {
             throwIfAny(List.of(invalid("items")));
         }
         Map<Long, Long> logIdBySchedule = new HashMap<>();
@@ -211,18 +222,19 @@ public class ContactSaveService {
         for (int i = 0; i < rows.size(); i++) {
             SaveContactRequest.Reservation r = rows.get(i);
             List<Long> ids = r == null || r.scheduleIds() == null ? List.of() : r.scheduleIds();
-            boolean ok = r != null && r.petId() != null && !ids.isEmpty()
-                    && groups.add(r.petId() + ":" + r.serviceType())
+            ServiceType service = r == null ? null : ServiceType.parse(r.serviceType()).orElse(null);
+            boolean ok = r != null && r.petId() != null && service != null && !ids.isEmpty()
+                    && groups.add(r.petId() + ":" + service)
                     && ids.stream().allMatch(id -> booked.contains(id) && used.add(id)
-                            && open.get(id).petId() == r.petId() && open.get(id).serviceType().equals(r.serviceType()));
+                            && open.get(id).petId() == r.petId() && open.get(id).serviceType() == service);
             if (!ok) {
                 errors.add(invalid("reservations[" + i + "].scheduleIds"));
                 continue;
             }
-            List<Long> vaccineTypes = "VACCINE".equals(r.serviceType())
+            List<Long> vaccineTypes = service == ServiceType.VACCINE
                     ? ids.stream().map(id -> open.get(id).vaccineTypeId()).distinct().toList()
                     : List.of();
-            Long groomer = "GROOMING".equals(r.serviceType()) ? r.groomerStaffId() : null; // 접종이면 무시 (API 설계 3-6)
+            Long groomer = service == ServiceType.GROOMING ? r.groomerStaffId() : null; // 접종이면 무시 (API 설계 3-6)
             drafts.add(new ReservationCommands.Draft(r.petId(), r.serviceType(), vaccineTypes, r.reservedOn(),
                     r.startTime(), groomer, r.memo()));
         }

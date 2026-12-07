@@ -26,7 +26,6 @@ class KstClockTest {
     void 이번_주는_월요일부터_일요일() {
         // 한국 2026-11-26 (목)
         KstClock clock = at("2026-11-26T03:00:00Z");
-        assertThat(clock.weekStart()).isEqualTo(LocalDate.of(2026, 11, 23));
         assertThat(clock.weekEnd()).isEqualTo(LocalDate.of(2026, 11, 29));
     }
 
@@ -34,12 +33,6 @@ class KstClockTest {
     void 일요일_밤도_같은_주() {
         // 한국 2026-11-29 (일) 23:30 = UTC 14:30
         KstClock clock = at("2026-11-29T14:30:00Z");
-        assertThat(clock.weekStart()).isEqualTo(LocalDate.of(2026, 11, 23));
         assertThat(clock.weekEnd()).isEqualTo(LocalDate.of(2026, 11, 29));
-    }
-
-    @Test
-    void 시간에는_09_00_오프셋() {
-        assertThat(at("2026-11-26T03:00:00Z").nowWithOffset().getOffset()).isEqualTo(ZoneOffset.ofHours(9));
     }
 }

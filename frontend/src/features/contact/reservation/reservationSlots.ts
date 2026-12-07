@@ -13,13 +13,20 @@ export function nowKstHhmm(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
 }
 
-function toMinutes(hhmm: string): number {
+/** 'HH:mm' → 하루 시작부터 분 */
+export function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
 }
 
-function toHhmm(minutes: number): string {
+/** 분 → 'HH:mm' */
+export function toHhmm(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** 'YYYY-MM-DD'의 요일 한 글자 ('일' ~ '토') */
+export function weekdayOf(date: string): string {
+  return "일월화수목금토"[new Date(`${date}T00:00:00Z`).getUTCDay()];
 }
 
 /** 영업시간 안의 30분 칸 시작 시각. 걸리는 시간이 닫는 시각을 넘는 칸은 뺀다 (POL-RSV-004 · 005 · 006) */

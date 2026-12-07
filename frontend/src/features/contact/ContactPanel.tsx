@@ -21,12 +21,12 @@ import {
   type TalkedWith,
 } from "@/lib/api/contact";
 import { todayKst } from "@/lib/utils/date";
+import { formatPhone } from "@/lib/utils/phone";
 import type { PageData } from "@/types/common";
 import {
   canSave,
   COPY,
   defaultNextContactDate,
-  formatPhone,
   historyPager,
   lastContactLine,
   panelShortcut,

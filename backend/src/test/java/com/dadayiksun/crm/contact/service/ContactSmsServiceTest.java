@@ -1,5 +1,6 @@
 package com.dadayiksun.crm.contact.service;
 
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -44,7 +45,7 @@ class ContactSmsServiceTest {
                                     boolean active, String service, String vaccine, String due) {
         // 테스트 안에서 주요 접종이 아닌 것은 심장사상충 예방약뿐
         boolean major = vaccine != null && !vaccine.startsWith("심장사상충");
-        return new SmsTarget(scheduleId, petId, petName, guardianId, "01000000000", agreed, active, service, vaccine,
+        return new SmsTarget(scheduleId, petId, petName, guardianId, "01000000000", agreed, active, ServiceType.valueOf(service), vaccine,
                 major, LocalDate.parse(due));
     }
 

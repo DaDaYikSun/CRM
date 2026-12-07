@@ -4,8 +4,11 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import com.dadayiksun.crm.contact.repository.ContactQuery;
+import com.dadayiksun.crm.cycle.domain.ContactState;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.service.ScheduleContactUpdater;
 import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
+import com.dadayiksun.crm.reservation.domain.ReservationRules;
 
 /**
  * 노쇼 → 다음 날 연락 대상 (#436, FR-RSV-004, POL-RSV-010, DB 설계 5-5, API 설계 4-1). '노쇼 표시됨'을 같은 트랜잭션에서 듣는다.
@@ -19,9 +22,6 @@ import com.dadayiksun.crm.reservation.domain.ReservationNoShowMarkedEvent;
  */
 @Component
 public class ContactNoShowListener {
-
-    /** 노쇼 다음 날 다시 연락 대상 (POL-RSV-010, 고정값) */
-    static final int NEXT_CONTACT_DAYS = 1;
 
     private final ContactQuery query;
     private final ScheduleContactUpdater schedules;
@@ -39,11 +39,11 @@ public class ContactNoShowListener {
         // 접종은 다시 잡힌 종류만 빼고 올린다 (종류마다 주기가 따로, PR #461 · #465 · #466 리뷰)
         java.util.List<Long> types = event.vaccineTypeIds().stream()
                 .filter(t -> !event.rebookedVaccineTypeIds().contains(t)).toList();
-        if ("VACCINE".equals(event.serviceType()) && types.isEmpty()) {
+        if (event.serviceType() == ServiceType.VACCINE && types.isEmpty()) {
             return;
         }
         for (Long scheduleId : query.openScheduleIdsOf(event.petId(), event.serviceType(), types)) {
-            schedules.update(scheduleId, "NONE", 0, event.markedOn().plusDays(NEXT_CONTACT_DAYS));
+            schedules.update(scheduleId, ContactState.NONE, 0, event.markedOn().plusDays(ReservationRules.NO_SHOW_NEXT_CONTACT_DAYS));
         }
     }
 }

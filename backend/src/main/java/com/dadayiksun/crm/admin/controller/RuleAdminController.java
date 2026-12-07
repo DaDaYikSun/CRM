@@ -2,16 +2,16 @@ package com.dadayiksun.crm.admin.controller;
 
 import java.util.List;
 
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.dadayiksun.crm.admin.dto.AdminSettings;
+import com.dadayiksun.crm.admin.service.SettingsAdminService;
 import com.dadayiksun.crm.auth.access.AdminOnly;
 import com.dadayiksun.crm.common.response.ApiResponse;
-import com.dadayiksun.crm.customer.service.RainbowHoldSettingService;
 import com.dadayiksun.crm.cycle.domain.RuleSettings.CoatInterval;
 import com.dadayiksun.crm.cycle.domain.RuleSettings.VaccineRuleGroup;
 import com.dadayiksun.crm.cycle.service.CycleRuleService;
@@ -26,11 +26,11 @@ import com.dadayiksun.crm.cycle.service.CycleRuleService;
 public class RuleAdminController {
 
     private final CycleRuleService cycleRules;
-    private final RainbowHoldSettingService rainbowHold;
+    private final SettingsAdminService settings;
 
-    public RuleAdminController(CycleRuleService cycleRules, RainbowHoldSettingService rainbowHold) {
+    public RuleAdminController(CycleRuleService cycleRules, SettingsAdminService settings) {
         this.cycleRules = cycleRules;
-        this.rainbowHold = rainbowHold;
+        this.settings = settings;
     }
 
     @GetMapping("/vaccine-rules")
@@ -55,22 +55,16 @@ public class RuleAdminController {
     }
 
     @GetMapping("/settings")
-    public ApiResponse<Settings> settings() {
-        return ApiResponse.of(new Settings(cycleRules.missThresholdDays(), rainbowHold.rainbowHoldDays()));
+    public ApiResponse<AdminSettings> settings() {
+        return ApiResponse.of(settings.read());
     }
 
-    /** 두 값을 한 트랜잭션으로: 하나가 틀리면 둘 다 저장하지 않는다 (POL-ERR-006) */
+    /** 두 값을 한 트랜잭션으로 저장하는 일은 admin Service가 한다 (POL-ERR-006, #617) */
     @PutMapping("/settings")
-    @Transactional
-    public ApiResponse<Settings> saveSettings(@RequestBody Settings body) {
-        cycleRules.saveMissThresholdDays(body.missThresholdDays());
-        rainbowHold.save(body.rainbowHoldDays());
-        return settings();
+    public ApiResponse<AdminSettings> saveSettings(@RequestBody AdminSettings body) {
+        return ApiResponse.of(settings.save(body));
     }
 
     public record Recalculated(int recalculatedPetCount) {
-    }
-
-    public record Settings(Integer missThresholdDays, Integer rainbowHoldDays) {
     }
 }

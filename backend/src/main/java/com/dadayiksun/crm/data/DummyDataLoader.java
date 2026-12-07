@@ -30,11 +30,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.dadayiksun.crm.contact.service.ContactFollowUpService;
 import com.dadayiksun.crm.customer.domain.Chosung;
+import com.dadayiksun.crm.customer.domain.PetStatus;
 import com.dadayiksun.crm.cycle.domain.Schedule;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
 import com.dadayiksun.crm.cycle.service.CycleQueryService;
 import com.dadayiksun.crm.cycle.service.CycleService;
 import com.dadayiksun.crm.cycle.service.MissJudgementJob;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.visit.domain.VisitRecordedEvent;
 
 /**
@@ -191,7 +192,7 @@ public class DummyDataLoader implements ApplicationRunner {
         // 다시 계산은 '오늘' 기준이라, 무지개다리 날부터 적재일 전까지 예정이 된 OPEN 주기도 그날 기준으로 VOID한다
         // (그날 표시했다면 VOID됐을 행, POL-END-002). 그날 전에 이미 지난 주기 · 판정은 그대로 (PR #226 리뷰)
         for (Map<String, String> p : pets) {
-            if (!"RAINBOW".equals(p.get("status"))) {
+            if (PetStatus.valueOf(p.get("status")) != PetStatus.RAINBOW) {
                 continue;
             }
             long petId = petIds.get(p.get("pet_id"));
@@ -267,7 +268,7 @@ public class DummyDataLoader implements ApplicationRunner {
 
     private long insertVisit(long petId, DummyTimeline.Event e, Map<String, Long> vaccineIds, Map<String, Long> staffIds) {
         Map<String, String> v = e.row();
-        Long vaccineTypeId = "VACCINE".equals(e.service())
+        Long vaccineTypeId = ServiceType.valueOf(e.service()) == ServiceType.VACCINE
                 ? require(vaccineIds, v.get("vaccine_type_code"), "접종 종류") : null;
         return insert("""
                 INSERT INTO visit (pet_id, service_type, vaccine_type_id, visit_date, memo, brought_by_phone, created_by, created_at)

@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -66,6 +67,11 @@ class GlobalExceptionHandlerTest {
         @PostMapping("/api/sample/boom")
         ApiResponse<String> boomSave() {
             throw new IllegalStateException("boom");
+        }
+
+        @GetMapping("/api/sample/header")
+        ApiResponse<String> header(@RequestHeader("X-Sample") String value) {
+            return ApiResponse.of(value);
         }
     }
 
@@ -135,5 +141,19 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.message").value("입력한 값을 확인해 주세요."))
                 .andExpect(jsonPath("$.error.fields").doesNotExist());
+    }
+
+    @Test
+    void 지원하지_않는_Content_Type은_500이_아니라_400() throws Exception { // #638
+        mvc.perform(post("/api/sample").contentType(MediaType.TEXT_PLAIN).content("보리"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void 요청_바인딩_실패는_500이_아니라_400() throws Exception { // 빠진 필수 헤더 = ServletRequestBindingException (#638)
+        mvc.perform(get("/api/sample/header"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
     }
 }

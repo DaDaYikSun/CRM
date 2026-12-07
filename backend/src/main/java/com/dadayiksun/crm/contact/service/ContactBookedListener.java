@@ -4,6 +4,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import com.dadayiksun.crm.contact.repository.ContactQuery;
+import com.dadayiksun.crm.cycle.domain.ContactState;
 import com.dadayiksun.crm.cycle.service.ScheduleContactUpdater;
 import com.dadayiksun.crm.reservation.domain.ReservationBookedEvent;
 
@@ -26,7 +27,7 @@ public class ContactBookedListener {
     @EventListener
     public void onBooked(ReservationBookedEvent event) {
         for (Long scheduleId : query.openScheduleIdsOf(event.petId(), event.serviceType(), event.vaccineTypeIds())) {
-            schedules.update(scheduleId, "BOOKED", 0, null);
+            schedules.update(scheduleId, ContactState.BOOKED, 0, null);
         }
     }
 }

@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.dadayiksun.crm.cycle.domain.PetProfile;
-import com.dadayiksun.crm.cycle.domain.ServiceType;
+import com.dadayiksun.crm.visit.domain.ServiceType;
 import com.dadayiksun.crm.cycle.domain.VaccineRule;
 import com.dadayiksun.crm.cycle.domain.VisitInfo;
 

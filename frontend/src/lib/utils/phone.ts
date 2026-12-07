@@ -27,3 +27,6 @@ export function formatHospitalPhone(stored: string): string {
     stored
   );
 }
+
+/** 보호자 · 병원 번호 표시 (S-04 · S-06 같은 규칙, #636). 02는 02-0000-0000처럼 두 자리로 자른다 */
+export const formatPhone = formatHospitalPhone;
