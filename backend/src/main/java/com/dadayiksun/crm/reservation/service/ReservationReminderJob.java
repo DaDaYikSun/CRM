@@ -13,8 +13,6 @@ import org.springframework.stereotype.Component;
 import com.dadayiksun.crm.common.setting.SettingKey;
 import com.dadayiksun.crm.common.setting.SettingService;
 import com.dadayiksun.crm.common.time.KstClock;
-import com.dadayiksun.crm.contact.sms.SmsSender;
-import com.dadayiksun.crm.reservation.domain.ReservationReminderMessage;
 import com.dadayiksun.crm.reservation.repository.ReservationRepository;
 
 /**
@@ -27,14 +25,19 @@ public class ReservationReminderJob {
     /** POL-RSV-017: 이 시각 이후에 만든 예약은 알림에서 뺀다 */
     static final LocalTime SEND_AT = LocalTime.of(18, 0);
 
+    /** 야간 경고 시간(POL-CNT-007): 21시 이상 또는 8시 전에는 보내지 않는다 */
+    static boolean isNight(LocalTime now) {
+        return now.getHour() >= 21 || now.getHour() < 8;
+    }
+
     private static final Logger log = LoggerFactory.getLogger(ReservationReminderJob.class);
 
     private final ReservationRepository reservations;
     private final SettingService settings;
-    private final SmsSender sms;
+    private final ReminderSms sms;
     private final KstClock clock;
 
-    public ReservationReminderJob(ReservationRepository reservations, SettingService settings, SmsSender sms,
+    public ReservationReminderJob(ReservationRepository reservations, SettingService settings, ReminderSms sms,
             KstClock clock) {
         this.reservations = reservations;
         this.settings = settings;
@@ -45,7 +48,7 @@ public class ReservationReminderJob {
     @Scheduled(cron = "0 0 18 * * *", zone = "Asia/Seoul")
     public int run() {
         LocalDateTime now = clock.now();
-        if (ReservationReminderMessage.isNight(now.toLocalTime())) {
+        if (isNight(now.toLocalTime())) {
             return 0;
         }
         LocalDate today = now.toLocalDate();
@@ -58,7 +61,7 @@ public class ReservationReminderJob {
         String hospitalPhone = settings.getString(SettingKey.HOSPITAL_PHONE);
         int sent = 0;
         for (ReservationRepository.ReminderTarget t : targets) {
-            if (ReservationReminderMessage.isNight(clock.now().toLocalTime())) {
+            if (isNight(clock.now().toLocalTime())) {
                 break; // 오래 걸려 야간(POL-CNT-007)에 들어섰으면 남은 문자는 보내지 않는다
             }
             // 한 예약의 실패(잠금 대기 초과 등)가 다른 예약 발송을 막지 않게 예약별로 처리한다
@@ -69,12 +72,12 @@ public class ReservationReminderJob {
                     continue;
                 }
                 marked = true;
-                if (ReservationReminderMessage.isNight(clock.now().toLocalTime())) {
+                if (isNight(clock.now().toLocalTime())) {
                     reservations.releaseReminder(t.reservationId()); // 표시를 기다리는 사이 야간이 됨
                     break;
                 }
-                sms.send(t.phone(), ReservationReminderMessage.build(hospitalName, t.petName(), t.serviceType(),
-                        t.vaccineName(), t.reservedOn(), today, t.start(), hospitalPhone));
+                sms.send(new ReminderSms.Reminder(t.phone(), hospitalName, hospitalPhone, t.petName(), t.serviceType(),
+                        t.vaccineName(), t.reservedOn(), today, t.start()));
                 sent++;
             } catch (RuntimeException e) {
                 log.warn("예약 전날 안내 문자를 보내지 못했다 (reservationId={}): {}", t.reservationId(), e.toString());
@@ -86,6 +89,7 @@ public class ReservationReminderJob {
                     }
                 }
             }
-        }        return sent;
+        }
+        return sent;
     }
 }
