@@ -90,6 +90,8 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
   const range = view === "DAY" ? { start: date, end: date } : weekOf(date);
   const service = grooming ? "GROOMING" : filter === "ALL" ? undefined : filter;
   const typeId = filter === "VACCINE" && vaccineTypeId ? Number(vaccineTypeId) : undefined;
+  // 조회 조건 키: 날짜 · 보기 · 서비스 · 접종 종류. 같은 조건 다시 부르기(reload)는 빼서 저장 뒤 깜빡이지 않게 한다 (#636)
+  const queryKey = `${range.start}|${range.end}|${service ?? ""}|${typeId ?? ""}`;
   const lines = useQueryWithRetry(
     () =>
       getReservations(range.start, range.end, service, typeId).then(
@@ -100,7 +102,7 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
             setToast(pendingNotice.current.text);
             pendingNotice.current = null;
           }
-          return result;
+          return { key: queryKey, result };
         },
         (error: unknown) => {
           if (pendingNotice.current?.reload === reload) pendingNotice.current = null;
@@ -110,9 +112,11 @@ export function ReservationScreen({ role, grooming }: { role: Role; grooming?: G
     [range.start, range.end, service, typeId, reload, grooming?.reloadKey],
   );
   const nowHhmm = nowKstHhmm(now);
-  const days = byDay(lines.data ?? []);
+  // 조건을 바꾼 직후 응답 전에는 이전 결과를 새 조건의 것으로 보이지 않는다: 찬 칸이 빈 칸 · 예약 버튼으로 보이지 않게 (#636)
+  const shown = lines.data?.key === queryKey ? lines.data.result : null;
+  const days = byDay(shown ?? []);
   // 조회 중이거나 실패했을 때(data 없음)는 빈 목록이 아니다: 빈 칸 예약 버튼과 빈 상태 문구는 조회에 성공했을 때만 (PR #487 CodeRabbit 리뷰)
-  const loaded = lines.data !== null;
+  const loaded = shown !== null;
   // 빈 칸 버튼은 지금 예약할 수 있는 칸에만 (지난 시각 · 쉬는 날 · 2개월 넘음 빼고, 모달 시간 고르기와 같은 기준)
   const open = settings ? availableStarts(date, today, nowHhmm, settings, SLOT_MINUTES) : [];
   const step = view === "DAY" ? 1 : 7;

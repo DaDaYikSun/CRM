@@ -128,7 +128,7 @@ public class VisitService {
             // 미래 날짜, 생년월일보다 이른 날짜 (PR #220 리뷰: 접종 계산이 500으로 끝나던 경우). 문구는 공통 문구 (API 설계 7장 14번 · 18번)
             errors.add(invalid("visitDate"));
         }
-        if (memo != null && memo.length() > MEMO_MAX) {
+        if (memo != null && memo.codePointCount(0, memo.length()) > MEMO_MAX) {
             errors.add(invalid("memo"));
         }
         if (!BroughtByPhone.isValid(broughtBy)) {
