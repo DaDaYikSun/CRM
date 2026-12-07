@@ -3,7 +3,7 @@
 // 근거: docs/planning/더미 데이터 작성 매뉴얼(2026-11-23).md 2 · 3 · 4장, DDL(2026-11-23).sql, 팀 결정 K8 · T1 · T15 · K23 · K24
 //
 // 실행: node backend/scripts/dummy/generate-dummy.mjs   (DUMMY_END_DATE=2026-12-10 처럼 끝 날짜를 줄 수 있다, #320)
-//   → backend/src/main/resources/db/dummy/*.csv 6개를 다시 만든다.
+//   → backend/src/main/resources/db/dummy/*.csv 7개를 다시 만든다 (예약은 적재하는 날부터 3주 앞날까지).
 //   씨앗(SEED)과 끝 날짜가 같으면 몇 번을 돌려도 같은 파일이 나온다.
 //
 // 실제 사람 · 병원 정보는 넣지 않는다. 전화번호는 010-0000-0000 ~ 010-0999-9999 범위만 쓴다 (POL-DATA-001).
@@ -19,9 +19,9 @@ const OUT_DIR = resolve(HERE, '../../src/main/resources/db/dummy');
 // ---------------------------------------------------------------------
 // 설정
 // ---------------------------------------------------------------------
-// 씨앗: 매뉴얼 목표(누락률 3-4 · 결과별 전환 3-3 · 연락 700~1,300건)와 누락 아이 60~100마리를 모두 만족하는 값으로 골랐다 (PR #238 리뷰, #410에서 끝 날짜 2026-12-01 기준으로 다시 고름).
+// 씨앗: 매뉴얼 목표(누락률 3-4 · 결과별 전환 3-3 · 연락 700~1,300건)와 누락 아이 60~100마리를 모두 만족하는 값으로 골랐다 (PR #238 리뷰, #410에서 2026-12-01 · 12월 시연 준비에서 끝 날짜 2026-12-06 기준으로 다시 고름).
 // 끝 날짜가 바뀌면 같은 씨앗이라도 데이터가 달라진다. 목표에서 벗어나면 DUMMY_SEED로 바꿔 본다 (README '시연 전 다시 넣기')
-const SEED = Number(process.env.DUMMY_SEED ?? 25);
+const SEED = Number(process.env.DUMMY_SEED ?? 187);
 const START = '2025-06-01';           // 데이터 기간 시작 (매뉴얼 2장)
 const CRM_START = seedSetting('CRM_START_DATE'); // CRM 도입일 (매뉴얼 3-4, V2 기본 데이터)
 // 정책 기준값은 기본 데이터(setting)에서 읽는다 (CLAUDE.md 3번)
@@ -859,6 +859,196 @@ const gro = groomings.filter(okDate).sort((a, b) => a.pet_id - b.pet_id || a.vis
 const con = contacts.filter(okDate).sort((a, b) => a.contacted_at.localeCompare(b.contacted_at));
 
 // ---------------------------------------------------------------------
+// 예약 (K26, POL-RSV-004~012 · 014 · 018 · 021). 다른 기록은 끝 날짜까지지만 예약은 적재하는 날부터 앞날도 만든다.
+// - 지난 예약: '예약함' 연락 뒤 온 방문은 '방문함', 안 온 아이는 노쇼 · 취소 · 당일 취소. 연락 없이 데스크가 잡고 온 방문도 일부 '방문함'
+// - 앞날 예약: 최근 '예약함' 연락에서 잡았지만 아직 안 온 아이, 적재하는 날부터 3주 안 예정인 아이 일부 ('예약됨')
+// 다른 CSV가 그대로 나오게 예약은 따로 씨앗을 쓴다
+// ---------------------------------------------------------------------
+const rrnd = mulberry32(SEED + 7919);
+const rChance = (p) => rrnd() < p;
+const rInt = (lo, hi) => lo + Math.floor(rrnd() * (hi - lo + 1));
+const rPick = (arr) => arr[Math.floor(rrnd() * arr.length)];
+const rWorkTime = (d) => time(d, rInt(9, 18), rPick([0, 10, 20, 30, 40, 50]));
+const toMin = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+// 예약 설정값은 V11 기본 데이터에서 읽는다 (POL-RSV-004 · 006 · 007)
+const RSV_OPEN = toMin(seedSetting('RESERVATION_OPEN_TIME'));
+const RSV_CLOSE = toMin(seedSetting('RESERVATION_CLOSE_TIME'));
+const RSV_CLOSED = seedSetting('RESERVATION_CLOSED_WEEKDAYS').split(',').map((s) => s.trim());
+const RSV_VACCINE_MIN = seedInt('RESERVATION_VACCINE_MINUTES');
+const RSV_PER_SLOT = seedInt('RESERVATION_VACCINE_PER_SLOT');
+const RSV_GROOM_MIN = Object.fromEntries(['SHORT', 'MEDIUM', 'LONG', 'CURLY'].map((c) => [c, seedInt(`RESERVATION_GROOM_MINUTES_${c}`)]));
+const RSV_LAST_DAY = addDays(LOAD_DAY, 21); // 앞날 예약은 적재하는 날부터 3주 (POL-RSV-021의 2개월 안)
+const WEEKDAY = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const isOpenDay = (d) => !RSV_CLOSED.includes(WEEKDAY[new Date(toMs(d)).getUTCDay()]);
+const nextOpenDay = (d) => { let x = d; while (!isOpenDay(x)) x = addDays(x, 1); return x; };
+const rsvMinutes = (service, p) => (service === 'VACCINE' ? RSV_VACCINE_MIN : RSV_GROOM_MIN[p.coat_type_code]);
+// 앞날 예약은 적재기가 예약 도메인 경로로 만들어 지난 시각이면 거절된다: 적재하는 날은 생성한 시각 2시간 뒤 칸부터
+const LOAD_DAY_FROM = Math.ceil((toMin(NOW_KST.slice(11, 16)) + 120) / 30) * 30;
+
+const reservations = [];
+const rsvByDay = new Map(); // 날짜 → 그날 예약 (겹침 검사, 취소도 칸을 차지한 것으로 본다)
+/** 같은 아이 같은 서비스가 겹치지 않고, 접종은 한 칸 2마리 · 미용은 미용사 1명당 1마리 (POL-RSV-007 · 008, ReservationRules) */
+function fits(d, service, petId, groomer, s, e) {
+  const overlap = (rsvByDay.get(d) ?? []).filter((r) => r.service_type === service && r._s < e && s < r._e);
+  if (overlap.some((r) => r.pet_id === petId)) return false;
+  if (service === 'VACCINE') return overlap.length < RSV_PER_SLOT;
+  return !groomer || !overlap.some((r) => r.groomer_login_id === groomer); // 담당 미정은 겹침에 세지 않는다
+}
+function addReservation(p, service, codes, d, want, extra) {
+  const groomer = service === 'GROOMING' && rChance(0.85) ? GROOMER : '';
+  const dur = rsvMinutes(service, p);
+  const starts = [];
+  for (let s = d === LOAD_DAY ? Math.max(RSV_OPEN, LOAD_DAY_FROM) : RSV_OPEN; s + dur <= RSV_CLOSE; s += 30) starts.push(s);
+  starts.sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || a - b);
+  const s = starts.find((x) => fits(d, service, p.pet_id, groomer, x, x + dur));
+  if (s === undefined) return null; // 빈 칸 없음: 예약 없이 둔다
+  const r = {
+    pet_id: p.pet_id, service_type: service, vaccine_type_codes: service === 'VACCINE' ? codes.join(';') : '',
+    reserved_on: d, start_time: hhmm(s), end_time: hhmm(s + dur), groomer_login_id: groomer, status: 'BOOKED',
+    memo: rChance(0.1) ? rPick(['오후 방문 희망', '예민해서 천천히', '같이 오는 아이 있음', '주차 문의함']) : '',
+    contact_group_id: '', created_by_login_id: rPick(DESKS), created_at: NOW_KST,
+    canceled_at: '', canceled_by_login_id: '', no_show_marked_at: '', no_show_marked_by_login_id: '',
+    ...extra, _s: s, _e: s + dur,
+  };
+  reservations.push(r);
+  if (!rsvByDay.has(d)) rsvByDay.set(d, []);
+  rsvByDay.get(d).push(r);
+  return r;
+}
+/** 안 온 지난 예약: 노쇼(시작 30분 뒤부터 표시, POL-RSV-010) · 취소 · 당일 취소 (POL-RSV-009) */
+function closeUnvisited(r) {
+  const made = r.created_at.slice(0, 10);
+  const k = rInt(1, 10);
+  if (k <= 5) {
+    r.status = 'NO_SHOW';
+    r.no_show_marked_at = `${r.reserved_on} ${hhmm(Math.min(r._s + 30 + rInt(0, 6) * 10, 23 * 60))}:00`;
+    r.no_show_marked_by_login_id = rPick(DESKS);
+  } else if (k <= 8 && diffDays(made, r.reserved_on) >= 2) {
+    r.status = 'CANCELED';
+    r.canceled_at = rWorkTime(addDays(made, rInt(1, diffDays(made, r.reserved_on) - 1)));
+    r.canceled_by_login_id = rPick(DESKS);
+  } else {
+    r.status = 'CANCELED_SAME_DAY';
+    r.canceled_at = time(r.reserved_on, 9, rPick([0, 10, 20, 30, 40, 50])); // 영업 시작(첫 칸) 전 전화
+    r.canceled_by_login_id = rPick(DESKS);
+  }
+}
+
+const visitsOf = new Map(); // 아이|서비스 → 방문 (날짜순)
+for (const v of vac) {
+  const k = `${v.pet_id}|VACCINE`;
+  if (!visitsOf.has(k)) visitsOf.set(k, []);
+  visitsOf.get(k).push({ date: v.visit_date, code: v.vaccine_type_code, at: v.created_at });
+}
+for (const g of gro) {
+  const k = `${g.pet_id}|GROOMING`;
+  if (!visitsOf.has(k)) visitsOf.set(k, []);
+  visitsOf.get(k).push({ date: g.visit_date, code: '', at: g.created_at });
+}
+const visitedOn = (petId, service, d) => (visitsOf.get(`${petId}|${service}`) ?? []).some((v) => v.date === d);
+const usedVisits = new Set(); // 예약과 이은 방문 (아이|서비스|날짜)
+const futureByKey = new Map(); // 아이|서비스 → 앞날 '예약됨' (한 아이 한 서비스에 하나)
+// 앞날 예약은 적재하는 날이 오늘일 때만 만든다: 다른 날 적재하면 지난 시각이 되어 예약 경로가 거절한다
+const canBookAhead = (p) => LOAD_DAY === NOW_KST.slice(0, 10) && p.status !== 'RAINBOW';
+
+// 1. '예약함' 연락에서 잡은 예약 (POL-RSV-011). 같은 묶음의 한 아이 여러 접종은 한 예약 (POL-RSV-014), 같은 집 아이는 따로 (POL-RSV-018)
+const bookedGroups = new Map();
+for (const c of con) {
+  if (c.result !== 'BOOKED' || before(c.contacted_at.slice(0, 10), CRM_START)) continue;
+  const k = `${c.contact_group_id}|${c.pet_id}|${c.service_type}`;
+  if (!bookedGroups.has(k)) bookedGroups.set(k, []);
+  bookedGroups.get(k).push(c);
+}
+for (const rows of bookedGroups.values()) {
+  const c = rows[0];
+  const p = petById.get(c.pet_id);
+  const service = c.service_type;
+  const day = c.contacted_at.slice(0, 10);
+  if (!rChance(0.85)) continue; // 예약 칸을 비우고 '예약함'만 저장한 연락 (POL-RSV-011)
+  const codes = [...new Set(rows.map((x) => x.vaccine_type_code).filter(Boolean))];
+  const extra = { contact_group_id: c.contact_group_id, created_by_login_id: c.created_by_login_id, created_at: c.contacted_at };
+  const visit = (visitsOf.get(`${c.pet_id}|${service}`) ?? []).find((v) => before(day, v.date) && diffDays(day, v.date) <= 30
+    && (service === 'GROOMING' || codes.includes(v.code)));
+  if (visit) {
+    const k = `${c.pet_id}|${service}|${visit.date}`;
+    if (usedVisits.has(k) || !isOpenDay(visit.date)) continue; // 일요일 방문은 예약 없이 온 것으로 둔다
+    if (addReservation(p, service, codes, visit.date, toMin(visit.at.slice(11, 16)) - 30, { ...extra, status: 'VISITED' })) usedVisits.add(k);
+    continue;
+  }
+  const d = nextOpenDay(addDays(day, rInt(1, 7)));
+  if (!alive(p, d) || visitedOn(c.pet_id, service, d)) continue;
+  if (before(d, LOAD_DAY)) {
+    const r = addReservation(p, service, codes, d, rInt(20, 36) * 30, extra);
+    if (r) closeUnvisited(r);
+  } else if (!before(RSV_LAST_DAY, d) && canBookAhead(p) && !futureByKey.has(`${c.pet_id}|${service}`)) {
+    const r = addReservation(p, service, codes, d, rInt(20, 36) * 30, extra);
+    if (r) futureByKey.set(`${c.pet_id}|${service}`, r);
+  }
+}
+
+// 2. 연락 없이 데스크가 잡고 온 지난 방문 일부 (같은 날 여러 접종은 한 예약, POL-RSV-014)
+const deskVisits = new Map();
+for (const [k, list] of visitsOf) {
+  const [petId, service] = k.split('|');
+  for (const v of list) {
+    if (before(v.date, CRM_START) || before(END, v.date)) continue;
+    const vk = `${petId}|${service}|${v.date}`;
+    if (!deskVisits.has(vk)) deskVisits.set(vk, { p: petById.get(Number(petId)), service, date: v.date, at: v.at, codes: [] });
+    if (v.code) deskVisits.get(vk).codes.push(v.code);
+  }
+}
+for (const [vk, v] of deskVisits) {
+  if (usedVisits.has(vk) || !isOpenDay(v.date) || !rChance(0.3)) continue;
+  const made = maxDate(CRM_START, addDays(v.date, -rInt(1, 14)));
+  if (made === v.date) continue;
+  // 일부는 며칠 전에 잡은 예약에 안 오고(노쇼 · 취소) 이날 온 것으로 둔다: 예약 지표의 노쇼 · 당일 취소가 0이 되지 않게
+  if (rChance(0.12)) {
+    const missed = nextOpenDay(addDays(made, rInt(1, Math.max(1, diffDays(made, v.date) - 1))));
+    if (!before(missed, v.date) || visitedOn(v.p.pet_id, v.service, missed)) continue;
+    const r = addReservation(v.p, v.service, v.codes, missed, rInt(20, 36) * 30, { created_at: rWorkTime(made) });
+    if (r) closeUnvisited(r);
+    continue;
+  }
+  if (addReservation(v.p, v.service, v.codes, v.date, toMin(v.at.slice(11, 16)) - 30,
+    { status: 'VISITED', created_at: rWorkTime(made) })) usedVisits.add(vk);
+}
+
+// 3. 연락 없이 데스크가 잡은 앞날 예약: 적재하는 날부터 3주 안 예정인 열린 주기 일부. 접종은 아이마다 한 예약에 종류를 모은다
+for (const c of openAfter) {
+  const p = c.p;
+  if (!canBookAhead(p) || before(RSV_LAST_DAY, c.due) || !rChance(0.25)) continue;
+  const key = `${p.pet_id}|${c.service}`;
+  const had = futureByKey.get(key);
+  if (had) {
+    // 연락에서 잡은 예약에는 종류를 합치지 않는다: 그 예약은 연락의 주기에서만 종류를 고르고, 합쳐도 주기가 '예약함'이 되지 않는다 (POL-RSV-011 · 014)
+    if (c.service === 'VACCINE' && !had.contact_group_id && !had.vaccine_type_codes.split(';').includes(c.code)) had.vaccine_type_codes += `;${c.code}`;
+    continue;
+  }
+  const d = nextOpenDay(maxDate(LOAD_DAY, addDays(c.due, rInt(-2, 3))));
+  if (before(RSV_LAST_DAY, d)) continue;
+  const r = addReservation(p, c.service, [c.code].filter(Boolean), d, rInt(20, 36) * 30, {});
+  if (r) futureByKey.set(key, r);
+}
+reservations.sort((a, b) => a.reserved_on.localeCompare(b.reserved_on) || a._s - b._s || a.pet_id - b.pet_id);
+{
+  const n = (f) => reservations.filter(f).length;
+  const pct = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : "-");
+  const past = (r) => before(r.reserved_on, LOAD_DAY);
+  const after = (r) => past(r) && !before(r.reserved_on, CRM_START) && petById.get(r.pet_id).status !== 'RAINBOW';
+  const visited = n((r) => after(r) && r.status === 'VISITED');
+  const noShow = n((r) => after(r) && r.status === 'NO_SHOW');
+  const sameDay = n((r) => after(r) && r.status === 'CANCELED_SAME_DAY');
+  const base = visited + noShow + sameDay;
+  const ahead = reservations.filter((r) => !past(r));
+  const perDay = [...new Set(ahead.map((r) => r.reserved_on))].map((d) => `${d.slice(5)} ${ahead.filter((r) => r.reserved_on === d).length}`);
+  console.log(`예약: 지난 ${n(past)}건 (방문함 ${n((r) => past(r) && r.status === 'VISITED')} · 노쇼 ${n((r) => r.status === 'NO_SHOW')} · 취소 ${n((r) => r.status === 'CANCELED')} · 당일 취소 ${n((r) => r.status === 'CANCELED_SAME_DAY')}), `
+    + `앞날 예약됨 ${ahead.length}건 (연락에서 ${ahead.filter((r) => r.contact_group_id).length})`);
+  console.log(`  기대 예약 지표 (도입 뒤 ~ ${END}, 무지개다리 뺌): 방문 ${pct(visited, base)} · 노쇼 ${pct(noShow, base)} · 당일 취소 ${pct(sameDay, base)} (${base}건)`);
+  console.log(`  앞날 날짜별: ${perDay.join(', ')}`);
+}
+
+// ---------------------------------------------------------------------
 // CSV 쓰기
 // ---------------------------------------------------------------------
 function csv(rows, cols) {
@@ -881,6 +1071,9 @@ const files = {
   'groomings.csv': [gro, ['pet_id', 'visit_date', 'memo', 'brought_by_phone', 'created_by_login_id', 'created_at']],
   'contacts.csv': [con, ['contact_group_id', 'guardian_id', 'pet_id', 'service_type', 'vaccine_type_code', 'method', 'result',
     'is_mock_sms', 'sms_template', 'sms_body', 'talked_with', 'memo', 'next_contact_date', 'contacted_at', 'created_by_login_id']],
+  'reservations.csv': [reservations, ['pet_id', 'service_type', 'vaccine_type_codes', 'reserved_on', 'start_time', 'end_time',
+    'groomer_login_id', 'status', 'memo', 'contact_group_id', 'created_by_login_id', 'created_at', 'canceled_at', 'canceled_by_login_id',
+    'no_show_marked_at', 'no_show_marked_by_login_id']],
 };
 for (const [name, [rows, cols]] of Object.entries(files)) {
   writeFileSync(resolve(OUT_DIR, name), csv(rows, cols), 'utf8');
