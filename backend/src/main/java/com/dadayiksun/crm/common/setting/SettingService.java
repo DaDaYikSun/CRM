@@ -1,6 +1,5 @@
 package com.dadayiksun.crm.common.setting;
 
-import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,10 +42,6 @@ public class SettingService {
             throw new IllegalStateException("setting 값이 없습니다: " + key);
         }
         return Integer.parseInt(values.get(0).trim());
-    }
-
-    public LocalDate getDate(String key) {
-        return LocalDate.parse(getString(key).trim());
     }
 
     /**
