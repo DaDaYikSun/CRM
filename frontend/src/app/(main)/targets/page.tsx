@@ -272,9 +272,9 @@ function Targets() {
             <SegmentedControl<Period>
               label="누락 기간"
               options={[
+                { value: "all", label: "전체" },
                 { value: "3m", label: "최근 3개월" },
                 { value: "6m", label: "최근 6개월" },
-                { value: "all", label: "전체" },
               ]}
               value={period}
               onChange={(per) => changeFilter(href(tab, 1, service, per))}
