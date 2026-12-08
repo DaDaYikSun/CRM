@@ -1,0 +1,21 @@
+# #692: npm · Gradle 업데이트를 주 1회 PR로 받는다. 메이저 업데이트는 받지 않는다 (next 16 같은 변경은 시연 뒤 따로, #694).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      timezone: "Asia/Seoul"
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "gradle"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      timezone: "Asia/Seoul"
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

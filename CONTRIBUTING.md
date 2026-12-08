@@ -98,7 +98,7 @@ GitHub → Settings → Branches → Add rule → `main`
 - [x] Require a pull request before merging, 승인 1명
 - [x] Require conversation resolution before merging
 - [x] Do not allow bypassing the above settings
-- (코드 시작 후) Require status checks to pass: 빌드·테스트 워크플로
+- Require status checks to pass: `frontend` · `backend` (관리자 설정, #692)
 
 ---
 
