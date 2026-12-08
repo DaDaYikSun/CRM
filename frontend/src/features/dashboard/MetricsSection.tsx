@@ -177,7 +177,7 @@ export function MetricsSection() {
     : undefined;
 
   /** 추이 · 분포 칸의 불러오는 중 · 실패 · 빈 상태. 그릴 수 있으면 null (지표 카드보다 늦게 올 수 있어 따로 둔다, PR #257 리뷰) */
-  function trendState(): ReactNode {
+  function trendState(placeholder: string): ReactNode {
     if (trends.failure && !trendData) {
       return (
         <ErrorState
@@ -188,20 +188,32 @@ export function MetricsSection() {
       );
     }
     if (!trendData) {
+      // #691: 그림과 같은 비율의 자리를 먼저 잡아 그림이 올 때 아래 내용이 밀리지 않게 한다
       return (
-        <p className={styles.status} role="status">
-          {LOADING}
-        </p>
+        <div className={`${styles.chartPlaceholder} ${placeholder}`}>
+          <p className={styles.status} role="status">
+            {LOADING}
+          </p>
+        </div>
       );
     }
     if (!hasTrendData(trendData.weeks, trendData.distribution)) return <p className={styles.empty}>{METRICS_COPY.empty}</p>;
     return null;
   }
-  const trendFallback = trendState();
+  const trendFallback = trendState(styles.linePlaceholder);
+  const distributionFallback = trendState(styles.barPlaceholder);
   const metricsLoading = metrics === null && error === null;
   const cardSkeleton = (
     <div aria-hidden="true">
       <span className={styles.skeleton} />
+    </div>
+  );
+  // #691: 스켈레톤 칸이 실제 칸(이름 · 큰 숫자 · 보조 줄)과 같은 줄 높이를 갖게 같은 모양으로 그린다
+  const metricCellSkeleton = (i: number) => (
+    <div key={i} className={styles.metricCell} aria-hidden="true">
+      <span className={styles.metricLabel}>&nbsp;</span>
+      <span className={`${styles.skeleton} ${styles.metricValueSkeleton}`} />
+      <span className={styles.detail}>&nbsp;</span>
     </div>
   );
 
@@ -213,11 +225,10 @@ export function MetricsSection() {
           <h2 id="revisit-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
             재방문 지표
           </h2>
-          {metrics && (
-            <p className={styles.period}>
-              기간: {metrics.from} ~ {metrics.to}
-            </p>
-          )}
+          {/* #691: 데이터가 오기 전에도 같은 줄을 그려 자리를 잡는다 (화면 밀림 방지). 그동안은 안 보이고 화면 읽기에서도 뺀다 */}
+          <p className={`${styles.period} ${metrics ? "" : styles.periodPending}`} aria-hidden={metrics ? undefined : true}>
+            기간: {metrics?.from ?? period.from} ~ {metrics?.to ?? period.to}
+          </p>
           <div className={styles.periodPicker}>
             <SegmentedControl label="기간" options={PERIOD_OPTIONS} value={kind} onChange={choose} />
             <span className={styles.periodGuide}>{PERIOD_GUIDE}</span>
@@ -255,7 +266,7 @@ export function MetricsSection() {
           {error ? (
             <ErrorState message={error.message} onRetry={retryMetrics} />
           ) : (
-            <>
+            <div className={styles.loadingHost}>
               <div className={styles.metricGrid}>
                 {(metrics ? revisitCards(metrics) : null)?.map((c) => (
                   <div key={c.label} className={styles.metricCell}>
@@ -270,24 +281,20 @@ export function MetricsSection() {
                     )}
                   </div>
                 )) ??
-                  [0, 1, 2, 3].map((i) => (
-                    <div key={i} className={styles.metricCell} aria-hidden="true">
-                      <span className={styles.skeleton} />
-                    </div>
-                  ))}
+                  [0, 1, 2, 3].map(metricCellSkeleton)}
               </div>
               {metrics === null && (
-                <p className={styles.status} role="status">
+                <p className={`${styles.status} ${styles.statusOverlay}`} role="status">
                   {LOADING}
                 </p>
               )}
-            </>
+            </div>
           )}
         </div>
       </Card>
 
       <Card id="distribution-heading" title="예정일 대비 실제 방문 분포" area={styles.areaDistribution} busy={trends.loading}>
-        {trendFallback ?? (trendData && <DistributionBars data={trendData} />)}
+        {distributionFallback ?? (trendData && <DistributionBars data={trendData} />)}
       </Card>
 
       {/* 지표를 불러오는 중에도 두 카드 자리를 남겨 가운데 세 카드 크기를 맞춘다 (#541).
@@ -326,18 +333,12 @@ export function MetricsSection() {
           />
         ) : !reservationData || reservation.loading ? (
           // 기간을 바꾸면 훅이 옛 기간 값을 들고 있으므로, 다시 읽는 동안은 숫자 대신 스켈레톤 (PR #529 리뷰)
-          <>
-            <div className={styles.metricGrid}>
-              {[0, 1, 2].map((i) => (
-                <div key={i} className={styles.metricCell} aria-hidden="true">
-                  <span className={styles.skeleton} />
-                </div>
-              ))}
-            </div>
-            <p className={styles.status} role="status">
+          <div className={styles.loadingHost}>
+            <div className={styles.metricGrid}>{[0, 1, 2].map(metricCellSkeleton)}</div>
+            <p className={`${styles.status} ${styles.statusOverlay}`} role="status">
               {LOADING}
             </p>
-          </>
+          </div>
         ) : (
           <div className={styles.metricGrid}>
             {reservationCells(reservationData).map((c) => (

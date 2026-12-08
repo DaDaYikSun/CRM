@@ -275,6 +275,55 @@
   margin: 0 0 var(--spacing-12);
 }
 
+/* #691: 그림이 오기 전 자리. 그림(viewBox)과 같은 비율이라 그림이 와도 높이가 거의 같다 */
+.chartPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.chartPlaceholder .status {
+  margin: 0;
+}
+
+/* 그림 위 범례(.legend 한 줄 + 아래 여백)만큼 더 비워 둔다 */
+.linePlaceholder {
+  max-width: 720px;
+  margin-top: calc(var(--font-size-12) * 1.6 + var(--spacing-8));
+  aspect-ratio: 640 / 220;
+}
+
+/* 분포 그림 아래 라벨(.barLabels) 두 줄만큼 더 비워 둔다: "8일 이상 늦게(누락 기준 안)"이 가운데 카드 폭에서 두 줄로 꺾인다 (PR #702 리뷰) */
+.barPlaceholder {
+  max-width: 420px;
+  margin: 0 auto calc(var(--spacing-6) + var(--font-size-12) * 1.35 * 2);
+  aspect-ratio: 360 / 182;
+}
+
+/* #691: "불러오는 중" 글자(정책 4장)는 눈에 보이게 두되 자리는 차지하지 않는다. 스켈레톤 칸 맨 아래 빈 줄(보조 줄 자리)에 놓는다 */
+.loadingHost {
+  position: relative;
+}
+
+.statusOverlay {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  margin: 0;
+  font-size: var(--font-size-11);
+}
+
+/* #691: 지표 칸 스켈레톤의 큰 숫자 자리 (실제 큰 숫자와 같은 줄 높이) */
+.metricValueSkeleton {
+  height: calc(var(--font-size-22) * 1.4);
+}
+
+/* #691: 지표가 오기 전 자리만 잡는 기간 줄 */
+.periodPending {
+  visibility: hidden;
+}
+
 .detail {
   color: var(--text-muted);
   font-size: var(--font-size-11);
