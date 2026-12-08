@@ -23,12 +23,13 @@ import {
 } from "@/lib/api/reservation";
 import { searchPreview, type SearchItem } from "@/lib/api/search";
 import { clipChars } from "@/lib/utils/text";
+import { VisitRecordModal } from "@/features/visit/VisitRecordModal";
 import { availableStarts, BOOKING_MONTHS, plusMonths, SLOT_MINUTES } from "@/features/contact/reservation/reservationSlots";
 import { isRepeatNoShow, needsNoShowCheck, repeatNoShowMessage } from "./noShow";
 import { blockLabel, NEEDS_CHECK_LABEL, STATUS_LABEL } from "./reservationView";
 import styles from "./reservation.module.css";
 
-// 예약 모달 (#433, FR-RSV-001 · 004, POL-RSV-002 · 003 · 008 · 009 · 010 · 014). 만들기 · 보기 · 고치기 · 취소 · 노쇼.
+// 예약 모달 (#433, FR-RSV-001 · 004, POL-RSV-002 · 003 · 008 · 009 · 010 · 014). 만들기 · 보기 · 수정 · 취소 · 노쇼 · 방문 기록.
 // 미용사는 보기만 한다 (버튼을 그리지 않고 서버도 403, #432). 칸 이름만 쓰고 안내 문장은 정책 4-4에 들어오면 더한다.
 export type ModalMode = { kind: "create"; date: string; startTime?: string } | { kind: "view"; line: ReservationLine };
 
@@ -97,6 +98,8 @@ export function ReservationModal({
   const [noShowCount, setNoShowCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 접종 예약의 [방문 기록] (#689): 방문 기록 모달(S-09)을 위에 연다. 저장하면 서버가 예약을 '방문함'으로 바꾼다 (POL-RSV-012)
+  const [recordingVisit, setRecordingVisit] = useState(false);
   // 저장 키는 버튼마다 하나, 성공할 때까지 그대로 쓴다 (K15). 응답만 잃은 뒤 같은 버튼을 다시 누르면 서버가 처음 응답을 돌려줘
   // 성공으로 닫힌다 (취소 · 노쇼를 다시 눌러 '이미 처리된 예약'이 뜨지 않게, #635). 고쳐 다시 저장하면 서버가 409
   // IDEMPOTENCY_BODY_CHANGED를 준다: 처음 저장이 이미 됐으니 닫고 시간표를 새로 불러와 보여 준다 (#475, PR #465 · #466 CodeRabbit 리뷰)
@@ -201,6 +204,7 @@ export function ReservationModal({
   const title = mode.kind === "create" ? "예약 만들기" : blockLabel(mode.line);
 
   return (
+    <>
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="reservation-title" onCancel={(e) => {
       e.preventDefault();
       if (!busy) onClose();
@@ -248,10 +252,16 @@ export function ReservationModal({
             <div className={styles.actions}>
               {canWrite && line.status === "BOOKED" && (
                 <>
-                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setEditing(true)}>고치기</Button>
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setEditing(true)}>수정</Button>
                   <Button variant="secondary" size="sm" loading={busy} onClick={() => void run(() => cancelReservation(line.reservationId, keyOf("cancel")))}>
                     예약 취소
                   </Button>
+                  {/* 예약 날짜가 오늘이거나 지난 접종 예약만: 방문 날짜는 미래일 수 없고, 예약과 같은 날이어야 이어진다 (POL-RSV-012) */}
+                  {line.serviceType === "VACCINE" && line.reservedOn <= today && (
+                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRecordingVisit(true)}>
+                      방문 기록
+                    </Button>
+                  )}
                   {/* 시작 + 30분이 지나 '확인 필요'일 때만 노쇼 (서버도 그 전에는 400, POL-RSV-010, PR #461 리뷰) */}
                   {needsNoShowCheck(line, today, nowHhmm) && (
                     <Button variant="danger" size="sm" loading={busy} onClick={() => void run(() => markNoShow(line.reservationId, keyOf("noShow")))}>
@@ -346,5 +356,19 @@ export function ReservationModal({
         )}
       </div>
     </dialog>
+    {/* dialog 밖에 그린다: 안에 두면 방문 모달의 Esc(cancel)가 React 트리로 올라와 예약 모달까지 닫는다 */}
+    {line && recordingVisit && (
+      <VisitRecordModal
+        petId={line.petId}
+        petName={line.petName}
+        initialService="VACCINE"
+        groomer={false}
+        initialVaccineTypeId={line.vaccineTypes[0]?.vaccineTypeId}
+        initialVisitDate={line.reservedOn}
+        onSaved={(message) => onChanged(message)}
+        onClose={() => setRecordingVisit(false)}
+      />
+    )}
+    </>
   );
 }
