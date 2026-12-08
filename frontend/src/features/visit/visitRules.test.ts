@@ -70,4 +70,9 @@ describe("isVisitDirty (나가기 경고, #243)", () => {
     expect(isVisitDirty({ ...blank, visitDate: "2026-11-24" }, "VACCINE", TODAY)).toBe(true);
     expect(isVisitDirty({ ...blank, memo: "기침" }, "VACCINE", TODAY)).toBe(true);
   });
+  it("예약에서 채워 연 접종 종류 · 날짜는 입력으로 보지 않는다 (#689)", () => {
+    const opened = { ...blank, vaccineTypeId: "3", visitDate: "2026-11-24" };
+    expect(isVisitDirty(opened, "VACCINE", "2026-11-24", "3")).toBe(false);
+    expect(isVisitDirty({ ...opened, vaccineTypeId: "4" }, "VACCINE", "2026-11-24", "3")).toBe(true);
+  });
 });

@@ -63,10 +63,11 @@ export function isVisitDirty(
   input: { service: VisitServiceType; vaccineTypeId: string; visitDate: string; memo: string; broughtBy?: string },
   initialService: VisitServiceType,
   openedDate: string,
+  openedVaccineTypeId = "",
 ): boolean {
   return (
     input.service !== initialService ||
-    input.vaccineTypeId !== "" ||
+    input.vaccineTypeId !== openedVaccineTypeId ||
     input.visitDate !== openedDate ||
     input.memo.trim() !== "" ||
     (input.broughtBy ?? "").trim() !== ""

@@ -40,6 +40,8 @@ export function VisitRecordModal({
   guardianId,
   initialService,
   groomer,
+  initialVaccineTypeId,
+  initialVisitDate,
   onSaved,
   onClose,
 }: {
@@ -49,6 +51,9 @@ export function VisitRecordModal({
   guardianId?: number;
   initialService: VisitServiceType;
   groomer: boolean;
+  /** 예약 모달(S-13)에서 열 때 예약한 접종 종류 · 예약 날짜로 채운다 (#689) */
+  initialVaccineTypeId?: number;
+  initialVisitDate?: string;
   onSaved: (message: string) => void;
   onClose: () => void;
 }) {
@@ -57,10 +62,11 @@ export function VisitRecordModal({
   const openedService: VisitServiceType = groomer ? "GROOMING" : initialService;
   const [service, setService] = useState<VisitServiceType>(openedService);
   const [types, setTypes] = useState<VaccineTypeOption[]>([]);
-  const [vaccineTypeId, setVaccineTypeId] = useState("");
-  const [visitDate, setVisitDate] = useState(today);
+  const [openedVaccineTypeId] = useState(initialVaccineTypeId === undefined ? "" : String(initialVaccineTypeId));
+  const [vaccineTypeId, setVaccineTypeId] = useState(openedVaccineTypeId);
   // 모달을 연 날짜. '입력 있음' 비교에만 쓴다: 연 채로 자정을 넘겨도 손대지 않은 날짜를 입력으로 보지 않게 (PR #254 리뷰)
-  const [openedDate] = useState(today);
+  const [openedDate] = useState(initialVisitDate ?? today);
+  const [visitDate, setVisitDate] = useState(openedDate);
   const [memo, setMemo] = useState("");
   // 데려온 사람 번호 (FR-VIS-004, POL-REG-006): 주 보호자와 다른 가족이 데려왔을 때만 적는다. 그날 방문 기록에만 남는다
   const [broughtBy, setBroughtBy] = useState("");
@@ -75,7 +81,7 @@ export function VisitRecordModal({
   // 준다: 처음 방문이 이미 저장됐으니 저장된 것으로 닫는다. 내용마다 새 키를 쓰면 같은 방문이 두 번 저장됐다 (#475)
   const saveKey = useRef<string | null>(null);
   const { leaveDialog, confirmLeave } = useLeaveConfirm(
-    isVisitDirty({ service, vaccineTypeId, visitDate, memo, broughtBy }, openedService, openedDate),
+    isVisitDirty({ service, vaccineTypeId, visitDate, memo, broughtBy }, openedService, openedDate, openedVaccineTypeId),
   );
 
   useEffect(() => {
