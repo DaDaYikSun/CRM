@@ -294,10 +294,10 @@
   aspect-ratio: 640 / 220;
 }
 
-/* 분포 그림 아래 라벨 한 줄(.barLabels)만큼 더 비워 둔다 */
+/* 분포 그림 아래 라벨(.barLabels) 두 줄만큼 더 비워 둔다: "8일 이상 늦게(누락 기준 안)"이 가운데 카드 폭에서 두 줄로 꺾인다 (PR #702 리뷰) */
 .barPlaceholder {
   max-width: 420px;
-  margin: 0 auto calc(var(--spacing-6) + var(--font-size-12) * 1.35);
+  margin: 0 auto calc(var(--spacing-6) + var(--font-size-12) * 1.35 * 2);
   aspect-ratio: 360 / 182;
 }
 
