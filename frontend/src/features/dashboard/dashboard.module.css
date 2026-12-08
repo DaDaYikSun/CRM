@@ -275,6 +275,50 @@
   margin: 0 0 var(--spacing-12);
 }
 
+/* #691: 그림이 오기 전 자리. 그림(viewBox)과 같은 비율이라 그림이 와도 높이가 거의 같다 */
+.chartPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.chartPlaceholder .status {
+  margin: 0;
+}
+
+.linePlaceholder {
+  max-width: 720px;
+  aspect-ratio: 640 / 220;
+}
+
+.barPlaceholder {
+  max-width: 420px;
+  margin: 0 auto;
+  aspect-ratio: 360 / 182;
+}
+
+/* #691: 불러오는 중 글자는 화면 읽기 프로그램에만 남기고 자리는 차지하지 않게 (스켈레톤이 눈에 보이는 표시) */
+.statusOverlay {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* #691: 지표 칸 스켈레톤의 큰 숫자 자리 (실제 큰 숫자와 같은 줄 높이) */
+.metricValueSkeleton {
+  height: calc(var(--font-size-22) * 1.4);
+}
+
+/* #691: 지표가 오기 전 자리만 잡는 기간 줄 */
+.periodPending {
+  visibility: hidden;
+}
+
 .detail {
   color: var(--text-muted);
   font-size: var(--font-size-11);
