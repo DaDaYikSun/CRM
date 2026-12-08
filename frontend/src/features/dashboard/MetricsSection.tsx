@@ -266,7 +266,7 @@ export function MetricsSection() {
           {error ? (
             <ErrorState message={error.message} onRetry={retryMetrics} />
           ) : (
-            <>
+            <div className={styles.loadingHost}>
               <div className={styles.metricGrid}>
                 {(metrics ? revisitCards(metrics) : null)?.map((c) => (
                   <div key={c.label} className={styles.metricCell}>
@@ -288,7 +288,7 @@ export function MetricsSection() {
                   {LOADING}
                 </p>
               )}
-            </>
+            </div>
           )}
         </div>
       </Card>
@@ -333,14 +333,12 @@ export function MetricsSection() {
           />
         ) : !reservationData || reservation.loading ? (
           // 기간을 바꾸면 훅이 옛 기간 값을 들고 있으므로, 다시 읽는 동안은 숫자 대신 스켈레톤 (PR #529 리뷰)
-          <>
-            <div className={styles.metricGrid}>
-              {[0, 1, 2].map(metricCellSkeleton)}
-            </div>
+          <div className={styles.loadingHost}>
+            <div className={styles.metricGrid}>{[0, 1, 2].map(metricCellSkeleton)}</div>
             <p className={`${styles.status} ${styles.statusOverlay}`} role="status">
               {LOADING}
             </p>
-          </>
+          </div>
         ) : (
           <div className={styles.metricGrid}>
             {reservationCells(reservationData).map((c) => (
