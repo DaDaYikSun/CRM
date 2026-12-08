@@ -42,12 +42,12 @@ public class JdbcTargetCandidateQuery implements TargetCandidateQuery {
               JOIN pet p ON p.pet_id = s.pet_id
               JOIN guardian g ON g.guardian_id = p.guardian_id
               LEFT JOIN vaccine_type vt ON vt.vaccine_type_id = s.vaccine_type_id
-              LEFT JOIN contact_log lc ON lc.contact_log_id = (
-                       SELECT c.contact_log_id FROM contact_log c
-                        WHERE c.schedule_id = s.schedule_id
-                          AND c.contacted_at >= :todayStart AND c.contacted_at < :tomorrowStart
-                        ORDER BY c.result IS NULL, c.contacted_at DESC, c.contact_log_id DESC
-                        LIMIT 1)
+              LEFT JOIN (SELECT c.contact_log_id, c.schedule_id, c.contacted_at, c.method, c.result, c.created_by,
+                                ROW_NUMBER() OVER (PARTITION BY c.schedule_id
+                                  ORDER BY c.result IS NULL, c.contacted_at DESC, c.contact_log_id DESC) AS rn
+                           FROM contact_log c
+                          WHERE c.contacted_at >= :todayStart AND c.contacted_at < :tomorrowStart) lc
+                     ON lc.schedule_id = s.schedule_id AND lc.rn = 1  -- 오늘 기록만 먼저 모아 일정별 1건을 고른다: 일정 행마다 서브쿼리를 돌리지 않는다 (#697)
               LEFT JOIN staff st ON st.staff_id = lc.created_by
              WHERE s.status = 'OPEN'
                AND (s.due_date <= :weekEnd OR s.missed_at IS NOT NULL
