@@ -24,7 +24,8 @@ CRM/
 │  ├─ planning/            기획 문서: 무엇을, 왜, 어떤 규칙으로
 │  │  └─ images/
 │  ├─ design/              설계 문서: 어떻게 (DB · DDL · API · 화면)
-│  └─ issues/              이슈 초안 md와 작업분배표
+│  ├─ issues/              이슈 초안 md와 작업분배표
+│  └─ study/               스터디 정리 (측정 결과 · 제안)
 ├─ frontend/               Next.js 앱 (구조는 frontend/README.md)
 └─ backend/                Spring 앱 (구조는 backend/README.md)
 ```
@@ -36,13 +37,14 @@ CRM/
 | [docs/planning/](docs/planning/) | 기획 문서: 무엇을, 왜, 어떤 규칙으로 만드는지 | 프로젝트 소개, 시장 조사, 유사 프로그램 분석, 브레인스토밍, 이벤트 스토밍, 업무 분석, 요구사항 명세서, 정책 정의서, 기획안 |
 | [docs/design/](docs/design/) | 설계 문서: 어떻게 만드는지 | 시스템 설계, DB 설계, DDL |
 | [docs/issues/](docs/issues/) | 이슈로 올리기 전 초안, 작업분배표 | (스프린트 시작 때 채움) |
+| [docs/study/](docs/study/) | 스터디 정리: 팀 스터디 가이드 영역별 측정 결과와 거기서 나온 제안 | 프론트엔드 개선 스터디 정리, 백엔드 · 데이터베이스 개선 스터디 정리 |
 
 ## 문서 위치 규칙
 
 1. **기획 문서는 `docs/planning/`에 넣는다.** 요구사항·정책·업무 분석처럼 "무엇을 만들지"를 정하는 문서다.
 2. **설계 문서는 `docs/design/`에 넣는다.** DB 설계, DDL, API 설계, 화면 설계처럼 "어떻게 만들지"를 정하는 문서다.
 3. **문서에 딸린 그림은 그 문서가 있는 폴더의 `images/`에 넣는다.** 예: 기획 문서 그림은 `docs/planning/images/`.
-4. **파일 이름은 `문서 이름(YYYY-MM-DD).확장자`로 쓴다.** 예: `DB 설계(2026-11-23).md`.
+4. **파일 이름은 `문서 이름(YYYY-MM-DD).확장자`로 쓴다.** 예: `DB 설계(2026-11-23).md`. 폴더 안내용 `README.md`는 예외로 날짜 없이 쓴다 (`docs/issues/README.md`, `docs/study/README.md`).
 5. **어느 쪽인지 애매하면** PR 본문에 적고 리뷰에서 정한다. 새 종류의 폴더가 필요하면 이 표와 규칙을 같은 PR에서 고친다.
 
 ## ID 체계 (문서 · 이슈 · 코드가 같이 쓰는 이름)
