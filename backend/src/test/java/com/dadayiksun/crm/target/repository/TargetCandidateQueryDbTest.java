@@ -69,6 +69,22 @@ class TargetCandidateQueryDbTest extends RealDbTest {
         assertThat(mine.get(untouched).lastToday()).isNull();
     }
 
+    /** 결과가 비어 있는 2일차 모의 발송 행이 더 늦거나 ID가 커도 결과 있는 행을 고른다 (#326, #697 쿼리 모양을 바꿔도 같은 답) */
+    @Test
+    void 결과_있는_행을_결과_없는_모의_발송_행보다_먼저_고른다() {
+        long desk = staff("데스크가");
+        long pet = pet(guardian(desk, "OK"), "보리", desk);
+        long schedule = groomingSchedule(pet, TODAY);
+        phoneContact(schedule, "NO_ANSWER", TODAY.atTime(9, 0), desk);
+        mockSms(schedule, TODAY.atTime(9, 0), desk); // 같은 시각, ID가 더 큼, 결과 없음
+
+        TargetCandidate c = query.findOpenCandidates(TODAY, WEEK_END).stream()
+                .filter(x -> x.scheduleId() == schedule).findFirst().orElseThrow();
+
+        assertThat(c.lastToday().result()).isEqualTo("NO_ANSWER");
+        assertThat(c.lastToday().method()).isEqualTo("PHONE");
+    }
+
     @Test
     void 다른_주기의_오늘_기록은_섞이지_않는다() {
         long desk = staff("데스크가");
