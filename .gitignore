@@ -36,6 +36,3 @@ desktop.ini
 # Next.js가 만드는 타입 파일
 next-env.d.ts
 *.tsbuildinfo
-
-# 프론트 커버리지 결과 
-frontend/coverage/

@@ -53,7 +53,6 @@ TEST_DB_URL="jdbc:mysql://localhost:3306/vet_crm_test" TEST_DB_USERNAME=crm TEST
   ./gradlew test --tests "*DbTest" --rerun
 ```
 
-- **도커도 `vet_crm_test`도 없는 PC에서 `./gradlew test`가 통과한 것은 SQL이 검증됐다는 뜻이 아니다.** SQL을 건드린 변경은 위 1) 또는 2)로 `*DbTest`를 직접 돌리고, 안 돌렸으면 PR에 "확인 못 함"으로 적는다 (#700).
 - 둘 다 없으면 이 테스트는 건너뛴다(skipped). 그래서 `./gradlew test`는 도커 없는 PC에서도 통과한다. 결과에 skipped로 보이면 실제로 돈 것이 아니다. 도커가 켜져 있는데도 `*DbTest`가 skipped면 Docker Desktop이 켜졌는지 · `TEST_DB_URL`이 맞는지 본다 (Testcontainers는 1.21.4로 고정, 새 도커 29 이상에서도 붙는다, #376).
 - 잠금 순서 테스트(`ContactTransactionDbTest`)는 `information_schema.processlist`로 다른 트랜잭션의 대기를 본다. 대기하는 연결과 보는 연결이 같은 계정이라 `PROCESS` 권한 없이 보인다 (MySQL은 권한이 없으면 자기 계정의 스레드만 보여 준다). 전역 권한(`GRANT PROCESS ON *.*`)은 주지 않는다 (#326).
 - 테스트는 행을 지우지 않고, 테스트마다 새 보호자 · 아이 · 주기를 만들어 그 ID로만 확인한다. 로컬 스키마에는 테스트 행이 쌓이니 가끔 지우고 다시 만든다.
