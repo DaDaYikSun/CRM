@@ -25,6 +25,9 @@ export const STAFF_NAME_HEADER = "x-crm-staff-name";
 /** 정책 4-2 '권한 없음 (모든 역할 공통)' */
 export const FORBIDDEN_MESSAGE = "이 작업을 할 권한이 없습니다. 필요하면 관리자에게 문의해 주세요.";
 
+/** 없는 주소 (#693). 정책 4장에 아직 없는 문구라 정책 담당(이종민)이 정할 때까지 제안 문구다 (#706) */
+export const NOT_FOUND_MESSAGE = "없는 화면입니다. 주소를 확인해 주세요.";
+
 export const ROLE_LABEL: Record<Role, string> = { ADMIN: "관리자", DESK: "데스크", GROOMER: "미용사" };
 
 /** 로그인 뒤 첫 화면: 관리자 · 데스크 S-02 대시보드, 미용사 S-11 미용 (FR-AUTH-001, POL-ACC-007, T2) */
