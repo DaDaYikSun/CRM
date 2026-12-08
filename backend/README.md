@@ -12,6 +12,7 @@ backend/
 │  ├─ cycle/         CYC  예정일 계산 (접종 규칙 · 미용 개인 주기)
 │  ├─ target/        TGT  연락 대상 목록 (오늘 · 이번 주 · 누락)
 │  ├─ contact/       CNT  연락 기록 · 모의 문자
+│  ├─ reservation/   RSV  예약 · 노쇼 (K26)
 │  ├─ dashboard/     DASH 지표 · 기간 계산
 │  ├─ report/        RPT  일정 요약 리포트
 │  ├─ admin/         ADM  백오피스 화면 · Controller (저장 규칙은 값의 주인 서비스, API 설계 4-2)
@@ -23,7 +24,9 @@ backend/
 │  ├─ application.yml              공통 설정 (비밀값 없음)
 │  ├─ application-prod.yml         배포(Railway) 프로필: PHOTO_DIR 필수 (#316, 아래 '배포 체크리스트')
 │  ├─ application-local.yml        각자 PC용, 커밋 금지 (.gitignore)
-│  └─ db/migration/                V1__init.sql(= docs/design/DDL), V2__seed_base.sql(기본 데이터)
+│  ├─ db/migration/                V1__init.sql(= docs/design/DDL), V2__seed_base.sql(기본 데이터), 그 뒤는 번호를 올린 새 파일 (머지된 파일은 고치지 않음)
+│  └─ db/dummy/                    시연 더미 CSV (README에 만들기 · 다시 넣기 순서)
+├─ scripts/dummy/                  더미 생성기 · 점검기 · 초기화 SQL (node)
 ├─ src/test/java/...               업무 패키지와 같은 구조
 └─ .env.example
 ```
@@ -32,7 +35,7 @@ backend/
 
 ```bash
 cp .env.example .env          # DB 접속 · 시드 계정 비밀번호를 채운다 (커밋 금지)
-./gradlew bootRun             # 빈 DB면 Flyway가 V1 → V2를 넣고, 시드 계정을 만든다
+./gradlew bootRun             # 빈 DB면 Flyway가 V1부터 마지막 번호까지 넣고, 시드 계정을 만든다
 ./gradlew test
 ```
 
