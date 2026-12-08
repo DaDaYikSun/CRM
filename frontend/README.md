@@ -11,6 +11,7 @@ npm run dev                  # http://localhost:3000, /api/*는 Spring으로 넘
 npm run build
 npm run lint
 npm test                     # vitest
+npm run test:coverage        # 줄 · 분기 커버리지 %만 찍는다 (기준 % 없음, #695)
 ```
 
 ```
