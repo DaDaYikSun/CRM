@@ -213,11 +213,10 @@ export function MetricsSection() {
           <h2 id="revisit-heading" ref={heading} tabIndex={-1} className={styles.sectionTitle}>
             재방문 지표
           </h2>
-          {metrics && (
-            <p className={styles.period}>
-              기간: {metrics.from} ~ {metrics.to}
-            </p>
-          )}
+          {/* #691: 기간 줄 자리를 데이터 전에도 잡아 둔다 (화면 흔들림 줄이기) */}
+          <p className={styles.period} style={metrics ? undefined : { visibility: "hidden" }} aria-hidden={metrics ? undefined : true}>
+            기간: {metrics ? `${metrics.from} ~ ${metrics.to}` : "0000-00-00 ~ 0000-00-00"}
+          </p>
           <div className={styles.periodPicker}>
             <SegmentedControl label="기간" options={PERIOD_OPTIONS} value={kind} onChange={choose} />
             <span className={styles.periodGuide}>{PERIOD_GUIDE}</span>

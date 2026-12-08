@@ -1,0 +1,15 @@
+# 문서 담당 (CONTRIBUTING 6-1 담당 표, #692). 코드 폴더는 담당 표에 없어 지정하지 않는다.
+/docs/planning/요구사항*       @dyryoo316
+/docs/planning/정책*           @Lezo-Jong
+/docs/planning/팀*결정*        @Lezo-Jong
+/docs/design/시스템*           @yang7493
+/docs/design/DB*               @arim0317-dot
+/docs/design/DDL*              @arim0317-dot
+/docs/design/API*              @arim0317-dot
+/docs/design/화면*             @yang7493
+/docs/design/컴포넌트*         @yang7493
+/docs/issues/                  @Lezo-Jong
+/CONTRIBUTING.md               @Lezo-Jong
+/README.md                     @Lezo-Jong
+/CLAUDE.md                     @Lezo-Jong
+/.github/                      @Lezo-Jong

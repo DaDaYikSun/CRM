@@ -1,0 +1,13 @@
+# #692: npm · Gradle 업데이트를 주 1회 PR로 받는다. PR이 늘어 리뷰 부담이 생기므로 팀이 정한다.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+  - package-ecosystem: "gradle"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
