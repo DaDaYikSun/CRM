@@ -17,11 +17,11 @@ import com.dadayiksun.crm.support.RealDbTest;
 import com.dadayiksun.crm.target.domain.TargetCandidate;
 
 /**
- * 연락 대상 후보 조회의 '오늘 처리' 하위 쿼리를 실제 MySQL로 본다 (FR-TGT-004, #173, #325).
- * 오늘 0시 이상 내일 0시 미만(한국 시간 저장) 기록 중 가장 늦은 한 건, 같은 시각이면 ID가 큰 행.
+ * 연락 대상 후보 조회의 '오늘 처리' 조인(일정별 오늘 기록 1건 고르기)을 실제 MySQL로 본다 (FR-TGT-004, #173, #325, #697).
+ * 오늘 0시 이상 내일 0시 미만(한국 시간 저장) 기록 중 결과가 있는 행 먼저, 그중 가장 늦은 한 건, 같은 시각이면 ID가 큰 행.
  *
- * <p>결과가 없는 2일차 모의 발송 행을 고르는 경우는 PR #356(#326)이 정렬을 바꾸므로 여기서 다루지 않는다.
- * 여기 행은 모두 결과가 있어 #356 전후 어느 쪽이든 같은 답이다.
+ * <p>결과가 없는 2일차 모의 발송 행이 더 늦어도 결과 있는 행을 고르는 경우(#326)는
+ * {@link #결과_있는_행을_결과_없는_모의_발송_행보다_먼저_고른다()}가 본다.
  */
 @Tag("db")
 @EnabledIf("com.dadayiksun.crm.support.TestDatabase#available")
@@ -76,7 +76,7 @@ class TargetCandidateQueryDbTest extends RealDbTest {
         long pet = pet(guardian(desk, "OK"), "보리", desk);
         long schedule = groomingSchedule(pet, TODAY);
         phoneContact(schedule, "NO_ANSWER", TODAY.atTime(9, 0), desk);
-        mockSms(schedule, TODAY.atTime(9, 0), desk); // 같은 시각, ID가 더 큼, 결과 없음
+        mockSms(schedule, TODAY.atTime(9, 1), desk); // 더 늦고 ID도 더 큼, 결과 없음
 
         TargetCandidate c = query.findOpenCandidates(TODAY, WEEK_END).stream()
                 .filter(x -> x.scheduleId() == schedule).findFirst().orElseThrow();
