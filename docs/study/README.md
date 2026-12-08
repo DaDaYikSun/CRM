@@ -6,7 +6,7 @@
 | 작성 | 이종민 |
 | 목적 | 팀 스터디 가이드의 영역별로 측정한 결과와 거기서 나온 제안을 한곳에서 찾게 한다 |
 | 근거 | 요구사항 근거 없음 (스터디 자료) |
-| 수정 | 2026-12-08 최초 작성 · 2026-12-08 저장소에 올림 · 2026-12-08 리뷰 의견 반영 (작성 행 추가, 서술 범위 · 예시 보정) · 2026-12-08 리뷰 반영 (N+1 범위, 수치 · 표현 정리) |
+| 수정 | 2026-12-08 최초 작성 · 2026-12-08 저장소에 올림 · 2026-12-08 리뷰 의견 반영 (작성 행 추가, 서술 범위 · 예시 보정) · 2026-12-08 리뷰 반영 (N+1 범위, 수치 · 표현 정리) · 2026-12-08 이슈 표에 결과 칸 추가 (머지 반영) |
 
 > 이 폴더는 제출 · 배포용이 아니라 스터디 정리 자료입니다.
 
@@ -22,20 +22,20 @@
 
 ## 올린 이슈 (모두 `논의 필요`, 담당자 · 멘션 없음)
 
-| 이슈 | 분야 | 우선순위 | 내용 | 출처 영역 |
-| --- | --- | --- | --- | --- |
-| [#691](https://github.com/DaDaYikSun/CRM/issues/691) | 프론트 | P3 | 대시보드 화면 흔들림(CLS) 줄이기 | 프론트 1 성능 |
-| [#692](https://github.com/DaDaYikSun/CRM/issues/692) | 인프라 | P3 | main 머지 전 CI 통과 필수, Dependabot, CODEOWNERS | 프론트 3 자동화, 6 협업 |
-| [#693](https://github.com/DaDaYikSun/CRM/issues/693) | 프론트 | P3 | 없는 주소 · 화면 오류 안내 화면 추가 | 프론트 4 운영 · 관측 |
-| [#694](https://github.com/DaDaYikSun/CRM/issues/694) | 프론트 | P3 | 보안 헤더, `next` · `postcss` 취약점 정리 | 프론트 7 보안 |
-| [#695](https://github.com/DaDaYikSun/CRM/issues/695) | 프론트 | P3 | 커버리지 측정 도구, 화면 테스트 보강 | 프론트 2 테스트 · 품질 |
-| [#696](https://github.com/DaDaYikSun/CRM/issues/696) | 프론트 | P3 | 가변 폰트 전환 (하지 않는 쪽 권장) | 프론트 8 이미지 · 폰트 |
-| [#697](https://github.com/DaDaYikSun/CRM/issues/697) | 백엔드 · DB | P3 | 연락 대상 목록 쿼리 648 → 301 ms | 백엔드·DB B-3 쿼리 튜닝 |
-| [#698](https://github.com/DaDaYikSun/CRM/issues/698) | DB · 문서 | P3 | 마이그레이션 규칙을 문서에 적기 | DB B-6 마이그레이션 |
-| [#700](https://github.com/DaDaYikSun/CRM/issues/700) | 백엔드 | P3 | 도커 없는 PC의 DB 테스트 건너뜀 안내, JaCoCo | 백엔드 A-3 테스트 · 품질 |
-| [#699](https://github.com/DaDaYikSun/CRM/issues/699) | DB · 문서 | P2 | 시연 전 백업 · 사전 기동 · 복원 점검 3줄 | DB B-7 데이터 보호 · 복구, 프론트 1 성능 |
+| 이슈 | 분야 | 우선순위 | 내용 | 출처 영역 | 결과 (2026-12-08) |
+| --- | --- | --- | --- | --- | --- |
+| [#691](https://github.com/DaDaYikSun/CRM/issues/691) | 프론트 | P3 | 대시보드 화면 흔들림(CLS) 줄이기 | 프론트 1 성능 | 머지 (#702) |
+| [#692](https://github.com/DaDaYikSun/CRM/issues/692) | 인프라 | P3 | main 머지 전 CI 통과 필수, Dependabot, CODEOWNERS | 프론트 3 자동화, 6 협업 | 머지 (#710 · #718): 필수 체크 `frontend` · `backend`, CODEOWNERS. Dependabot은 시연 뒤까지 꺼 둠 |
+| [#693](https://github.com/DaDaYikSun/CRM/issues/693) | 프론트 | P3 | 없는 주소 · 화면 오류 안내 화면 추가 | 프론트 4 운영 · 관측 | 머지 (#708, 문구 #712) |
+| [#694](https://github.com/DaDaYikSun/CRM/issues/694) | 프론트 | P3 | 보안 헤더, `next` · `postcss` 취약점 정리 | 프론트 7 보안 | 머지 (#711) |
+| [#695](https://github.com/DaDaYikSun/CRM/issues/695) | 프론트 | P3 | 커버리지 측정 도구, 화면 테스트 보강 | 프론트 2 테스트 · 품질 | 머지 (#709) |
+| [#696](https://github.com/DaDaYikSun/CRM/issues/696) | 프론트 | P3 | 가변 폰트 전환 (하지 않는 쪽 권장) | 프론트 8 이미지 · 폰트 | 하지 않기로 닫음 |
+| [#697](https://github.com/DaDaYikSun/CRM/issues/697) | 백엔드 · DB | P3 | 연락 대상 목록 쿼리 648 → 301 ms | 백엔드·DB B-3 쿼리 튜닝 | 머지 (#704) |
+| [#698](https://github.com/DaDaYikSun/CRM/issues/698) | DB · 문서 | P3 | 마이그레이션 규칙을 문서에 적기 | DB B-6 마이그레이션 | 머지 (CONTRIBUTING 6장, #707) |
+| [#700](https://github.com/DaDaYikSun/CRM/issues/700) | 백엔드 | P3 | 도커 없는 PC의 DB 테스트 건너뜀 안내, JaCoCo | 백엔드 A-3 테스트 · 품질 | 머지 (#705) |
+| [#699](https://github.com/DaDaYikSun/CRM/issues/699) | DB · 문서 | P2 | 시연 전 백업 · 사전 기동 · 복원 점검 3줄 | DB B-7 데이터 보호 · 복구, 프론트 1 성능 | 머지 (#707, 시연 대본 1장) |
 
-시연(12/10) 전에 필요한 것은 #699뿐입니다. 나머지는 시연 뒤에 해도 됩니다.
+위 이슈는 모두 닫혔습니다. 본문의 "제안" · "시연 뒤" 표현은 작성 시점(2026-12-08 오전) 기준이고, 반영 결과는 이 표의 마지막 칸이 최신입니다.
 
 ## 한눈에 보는 공통 결론
 

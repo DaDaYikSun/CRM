@@ -26,6 +26,8 @@ frontend/
 │  │  │  ├─ pets/[id]/             S-07 아이 상세 (+ S-09 방문 기록 모달)
 │  │  │  ├─ register/              S-08 보호자·아이 등록
 │  │  │  ├─ grooming/              S-11 미용 탭 (미용사는 여기만)
+│  │  │  ├─ reservations/          S-12 예약관리 (+ S-13 예약 모달)
+│  │  │  ├─ forbidden/             권한 없음 안내 화면
 │  │  │  └─ admin/                 백오피스 (관리자만, 탭 6개 = 팀 결정 T8)
 │  │  │     ├─ staff/              B-01 직원 관리
 │  │  │     ├─ rules/              B-02 주기 규칙
@@ -33,17 +35,23 @@ frontend/
 │  │  │     ├─ message-templates/  B-04 문자 문구 · 병원 정보
 │  │  │     ├─ report-template/    B-05 리포트 양식
 │  │  │     └─ history/            B-06 변경 이력 (설정 변경 이력, FR-ADM-006)
-│  │  └─ report/[petId]/           S-10 일정 요약 리포트 (새 탭, A4)
+│  │  ├─ report/[petId]/           S-10 일정 요약 리포트 (새 탭, A4)
+│  │  ├─ error.tsx                 화면 오류 안내 (#693)
+│  │  └─ not-found.tsx             없는 주소 안내 (#693)
 │  ├─ components/
 │  │  ├─ ui/                       피그마 02 Components와 같은 이름 (Button, Badge, CautionTag, ResultButton …)
 │  │  └─ layout/                   Sidebar, TopBar
 │  ├─ features/                    업무 코드별 화면 로직 (contact/, target/, cycle/ …)
+│  ├─ middleware.ts                로그인 · 역할 검사 (로그인 없으면 /login, 못 여는 주소는 /forbidden)
 │  ├─ lib/
 │  │  ├─ api/                      백엔드 호출 함수 (업무별 파일 하나)
+│  │  ├─ hooks/                    공용 훅 (저장 · 조회 재시도 · 나가기 경고 · 대화상자 포커스)
 │  │  └─ utils/                    날짜(한국 시간), 전화번호 정규화
 │  ├─ types/                       API 응답 타입
 │  └─ styles/                      피그마 Color · Size 변수 → CSS 변수
 ├─ public/
+├─ next.config.ts                  /api rewrites, 보안 헤더 (#694)
+├─ vitest.config.ts                테스트 · 커버리지 설정
 └─ .env.example                    실제 값은 .env.local (커밋 금지)
 ```
 
